@@ -113,3 +113,11 @@ create policy "delete cards in own decks" on public.cards for delete to authenti
 create policy "own subscriptions" on public.deck_subscriptions for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy "own progress" on public.card_progress for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy "own review days" on public.review_days for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- Table access. New Supabase projects give API roles no table privileges by default, so grant
+-- signed-in users what the policies above then narrow down. Signed-out visitors get nothing.
+revoke all on all tables in schema public from anon, authenticated;
+grant select, update on public.profiles to authenticated;
+grant select, insert, update, delete on public.decks, public.cards, public.deck_subscriptions, public.card_progress, public.review_days to authenticated;
+revoke execute on function public.record_review(date) from public, anon;
+grant execute on function public.record_review(date) to authenticated;
