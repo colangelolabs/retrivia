@@ -26,7 +26,7 @@ export function createSupabaseStore(url: string, anonKey: string): Store {
     owned: r.owner_id === me,
     subscribed,
     card_count: r.cards?.[0]?.count ?? 0,
-    owner_name: r.profiles?.username ?? null,
+    owner_name: r.owner?.username ?? null,
   });
 
   const toProgress = (r: Row): Progress => ({
@@ -40,7 +40,8 @@ export function createSupabaseStore(url: string, anonKey: string): Store {
     first_seen: Date.parse(r.first_seen),
   });
 
-  const DECK_FIELDS = '*, cards(count), profiles(username)';
+  // decks reach profiles two ways (owner, and subscribers through deck_subscriptions), so name the owner link.
+  const DECK_FIELDS = '*, cards(count), owner:profiles!decks_owner_id_fkey(username)';
 
   return {
     mode: 'cloud',
