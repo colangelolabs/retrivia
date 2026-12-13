@@ -41,6 +41,16 @@ jobs:
       # No VITE_SUPABASE_* variables are set, so this is the device-only build.
       - run: npm run build
       - run: npm test
+      # Dummy values, no secrets. The build must refuse a Supabase setup without a contact address.
+      - name: A Supabase build without a contact address stops
+        run: |
+          export VITE_SUPABASE_URL=https://project.example.test VITE_SUPABASE_ANON_KEY=not-a-real-key
+          if npx vite build > "$RUNNER_TEMP/build.log" 2>&1; then
+            echo "build passed without VITE_CONTACT_EMAIL"
+            exit 1
+          fi
+          grep -q VITE_CONTACT_EMAIL "$RUNNER_TEMP/build.log" || { cat "$RUNNER_TEMP/build.log"; exit 1; }
+          VITE_CONTACT_EMAIL=privacy@example.test npx vite build
 
   secrets:
     runs-on: ubuntu-latest

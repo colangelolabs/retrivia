@@ -28,17 +28,19 @@ export default function Privacy() {
             <h2>What is kept when you have an account</h2>
             <p>Your email address, which is used to sign you in and to send you the sign-in link.</p>
             <p>A password, if you set one. The sign-in service handles it.</p>
+            <p>For each session the sign-in service also keeps your IP address, a description of your browser and when you signed in.</p>
             <p>A username, if you choose one.</p>
-            <p>Your decks and cards, the shared decks you study, the questions you save, your review schedule and a count of your reviews for each day.</p>
+            <p>Your decks and cards, the shared decks you study and the questions you save, each with the time you added it; for each card you study, when you first saw it, when you last reviewed it, how many times you have reviewed it and how often you forgot it; and how many reviews you did each day, with the time of the last one.</p>
             <p>Reports you send about a deck, with your reason. Other users cannot read them, and neither can the deck's owner. The operator reads them.</p>
           </section>
 
           <section className="panel">
             <h2>What other people can see</h2>
-            <p>Anyone signed in to Retrivia can read your profile: your username, if you choose one, and when you joined. Anyone who is not signed in can read none of it.</p>
+            <p>Anyone signed in to Retrivia can read your profile: your username, if you choose one, when you joined, and the random account number that also marks your public decks. Anyone who is not signed in can read none of it.</p>
             <p>Your username appears next to the decks you make public. If you have one and rank in the top 20, it also appears on the weekly leaderboard with your review count for the last seven days.</p>
-            <p>The cards in a deck you make public can be read by anyone signed in.</p>
+            <p>The cards in a deck you make public can be read by anyone signed in, unless the operator hides the deck.</p>
             <p>Your private decks, your review schedule and your daily review counts are not shown to other users, apart from the leaderboard total above. Your email address is kept apart from your profile and is not shown to them either.</p>
+            <p>The operator of retrivia.app can read everything stored for your account, including your email address and your private decks, and can hide a public deck from everyone but its owner.</p>
           </section>
         </>
       )}
@@ -56,7 +58,7 @@ export default function Privacy() {
       <section className="panel">
         <h2>Who else handles your data</h2>
         {cloud && <p>Supabase provides the database and the sign-in.</p>}
-        <p>Cloudflare serves the site.</p>
+        {cloud && <p>Cloudflare serves the site.</p>}
         <p>The fonts load from Google Fonts, so your browser contacts Google when you open Retrivia.</p>
         <p>Retrivia has no analytics and no advertising scripts.</p>
       </section>
@@ -64,7 +66,7 @@ export default function Privacy() {
       {cloud && (
         <section className="panel">
           <h2>Your choices</h2>
-          <p>Delete account on the You tab removes, at once, your account and email address, your username, your decks and their cards, your saved questions and studied decks, your review schedule and daily counts, and the reports you sent. Public decks go too, so people studying them lose them along with their progress on those cards. It cannot be undone.</p>
+          <p>Delete account on the You tab removes from the database, at once, your account, your username, your decks and their cards, your saved questions and studied decks, your review schedule and daily counts, and the reports you sent. Public decks go too, so people studying them lose them along with their progress on those cards. It cannot be undone. Records of your sign-ins, with your email address and IP address, may stay in the sign-in service's logs after the account is gone.</p>
           <p>You can change your username on the You tab.</p>
           <p>To ask for a copy of your data, or anything else about it, write to the contact address above.</p>
         </section>

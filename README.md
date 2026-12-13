@@ -41,6 +41,9 @@ Cloudflare Pages). Set the two `VITE_SUPABASE_*` variables and `VITE_CONTACT_EMA
 build settings. With the Supabase variables set and `VITE_CONTACT_EMAIL` unset or not a single email
 address, `npm run build` stops with a message naming it; `npm run dev` does not.
 
+The privacy page names retrivia.app, Cloudflare and Supabase. If you run a copy elsewhere, edit
+`src/views/Privacy.tsx` to match your own hosting and operator.
+
 ## How it fits together
 
 | Path | What it holds |
@@ -140,7 +143,9 @@ in, a password can be set on the You tab and used instead. New sign-ups are cont
 An account can be deleted from the You tab by typing its email address to confirm. That removes
 the account and everything it owns: decks (public ones too, so people studying them lose them and
 their progress on those cards), cards, review history and username. It cannot be undone. The
-`delete_account()` database function does the work and acts only on the signed-in user.
+`delete_account()` database function does the work and acts only on the signed-in user. It does
+not reach the sign-in service's own logs, where records of sign-ins (email address, IP address) may
+remain.
 
 ## Not built yet
 
