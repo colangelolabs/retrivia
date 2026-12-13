@@ -52,6 +52,39 @@ create index cards_deck_idx on public.cards (deck_id);
 create index cards_subject_idx on public.cards (subject, difficulty);
 create index cards_question_trgm on public.cards using gin (question extensions.gin_trgm_ops);
 
+-- A Play round: the questions dealt, in order, and the settings used.
+create table public.play_rounds (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references public.profiles on delete cascade,
+  card_ids uuid[] not null check (cardinality(card_ids) between 1 and 50),
+  subjects text[] not null default '{}' check (cardinality(subjects) <= 15),
+  difficulties smallint[] not null default '{}' check (cardinality(difficulties) <= 3),
+  timer text not null default 'off' check (timer in ('off', 'relaxed', 'fast')),
+  -- The first round of the same question set, when this round is a replay.
+  replay_of uuid references public.play_rounds on delete set null,
+  created_at timestamptz not null default now()
+);
+create index play_rounds_user_idx on public.play_rounds (user_id, created_at desc);
+
+-- One answer in a round. Subject and difficulty are copied from the card when the answer is
+-- recorded, so statistics survive the card being edited or deleted later. The result is whatever
+-- the browser reported: these are a person's own statistics, not a ranking.
+create table public.play_answers (
+  round_id uuid not null references public.play_rounds on delete cascade,
+  position smallint not null check (position between 0 and 49),
+  user_id uuid not null default auth.uid() references public.profiles on delete cascade,
+  card_id uuid references public.cards on delete set null,
+  subject text not null,
+  difficulty smallint not null,
+  result text not null check (result in ('right', 'wrong')),
+  given text not null default '' check (char_length(given) <= 200),
+  helped boolean not null default false,
+  timed_out boolean not null default false,
+  answered_at timestamptz not null default now(),
+  primary key (round_id, position)
+);
+create index play_answers_user_idx on public.play_answers (user_id);
+
 -- Questions a user saved one at a time into their own reviews, without copying them.
 create table public.card_picks (
   user_id uuid not null default auth.uid() references public.profiles on delete cascade,
@@ -136,8 +169,8 @@ language sql security definer stable set search_path = public as $$
 $$;
 
 -- Deletes the signed-in user's account. Removing the auth.users row cascades through profiles to
--- their decks, cards, picks, subscriptions, progress, review days and reports. It is security
--- definer because signed-in users hold no rights on auth.users; it takes no argument and acts only
+-- their decks, cards, picks, subscriptions, progress, review days, Play rounds and reports. It is
+-- security definer because signed-in users hold no rights on auth.users; it takes no argument and acts only
 -- on the caller's own id, so nothing a caller passes can select another account.
 create function public.delete_account() returns void
 language plpgsql security definer set search_path = public as $$
@@ -201,6 +234,44 @@ begin
 end $$;
 create trigger picks_quota before insert on public.card_picks for each row execute function public.enforce_pick_quota();
 
+create function public.enforce_round_quota() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if (select count(*) from public.play_rounds where user_id = new.user_id and created_at > now() - interval '1 day') >= 200 then
+    raise exception 'Round limit reached (200 rounds a day)';
+  end if;
+  return new;
+end $$;
+create trigger rounds_quota before insert on public.play_rounds for each row execute function public.enforce_round_quota();
+
+-- Copies the card's subject and difficulty onto the answer. Runs as the caller, so a card the
+-- caller cannot read cannot be answered.
+create function public.fill_play_answer() returns trigger
+language plpgsql security invoker set search_path = public as $$
+begin
+  select c.subject, c.difficulty into new.subject, new.difficulty from public.cards c where c.id = new.card_id;
+  if not found then raise exception 'That question is not available'; end if;
+  return new;
+end $$;
+create trigger play_answer_fill before insert on public.play_answers for each row execute function public.fill_play_answer();
+
+-- Past rounds, newest first, each with its score so far.
+create function public.play_history(p_limit integer) returns table (id uuid, created_at timestamptz, timer text, subjects text[], difficulties smallint[], replay_of uuid, questions integer, answered bigint, correct bigint)
+language sql stable security invoker set search_path = public as $$
+  select r.id, r.created_at, r.timer, r.subjects, r.difficulties, r.replay_of, cardinality(r.card_ids),
+         count(a.position), count(a.position) filter (where a.result = 'right')
+  from public.play_rounds r left join public.play_answers a on a.round_id = r.id
+  where r.user_id = auth.uid()
+  group by r.id order by r.created_at desc limit least(greatest(p_limit, 1), 200);
+$$;
+
+-- Lifetime answers and correct answers by subject and difficulty.
+create function public.play_stats() returns table (subject text, difficulty smallint, answered bigint, correct bigint)
+language sql stable security invoker set search_path = public as $$
+  select a.subject, a.difficulty, count(*), count(*) filter (where a.result = 'right')
+  from public.play_answers a where a.user_id = auth.uid() group by 1, 2;
+$$;
+
 -- The question bank is every card in a public deck. These three functions run with the caller's
 -- own access, so they can never return a card the caller could not read directly.
 
@@ -243,6 +314,8 @@ alter table public.deck_subscriptions enable row level security;
 alter table public.card_progress enable row level security;
 alter table public.review_days enable row level security;
 alter table public.deck_reports enable row level security;
+alter table public.play_rounds enable row level security;
+alter table public.play_answers enable row level security;
 
 create policy "profiles readable by signed-in users" on public.profiles for select to authenticated using (true);
 create policy "update own profile" on public.profiles for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
@@ -270,6 +343,16 @@ create policy "report public decks" on public.deck_reports for insert to authent
   with check (reporter_id = auth.uid() and exists (select 1 from public.decks d where d.id = deck_id and d.is_public));
 create policy "read own reports" on public.deck_reports for select to authenticated using (reporter_id = auth.uid());
 
+create policy "read own rounds" on public.play_rounds for select to authenticated using (user_id = auth.uid());
+-- A replay must point at one of the caller's own rounds.
+create policy "insert own rounds" on public.play_rounds for insert to authenticated
+  with check (user_id = auth.uid() and (replay_of is null or exists (select 1 from public.play_rounds r where r.id = play_rounds.replay_of and r.user_id = auth.uid())));
+create policy "delete own rounds" on public.play_rounds for delete to authenticated using (user_id = auth.uid());
+create policy "read own answers" on public.play_answers for select to authenticated using (user_id = auth.uid());
+-- An answer must be for the card dealt at that position of one of the caller's own rounds.
+create policy "insert answers in own rounds" on public.play_answers for insert to authenticated
+  with check (user_id = auth.uid() and exists (select 1 from public.play_rounds r where r.id = round_id and r.user_id = auth.uid() and position < cardinality(r.card_ids) and r.card_ids[position + 1] = card_id));
+
 -- Privileges. New Supabase projects give the API roles nothing by default. Signed-out visitors
 -- get nothing; signed-in users get only the columns the app writes, narrowed by the policies above.
 revoke all on all tables in schema public from anon, authenticated;
@@ -281,8 +364,10 @@ grant insert (deck_id, question, answer, note, alternatives, subject, difficulty
 grant select, delete, insert (card_id) on public.card_picks to authenticated;
 grant select, insert, update, delete on public.deck_subscriptions, public.card_progress to authenticated;
 grant select, insert (deck_id, reason) on public.deck_reports to authenticated;
+grant select, delete, insert (card_ids, subjects, difficulties, timer, replay_of) on public.play_rounds to authenticated;
+grant select, insert (round_id, position, card_id, result, given, helped, timed_out) on public.play_answers to authenticated;
 
 revoke execute on all functions in schema public from public, anon, authenticated;
-grant execute on function public.bank_counts(), public.delete_account(), public.record_review(date), public.sample_cards(text[], smallint[], integer), public.similar_cards(text), public.weekly_leaderboard() to authenticated;
+grant execute on function public.bank_counts(), public.delete_account(), public.play_history(integer), public.play_stats(), public.record_review(date), public.sample_cards(text[], smallint[], integer), public.similar_cards(text), public.weekly_leaderboard() to authenticated;
 
 -- To add the built-in library, run supabase/seed/library.sql, then opentdb.sql, flags.sql and wikidata.sql.

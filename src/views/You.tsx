@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { AppData } from '../App';
 import { streakOf } from '../lib/srs';
 import { store } from '../lib/store';
+import PlayStats from './PlayStats';
 
 export function SignIn({ report }: { report: (e: unknown) => void }) {
   const [email, setEmail] = useState('');
@@ -97,6 +98,7 @@ export default function You({ data, now }: { data: AppData; now: number }) {
         <h2>Your progress</h2>
         <p>{streakOf(data.days, now)} day streak · {total} reviews in the last 400 days · {data.cards.length} cards across {data.decks.length} {data.decks.length === 1 ? 'deck' : 'decks'}</p>
       </section>
+      <PlayStats report={data.report} />
       {store.mode === 'local' ? (
         <section className="panel">
           <h2>On this device only</h2>

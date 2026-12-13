@@ -2,7 +2,7 @@
 -- It always ends with an error on purpose, which rolls back everything it created:
 --   "RLS TEST PASSED ..." means every check held; any other error is a real failure.
 do $$
-declare a uuid := gen_random_uuid(); b uuid := gen_random_uuid(); d uuid; c uuid; pub uuid; bd uuid; bc uuid; n int; ok boolean; cn text;
+declare a uuid := gen_random_uuid(); b uuid := gen_random_uuid(); d uuid; c uuid; pub uuid; bd uuid; bc uuid; r uuid; n int; ok boolean; cn text;
   q uuid := gen_random_uuid(); s uuid := gen_random_uuid(); qd uuid; qd2 uuid; ids uuid[]; msg text;
 begin
   insert into auth.users (id, email) values (a, 'rls-a@test.invalid'), (b, 'rls-b@test.invalid');
@@ -24,6 +24,15 @@ begin
   if not ok then raise exception 'FAIL: user wrote review counts directly'; end if;
   begin update public.decks set hidden_by_admin = false where id = d; ok := false; exception when others then ok := true; end;
   if not ok then raise exception 'FAIL: user changed hidden_by_admin'; end if;
+  -- A plays a round: the answer must be for the card dealt, and its subject comes from the card.
+  insert into public.play_rounds (card_ids) values (array[c]) returning id into r;
+  insert into public.play_answers (round_id, position, card_id, result) values (r, 0, c, 'right');
+  select count(*) into n from public.play_stats() where subject = 'general' and correct = 1;
+  if n <> 1 then raise exception 'FAIL: A''s answer is missing from play_stats'; end if;
+  begin insert into public.play_answers (round_id, position, card_id, result, subject) values (r, 0, c, 'right', 'math'); ok := false; exception when others then ok := true; end;
+  if not ok then raise exception 'FAIL: user set an answer''s subject'; end if;
+  begin update public.play_answers set result = 'wrong' where round_id = r; ok := false; exception when others then ok := true; end;
+  if not ok then raise exception 'FAIL: user rewrote a recorded answer'; end if;
   update public.profiles set username = 'rls_user_a' where id = a;
 
   -- A card's alternatives: one dimension, at most 10 strings, none null, 600 characters in all.
@@ -56,6 +65,13 @@ begin
   select count(*) into n from public.cards where id = c;            if n <> 0 then raise exception 'FAIL: B sees A''s private card'; end if;
   select count(*) into n from public.card_progress;                 if n <> 0 then raise exception 'FAIL: B sees A''s progress'; end if;
   select count(*) into n from public.review_days;                   if n <> 0 then raise exception 'FAIL: B sees A''s review days'; end if;
+  select count(*) into n from public.play_rounds;                   if n <> 0 then raise exception 'FAIL: B sees A''s rounds'; end if;
+  select count(*) into n from public.play_answers;                  if n <> 0 then raise exception 'FAIL: B sees A''s answers'; end if;
+  select count(*) into n from public.play_history(50);              if n <> 0 then raise exception 'FAIL: B sees A''s history'; end if;
+  begin insert into public.play_answers (round_id, position, card_id, result) values (r, 0, c, 'right'); ok := false; exception when others then ok := true; end;
+  if not ok then raise exception 'FAIL: B answered in A''s round'; end if;
+  begin insert into public.play_rounds (card_ids, replay_of) values (array[c], r); ok := false; exception when others then ok := true; end;
+  if not ok then raise exception 'FAIL: B replayed A''s round'; end if;
   select count(*) into n from public.decks where id = pub;          if n <> 1 then raise exception 'FAIL: B cannot see the public deck'; end if;
   update public.decks set title = 'hacked' where id in (d, pub);    get diagnostics n = row_count; if n <> 0 then raise exception 'FAIL: B edited A''s deck'; end if;
   delete from public.decks where id in (d, pub);                    get diagnostics n = row_count; if n <> 0 then raise exception 'FAIL: B deleted A''s deck'; end if;
@@ -76,7 +92,8 @@ begin
   set local role anon;
   begin select count(*) into n from public.decks; ok := false; exception when others then ok := true; end;
   if not ok then raise exception 'FAIL: signed-out visitor read decks'; end if;
-  begin perform public.delete_account(); ok := false; exception when others then ok := true; end;
+  -- Catch the permission error only: a missing function must fail this test, not pass it.
+  begin perform public.delete_account(); ok := false; exception when insufficient_privilege then ok := true; end;
   if not ok then raise exception 'FAIL: signed-out visitor deleted an account'; end if;
 
   -- Quotas: the last allowed row goes in, the next is refused, and a multi-row insert that crosses a
@@ -163,6 +180,8 @@ begin
   select count(*) into n from public.cards where id = c;                            if n <> 0 then raise exception 'FAIL: A''s card survived deletion'; end if;
   select count(*) into n from public.card_progress where user_id = a;               if n <> 0 then raise exception 'FAIL: A''s progress survived deletion'; end if;
   select count(*) into n from public.review_days where user_id = a;                 if n <> 0 then raise exception 'FAIL: A''s review days survived deletion'; end if;
+  select count(*) into n from public.play_rounds where user_id = a;                 if n <> 0 then raise exception 'FAIL: A''s rounds survived deletion'; end if;
+  select count(*) into n from public.play_answers where user_id = a;                if n <> 0 then raise exception 'FAIL: A''s answers survived deletion'; end if;
   select count(*) into n from auth.users where id = b;                              if n <> 1 then raise exception 'FAIL: B''s login was deleted'; end if;
   select count(*) into n from public.profiles where id = b;                         if n <> 1 then raise exception 'FAIL: B''s profile was deleted'; end if;
   select count(*) into n from public.decks where id = bd;                           if n <> 1 then raise exception 'FAIL: B''s deck was deleted'; end if;
