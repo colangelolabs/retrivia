@@ -77,7 +77,7 @@ listed in `src/lib/subjects.ts`), a difficulty from 1 to 3, a source and a licen
   far, drawn from the `flag-icons` package. Users cannot set it yet.
 
 Open Trivia Database questions are licensed CC BY-SA 4.0. That allows commercial use, but it
-requires credit (shown under each such question and on the You tab) and requires that those
+requires credit (given on the credits page, linked from every screen's footer) and requires that those
 questions, and any edited versions of them, stay available under the same license. Each card
 records its `source` and `license` so they can be exported or removed as a set.
 

@@ -136,3 +136,5 @@ textarea.short { min-height: 56px; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .similar { border: 1.5px solid var(--hard); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
 .similar > p { color: var(--ink); font-weight: 600; }
+.foot { text-align: center; font-size: 13px; padding: 8px 0 4px; }
+.foot a { color: var(--muted); }

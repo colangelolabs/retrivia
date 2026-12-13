@@ -26,10 +26,3 @@ export const DIFFICULTIES = [
   { id: 3, name: 'Hard' },
 ] as const;
 export const difficultyName = (d: number) => DIFFICULTIES.find((x) => x.id === d)?.name ?? 'Medium';
-
-/** Credit line for questions that came from an outside source. */
-export function sourceCredit(source: string, license: string): string {
-  if (source === 'opentdb') return 'Question from the Open Trivia Database, CC BY-SA 4.0';
-  if (source === 'retrivia') return '';
-  return source !== 'user' && license ? `Source: ${source}, ${license}` : '';
-}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { AppData } from '../App';
-import { Credit, QuestionText, SubjectChips } from '../components/Question';
+import { QuestionText, SubjectChips } from '../components/Question';
 import { checkAnswer } from '../lib/match';
 import { store } from '../lib/store';
 import { DIFFICULTIES, SUBJECTS } from '../lib/subjects';
@@ -192,7 +192,6 @@ export default function Play({ data }: { data: AppData }) {
           <div className="answer">
             <p className="a">{card.answer}</p>
             {card.note && <p className="hook">{card.note}</p>}
-            <Credit card={card} />
           </div>
           <div className="row">
             <button className="btn primary" type="button" autoFocus onClick={next}>{index + 1 < round.length ? 'Next question' : 'See score'}</button>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { AppData } from '../App';
-import { Credit, QuestionText, SubjectChips } from '../components/Question';
+import { QuestionText, SubjectChips } from '../components/Question';
 import { checkAnswer } from '../lib/match';
 import { DAY, GRADE_NAMES, STAGES, dayKey, formatInterval, newProgress, schedule, stageOf, startOfDay, type Grade } from '../lib/srs';
 import { store } from '../lib/store';
@@ -107,7 +107,6 @@ export default function Review({ data, queue, waitingNew, now }: Props) {
     <div className="answer">
       <p className="a">{card.answer}</p>
       {card.note && <p className="hook">{card.note}</p>}
-      <Credit card={card} />
       <div className="ladder" role="img" aria-label={`Review spacing: ${STAGES[stage]}`}>
         {STAGES.map((s, i) => <i key={s} className={i < stage ? 'on' : i === stage ? 'now' : ''} />)}
       </div>

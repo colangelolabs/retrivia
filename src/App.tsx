@@ -7,11 +7,13 @@ import Community from './views/Community';
 import Decks from './views/Decks';
 import Play from './views/Play';
 import Review from './views/Review';
-import You, { SignIn } from './views/You';
+import You, { Credits, SignIn } from './views/You';
 
 const VIEWS = ['review', 'play', 'add', 'decks', 'community', 'you'] as const;
 type View = (typeof VIEWS)[number];
 const LABELS: Record<View, string> = { review: 'Review', play: 'Play', add: 'Add', decks: 'Decks', community: 'Community', you: 'You' };
+
+const isCredits = () => window.location.hash === '#credits';
 
 function currentView(): View {
   const h = window.location.hash.slice(1) as View;
@@ -34,6 +36,7 @@ export interface AppData {
 
 export default function App() {
   const [view, setView] = useState<View>(currentView);
+  const [credits, setCredits] = useState(isCredits);
   const [user, setUser] = useState<User | null>(null);
   const [decks, setDecks] = useState<Deck[]>([]);
   const [cards, setCards] = useState<Card[]>([]);
@@ -73,7 +76,7 @@ export default function App() {
   }, [reload]);
 
   useEffect(() => {
-    const onHash = () => setView(currentView());
+    const onHash = () => { setView(currentView()); setCredits(isCredits()); };
     window.addEventListener('hashchange', onHash);
     const tick = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => { window.removeEventListener('hashchange', onHash); window.clearInterval(tick); };
@@ -96,7 +99,7 @@ export default function App() {
         {!signedOut && (
           <nav aria-label="Sections">
             {VIEWS.map((v) => (
-              <a key={v} href={`#${v}`} aria-current={v === view ? 'page' : undefined}>{LABELS[v]}</a>
+              <a key={v} href={`#${v}`} aria-current={v === view && !credits ? 'page' : undefined}>{LABELS[v]}</a>
             ))}
           </nav>
         )}
@@ -104,7 +107,9 @@ export default function App() {
 
       {error && <p className="notice warn" role="alert">{error}</p>}
 
-      {!loaded ? (
+      {credits ? (
+        <main className="stack"><Credits /><a className="btn quiet" href="#review">Back</a></main>
+      ) : !loaded ? (
         <p className="empty">Loading your cards…</p>
       ) : signedOut ? (
         <SignIn report={report} />
@@ -127,6 +132,7 @@ export default function App() {
           {view === 'you' && <You data={data} now={now} />}
         </>
       )}
+      <footer className="foot"><a href="#credits">Question and image credits</a></footer>
     </div>
   );
 }
