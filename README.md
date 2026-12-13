@@ -141,9 +141,10 @@ on typed answers needs it moved to the server.
 
 - An account can own 50 decks, a deck can hold 500 cards, and a user can study 100 shared decks
   and save 1,000 single questions. Library decks are exempt from the size limits. A round holds
-  at most 50 questions and an account can start 200 rounds a day. The deck, card, subscription
-  and saved-question limits hold under parallel requests: each quota trigger takes an advisory
-  lock on the owner, deck or user it counts, so concurrent inserts for the same one run in turn.
+  at most 50 questions and an account can start 200 rounds a day. The deck, card, subscription,
+  saved-question and daily round limits hold under parallel requests: each quota trigger takes an
+  advisory lock on the owner, deck or user it counts, so concurrent inserts for the same one run
+  in turn.
 - Review counts are written only by the `record_review()` database function: one per second,
   500 per day, and only for today's date give or take a day.
 - Anyone can report a public deck from the Community tab. Reports land in the `deck_reports`

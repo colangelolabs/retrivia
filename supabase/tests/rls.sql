@@ -132,6 +132,19 @@ begin
   if not ok then raise exception 'FAIL: a 51st deck was not refused with the deck limit message'; end if;
   select count(*) into n from public.decks where owner_id = q;  if n <> 50 then raise exception 'FAIL deck quota: q holds % decks, not 50', n; end if;
 
+  -- 200 rounds a day: q has none yet. Every row gets now(), the transaction start, so all fall inside the window.
+  insert into public.play_rounds (card_ids) select array[c] from generate_series(1, 198);
+  begin insert into public.play_rounds (card_ids) select array[c] from generate_series(1, 4); ok := false;
+  exception when raise_exception then get stacked diagnostics msg = message_text; ok := msg = 'Round limit reached (200 rounds a day)'; end;
+  if not ok then raise exception 'FAIL: a multi-row insert past 200 rounds was not refused with the round limit message'; end if;
+  select count(*) into n from public.play_rounds;  if n <> 198 then raise exception 'FAIL round quota: refused insert left % rounds, not 198', n; end if;
+  insert into public.play_rounds (card_ids) values (array[c]);
+  insert into public.play_rounds (card_ids) values (array[c]);
+  begin insert into public.play_rounds (card_ids) values (array[c]); ok := false;
+  exception when raise_exception then get stacked diagnostics msg = message_text; ok := msg = 'Round limit reached (200 rounds a day)'; end;
+  if not ok then raise exception 'FAIL: a 201st round was not refused with the round limit message'; end if;
+  select count(*) into n from public.play_rounds;  if n <> 200 then raise exception 'FAIL round quota: q holds % rounds, not 200', n; end if;
+
   -- 100 subscriptions per user. S owns 50 decks, so 101 decks exist with q's 50 and A's public deck.
   reset role;
   perform set_config('request.jwt.claims', json_build_object('sub', s, 'role', 'authenticated')::text, true);

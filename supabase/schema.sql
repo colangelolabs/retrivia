@@ -237,6 +237,7 @@ create trigger picks_quota before insert on public.card_picks for each row execu
 create function public.enforce_round_quota() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
+  perform pg_advisory_xact_lock(hashtextextended('quota:user:' || new.user_id::text, 0));
   if (select count(*) from public.play_rounds where user_id = new.user_id and created_at > now() - interval '1 day') >= 200 then
     raise exception 'Round limit reached (200 rounds a day)';
   end if;
