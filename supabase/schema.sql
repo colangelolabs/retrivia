@@ -30,8 +30,12 @@ create table public.cards (
   answer text not null check (char_length(answer) between 1 and 300),
   note text not null default '' check (char_length(note) <= 500),
   -- Other answers the author accepts. Typos and built-in shorthands are handled by the app.
+  -- One dimension, at most 10 strings, none null, 600 characters in all. The case keeps
+  -- array_position, which fails on a nested array, from running on one.
   alternatives text[] not null default '{}'
-    check (coalesce(array_length(alternatives, 1), 0) <= 10 and char_length(array_to_string(alternatives, '')) <= 600),
+    check (case when coalesce(array_ndims(alternatives), 1) = 1
+      then cardinality(alternatives) <= 10 and array_position(alternatives, null::text) is null and char_length(array_to_string(alternatives, '')) <= 600
+      else false end),
   subject text not null default 'general' check (subject in ('general','geography','history','science','technology','math','literature','arts','music','film-tv','games','sports','pop-culture','society','mythology')),
   -- 1 easy, 2 medium, 3 hard
   difficulty smallint not null default 2 check (difficulty between 1 and 3),

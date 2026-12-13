@@ -2,7 +2,7 @@
 -- It always ends with an error on purpose, which rolls back everything it created:
 --   "RLS TEST PASSED ..." means every check held; any other error is a real failure.
 do $$
-declare a uuid := gen_random_uuid(); b uuid := gen_random_uuid(); d uuid; c uuid; pub uuid; bd uuid; bc uuid; n int; ok boolean;
+declare a uuid := gen_random_uuid(); b uuid := gen_random_uuid(); d uuid; c uuid; pub uuid; bd uuid; bc uuid; n int; ok boolean; cn text;
 begin
   insert into auth.users (id, email) values (a, 'rls-a@test.invalid'), (b, 'rls-b@test.invalid');
 
@@ -24,6 +24,28 @@ begin
   begin update public.decks set hidden_by_admin = false where id = d; ok := false; exception when others then ok := true; end;
   if not ok then raise exception 'FAIL: user changed hidden_by_admin'; end if;
   update public.profiles set username = 'rls_user_a' where id = a;
+
+  -- A card's alternatives: one dimension, at most 10 strings, none null, 600 characters in all.
+  -- Each refusal must be the cards_alternatives_check violation; any other error fails the script.
+  insert into public.cards (deck_id, question, answer, alternatives) values (d, 'q', 'a', '{}');
+  insert into public.cards (deck_id, question, answer, alternatives) values (d, 'q', 'a', array['one']);
+  insert into public.cards (deck_id, question, answer, alternatives) values (d, 'q', 'a', array_fill(repeat('x', 60), array[10]));
+  update public.cards set alternatives = array['x', 'y'] where id = c;  get diagnostics n = row_count; if n <> 1 then raise exception 'FAIL: A could not update alternatives on their own card'; end if;
+  begin insert into public.cards (deck_id, question, answer, alternatives) values (d, 'q', 'a', '{NULL}'); ok := false;
+  exception when check_violation then get stacked diagnostics cn = constraint_name; ok := cn = 'cards_alternatives_check'; end;
+  if not ok then raise exception 'FAIL: alternatives with a null element were stored'; end if;
+  begin insert into public.cards (deck_id, question, answer, alternatives) values (d, 'q', 'a', '{{a,b},{c,d}}'); ok := false;
+  exception when check_violation then get stacked diagnostics cn = constraint_name; ok := cn = 'cards_alternatives_check'; end;
+  if not ok then raise exception 'FAIL: nested alternatives were stored'; end if;
+  begin insert into public.cards (deck_id, question, answer, alternatives) values (d, 'q', 'a', array_fill('x'::text, array[11])); ok := false;
+  exception when check_violation then get stacked diagnostics cn = constraint_name; ok := cn = 'cards_alternatives_check'; end;
+  if not ok then raise exception 'FAIL: 11 alternatives were stored'; end if;
+  begin insert into public.cards (deck_id, question, answer, alternatives) values (d, 'q', 'a', array[repeat('x', 601)]); ok := false;
+  exception when check_violation then get stacked diagnostics cn = constraint_name; ok := cn = 'cards_alternatives_check'; end;
+  if not ok then raise exception 'FAIL: alternatives over 600 characters were stored'; end if;
+  begin update public.cards set alternatives = array['x', null, 'y']::text[] where id = c; ok := false;
+  exception when check_violation then get stacked diagnostics cn = constraint_name; ok := cn = 'cards_alternatives_check'; end;
+  if not ok then raise exception 'FAIL: alternatives updated to include a null element'; end if;
 
   -- User B must not see or touch A's private data.
   reset role;
