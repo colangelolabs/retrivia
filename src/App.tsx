@@ -6,6 +6,7 @@ import Add from './views/Add';
 import Community from './views/Community';
 import Decks from './views/Decks';
 import Play from './views/Play';
+import Privacy from './views/Privacy';
 import Review from './views/Review';
 import You, { Credits, SignIn } from './views/You';
 
@@ -13,7 +14,14 @@ const VIEWS = ['review', 'play', 'add', 'decks', 'community', 'you'] as const;
 type View = (typeof VIEWS)[number];
 const LABELS: Record<View, string> = { review: 'Review', play: 'Play', add: 'Add', decks: 'Decks', community: 'Community', you: 'You' };
 
-const isCredits = () => window.location.hash === '#credits';
+const PAGES = ['credits', 'privacy'] as const;
+type Page = (typeof PAGES)[number];
+
+/** The page named by the hash (a screen with no tab), or null when the hash names a tab. */
+function currentPage(): Page | null {
+  const h = window.location.hash.slice(1);
+  return PAGES.find((p) => p === h) ?? null;
+}
 
 function currentView(): View {
   const h = window.location.hash.slice(1) as View;
@@ -36,7 +44,7 @@ export interface AppData {
 
 export default function App() {
   const [view, setView] = useState<View>(currentView);
-  const [credits, setCredits] = useState(isCredits);
+  const [page, setPage] = useState(currentPage);
   const [user, setUser] = useState<User | null>(null);
   const [decks, setDecks] = useState<Deck[]>([]);
   const [cards, setCards] = useState<Card[]>([]);
@@ -76,7 +84,7 @@ export default function App() {
   }, [reload]);
 
   useEffect(() => {
-    const onHash = () => { setView(currentView()); setCredits(isCredits()); };
+    const onHash = () => { setView(currentView()); setPage(currentPage()); };
     window.addEventListener('hashchange', onHash);
     const tick = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => { window.removeEventListener('hashchange', onHash); window.clearInterval(tick); };
@@ -99,7 +107,7 @@ export default function App() {
         {!signedOut && (
           <nav aria-label="Sections">
             {VIEWS.map((v) => (
-              <a key={v} href={`#${v}`} aria-current={v === view && !credits ? 'page' : undefined}>{LABELS[v]}</a>
+              <a key={v} href={`#${v}`} aria-current={v === view && !page ? 'page' : undefined}>{LABELS[v]}</a>
             ))}
           </nav>
         )}
@@ -107,8 +115,8 @@ export default function App() {
 
       {error && <p className="notice warn" role="alert">{error}</p>}
 
-      {credits ? (
-        <main className="stack"><Credits /><a className="btn quiet" href="#review">Back</a></main>
+      {page ? (
+        <main className="stack">{page === 'credits' ? <Credits /> : <Privacy />}<a className="btn quiet" href="#review">Back</a></main>
       ) : !loaded ? (
         <p className="empty">Loading your cards…</p>
       ) : signedOut ? (
@@ -132,7 +140,7 @@ export default function App() {
           {view === 'you' && <You data={data} now={now} />}
         </>
       )}
-      <footer className="foot"><a href="#credits">Question and image credits</a></footer>
+      <footer className="foot"><a href="#credits">Question and image credits</a> · <a href="#privacy">Privacy</a></footer>
     </div>
   );
 }

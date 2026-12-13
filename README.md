@@ -24,7 +24,9 @@ history for secrets with gitleaks.
 
 1. Create a project at supabase.com.
 2. Open the SQL editor, paste `supabase/schema.sql` and run it once.
-3. Copy `.env.example` to `.env.local` and fill in the project URL and anon key (Settings > API).
+3. Copy `.env.example` to `.env.local` and fill in the project URL and anon key (Settings > API), and
+   set `VITE_CONTACT_EMAIL` to the address people can write to about their data. The privacy page
+   shows it.
 4. Under Authentication > URL Configuration, set the Site URL to where the app runs
    (`http://localhost:5173` for development) and add your production URL to the redirect list.
 5. Restart `npm run dev`. Sign-in is by emailed link.
@@ -35,7 +37,12 @@ SMTP provider under Authentication before inviting other people.
 ## Deploy
 
 `npm run build` writes a static site to `dist/`. Any static host works (Vercel, Netlify,
-Cloudflare Pages). Set the two `VITE_SUPABASE_*` variables in the host's build settings.
+Cloudflare Pages). Set the two `VITE_SUPABASE_*` variables and `VITE_CONTACT_EMAIL` in the host's
+build settings. With the Supabase variables set and `VITE_CONTACT_EMAIL` unset or not a single email
+address, `npm run build` stops with a message naming it; `npm run dev` does not.
+
+The privacy page names retrivia.app, Cloudflare and Supabase. If you run a copy elsewhere, edit
+`src/views/Privacy.tsx` to match your own hosting and operator.
 
 ## How it fits together
 
@@ -43,11 +50,12 @@ Cloudflare Pages). Set the two `VITE_SUPABASE_*` variables in the host's build s
 | --- | --- |
 | `src/lib/srs.ts` | The review schedule and the daily queue. Pure functions, covered by `npm test`. |
 | `src/lib/match.ts` | Checks a typed answer: exact, alternative, shorthand, typo or unfinished. Covered by `npm test`. |
+| `src/lib/buildEnv.ts` | Which build variables must be set, checked by `vite.config.ts` before a build. Covered by `npm test`. |
 | `src/lib/aliases.ts` | The built-in list of shorthands (USA, JFK, WWII and so on). Add a line to accept more. |
 | `src/lib/types.ts` | Data shapes and the `Store` interface the screens talk to. |
 | `src/lib/supabaseStore.ts` | `Store` backed by Supabase. |
 | `src/lib/localStore.ts` | `Store` backed by localStorage, for running without a backend. |
-| `src/views/` | One file per tab: Review, Play, Add, Decks, Community, You. |
+| `src/views/` | One file per tab: Review, Play, Add, Decks, Community, You. `Privacy.tsx` is the privacy notice, linked from every screen's footer. |
 | `src/lib/subjects.ts` | The subject list and difficulty levels. |
 | `src/lib/images.ts` | Turns a card's picture key (such as `flag:fr`) into an image. |
 | `supabase/seed/` | SQL that loads the built-in library: Open Trivia Database and flags. |
@@ -135,7 +143,9 @@ in, a password can be set on the You tab and used instead. New sign-ups are cont
 An account can be deleted from the You tab by typing its email address to confirm. That removes
 the account and everything it owns: decks (public ones too, so people studying them lose them and
 their progress on those cards), cards, review history and username. It cannot be undone. The
-`delete_account()` database function does the work and acts only on the signed-in user.
+`delete_account()` database function does the work and acts only on the signed-in user. It does
+not reach the sign-in service's own logs, where records of sign-ins (email address, IP address) may
+remain.
 
 ## Not built yet
 
