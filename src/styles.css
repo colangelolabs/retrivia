@@ -166,3 +166,11 @@ textarea.short { min-height: 56px; }
 @media (max-width: 520px) { nav a { font-size: 13.5px; padding: 5px 6px; } }
 .hintline { font: 500 20px/1.3 var(--mono); letter-spacing: 0.12em; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .typed b { color: var(--hard); }
+
+.clock { display: flex; align-items: center; gap: 10px; }
+.clock .bar { flex: 1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.clock .bar span { display: block; height: 100%; background: var(--ink); border-radius: 3px; }
+.clock b { font: 500 14px/1 var(--mono); font-variant-numeric: tabular-nums; min-width: 2ch; text-align: right; }
+.clock.low .bar span { background: var(--again); }
+.clock.low b { color: var(--again); }
+.picks .msg { flex-basis: 100%; margin: 0; }

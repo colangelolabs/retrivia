@@ -9,11 +9,29 @@ import type { BankCount, Card } from '../lib/types';
 
 type Result = 'right' | 'wrong';
 /** What happened on one question: the verdict and what the player answered ('' when they passed). */
-interface Outcome { result: Result; given: string; helped: boolean }
+interface Outcome { result: Result; given: string; helped: boolean; timedOut: boolean }
+
+export type TimerMode = 'off' | 'relaxed' | 'fast';
+const TIMERS: { id: TimerMode; name: string }[] = [{ id: 'off', name: 'Off' }, { id: 'relaxed', name: 'Relaxed' }, { id: 'fast', name: 'Fast' }];
+const TIMER_KEY = 'retrivia.timer';
+
+/**
+ * Seconds allowed for a question: a base for thinking, plus time to read the question (about 15
+ * characters a second), plus time to type the answer, plus a little for a picture.
+ */
+export function secondsFor(card: Pick<Card, 'question' | 'answer' | 'image'>, mode: TimerMode): number {
+  if (mode === 'off') return 0;
+  const base = mode === 'fast' ? 10 : 20;
+  return Math.round(base + card.question.length / 15 + Math.min(card.answer.length * 0.25, 8) + (card.image ? 2 : 0));
+}
+
+function savedTimer(): TimerMode {
+  try { const v = localStorage.getItem(TIMER_KEY); return v === 'relaxed' || v === 'fast' ? v : 'off'; } catch { return 'off'; }
+}
 type Phase =
   | { step: 'ask' }
   | { step: 'confirm'; suggestion: string; typed: string }
-  | { step: 'answered'; result: Result; typed: string };
+  | { step: 'answered'; result: Result; typed: string; timedOut: boolean };
 
 /** The shape of an answer: first letter of each word, the rest blanked. Numbers show only their length. */
 export function hintFor(answer: string): string {
@@ -36,6 +54,10 @@ export default function Play({ data }: { data: AppData }) {
   const [typed, setTyped] = useState('');
   const [showChoices, setShowChoices] = useState(false);
   const [hinted, setHinted] = useState(false);
+  const [timer, setTimer] = useState<TimerMode>(savedTimer);
+  /** When the current question runs out, and how long it was given. Null when untimed. */
+  const [timing, setTiming] = useState<{ cardId: string; ends: number; total: number } | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   /** The first wrong answer on this question, once the one retry has been used. */
   const [firstTry, setFirstTry] = useState<string | null>(null);
   const [saved, setSaved] = useState<string[]>([]);
@@ -65,10 +87,38 @@ export default function Play({ data }: { data: AppData }) {
     } catch (e) { report(e); } finally { setBusy(false); }
   }
 
-  function settle(result: Result, text: string) {
-    setPhase({ step: 'answered', result, typed: text });
-    setResults((r) => [...r, { result, given: text, helped: hinted || firstTry !== null }]);
+  function settle(result: Result, text: string, timedOut = false) {
+    setPhase({ step: 'answered', result, typed: text, timedOut });
+    setResults((r) => [...r, { result, given: text, helped: hinted || firstTry !== null, timedOut }]);
   }
+
+  function chooseTimer(mode: TimerMode) {
+    setTimer(mode);
+    try { localStorage.setItem(TIMER_KEY, mode); } catch { /* the choice just is not remembered */ }
+  }
+
+  // Start the clock when a question appears. Hints and the second try share the same window.
+  useEffect(() => {
+    if (!card || timer === 'off') { setTiming(null); return; }
+    const total = secondsFor(card, timer) * 1000;
+    setNow(Date.now());
+    setTiming({ cardId: card.id, ends: Date.now() + total, total });
+  }, [card, timer]);
+  // A clock left over from the previous question must not count against the new one.
+  const clock = timing && card && timing.cardId === card.id ? timing : null;
+
+  const running = clock !== null && phase.step !== 'answered';
+  useEffect(() => {
+    if (!running) return;
+    const t = window.setInterval(() => setNow(Date.now()), 100);
+    return () => window.clearInterval(t);
+  }, [running]);
+
+  // Out of time: the question is marked wrong, whatever was in the box.
+  const left = clock ? Math.max(0, clock.ends - now) : 0;
+  useEffect(() => {
+    if (running && left === 0) settle('wrong', typed.trim(), true);
+  });
 
   /** A wrong typed answer gets one more try before the answer is shown. */
   function missed(text: string) {
@@ -125,6 +175,13 @@ export default function Play({ data }: { data: AppData }) {
             <button key={n} type="button" className="pick" aria-pressed={size === n} onClick={() => setSize(n)}>{n}</button>
           ))}
         </fieldset>
+        <fieldset className="picks">
+          <legend>Timer</legend>
+          {TIMERS.map((t) => (
+            <button key={t.id} type="button" className="pick" aria-pressed={timer === t.id} onClick={() => chooseTimer(t.id)}>{t.name}</button>
+          ))}
+          <p className="msg plain">{timer === 'off' ? 'Take as long as you like.' : `About ${timer === 'fast' ? 15 : 25} seconds a question, more for long ones. An answer after time runs out does not count.`}</p>
+        </fieldset>
         <div className="row">
           <button className="btn primary" type="button" disabled={busy || (counts !== null && available === 0)} onClick={() => void start()}>Start</button>
           {counts !== null && <p className="msg plain" role="status">{available === 0 ? 'No questions match that choice.' : `${available.toLocaleString()} ${available === 1 ? 'question' : 'questions'} to draw from`}</p>}
@@ -137,13 +194,14 @@ export default function Play({ data }: { data: AppData }) {
     const right = results.filter((r) => r.result === 'right').length;
     const helped = results.filter((r) => r.result === 'right' && r.helped).length;
     const percent = round.length ? Math.round((right / round.length) * 100) : 0;
-    const wrong = round.map((c, i) => ({ card: c, given: results[i]?.given ?? '' })).filter((_, i) => results[i]?.result === 'wrong');
+    const wrong = round.map((c, i) => ({ card: c, given: results[i]?.given ?? '', timedOut: results[i]?.timedOut ?? false })).filter((_, i) => results[i]?.result === 'wrong');
     const unsaved = wrong.map((m) => m.card).filter((c) => !mine.has(c.id) && !saved.includes(c.id));
     return (
       <main className="stack">
         <section className="qcard">
           <div className="done">
             <h2>{round.length ? `${percent}% · ${right} of ${round.length} right` : 'No questions matched'}</h2>
+            {timer !== 'off' && round.length > 0 && <p>{timer === 'fast' ? 'Fast' : 'Relaxed'} timer.</p>}
             {round.length > 0 && wrong.length === 0 && helped === 0 && <p>A perfect round.</p>}
             {helped > 0 && <p>{helped} of those with a hint or a second try.</p>}
             {wrong.length > 0 && canSave && <p>Save the ones you missed and they will come back in your reviews until they stick.</p>}
@@ -157,13 +215,13 @@ export default function Play({ data }: { data: AppData }) {
         {wrong.length > 0 && (
           <section className="stack tight" aria-label="Questions you missed">
             <p className="notice">What you got wrong</p>
-            {wrong.map(({ card: c, given }) => {
+            {wrong.map(({ card: c, given, timedOut }) => {
               const src = resolveImage(c.image);
               return (
                 <div className="item" key={c.id}>
                   {src && <img className="thumb" src={src} alt="Picture for this question" />}
                   <p className="q">{c.question}</p>
-                  <p className="a">{given ? <>You answered <s>{given}</s></> : 'You passed'}</p>
+                  <p className="a">{timedOut ? <>Out of time{given && <>, with <s>{given}</s> typed</>}</> : given ? <>You answered <s>{given}</s></> : 'You passed'}</p>
                   <p className="a correct">Answer: {c.answer}</p>
                   <div className="meta">{saveButton(c)}</div>
                 </div>
@@ -181,6 +239,12 @@ export default function Play({ data }: { data: AppData }) {
         <SubjectChips card={card} />
         <span className="count">{index + 1} / {round.length}</span>
       </div>
+      {clock && (
+        <div className={`clock${running && left < 5000 ? ' low' : ''}`}>
+          <div className="bar" role="timer" aria-label={`${Math.ceil(left / 1000)} seconds left`}><span style={{ width: `${(left / clock.total) * 100}%` }} /></div>
+          <b aria-hidden="true">{Math.ceil(left / 1000)}</b>
+        </div>
+      )}
       <QuestionText card={card} />
 
       {phase.step === 'ask' && (
@@ -217,8 +281,8 @@ export default function Play({ data }: { data: AppData }) {
 
       {phase.step === 'answered' && (
         <>
-          <p className={`verdict ${phase.result === 'right' ? 'ok' : 'no'}`}>{phase.result === 'right' ? 'Correct' : phase.typed ? 'Not quite' : 'Here is the answer'}</p>
-          {phase.result === 'wrong' && phase.typed && <p className="typed">You answered <s>{phase.typed}</s>.</p>}
+          <p className={`verdict ${phase.result === 'right' ? 'ok' : 'no'}`}>{phase.result === 'right' ? 'Correct' : phase.timedOut ? 'Out of time' : phase.typed ? 'Not quite' : 'Here is the answer'}</p>
+          {phase.result === 'wrong' && phase.typed && <p className="typed">{phase.timedOut ? 'You had typed' : 'You answered'} <s>{phase.typed}</s>.</p>}
           <div className="answer">
             <p className="a">{card.answer}</p>
             {card.note && <p className="hook">{card.note}</p>}
