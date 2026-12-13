@@ -14,7 +14,7 @@ npm run dev
 
 With no configuration the app runs on this device only: cards are kept in the browser's
 localStorage, and the Community tab is switched off. That is enough to try it. Node 22.12 or newer is
-required (`.node-version` pins 24).
+required (`engines` in `package.json`). CI runs on Node 24.
 
 On every pull request, and on every push to `main`, CI (`.github/workflows/ci.yml`) type-checks and
 builds the app, runs `npm test`, runs `npm audit` for high-severity advisories, and scans the full

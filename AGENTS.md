@@ -82,7 +82,7 @@ without touching the live database.
 | Thing | Where |
 |---|---|
 | Site | Cloudflare Worker `retrivia` (static assets, `wrangler.jsonc`), custom domain `retrivia.app` |
-| Build | Cloudflare Workers Builds from this repo: `npm run build`, then `npx wrangler deploy`, on the Node version in `.node-version` |
+| Build | Cloudflare Workers Builds from this repo: `npm run build`, then `npx wrangler deploy` |
 | Build variables | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, set in the Cloudflare dashboard |
 | Database and sign-in | The owner's Supabase project named "Retrivia" |
 | Response headers | `public/_headers` (content security policy and the rest) |
