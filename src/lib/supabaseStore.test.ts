@@ -69,6 +69,13 @@ describe('listCards', () => {
     expect(cards).toHaveLength(40);
   });
 
+  it('stops on an empty page when there are exactly 1000 cards', async () => {
+    db.cards = makeCards(1000);
+    const cards = await store().listCards(['deck-a', 'deck-b']);
+    expect(db.requests).toBe(2);
+    expect(cards).toHaveLength(1000);
+  });
+
   it('returns nothing without a request when there are no decks', async () => {
     db.cards = makeCards(40);
     expect(await store().listCards([])).toEqual([]);
