@@ -91,7 +91,8 @@ begin
   set local role anon;
   begin select count(*) into n from public.decks; ok := false; exception when others then ok := true; end;
   if not ok then raise exception 'FAIL: signed-out visitor read decks'; end if;
-  begin perform public.delete_account(); ok := false; exception when others then ok := true; end;
+  -- Catch the permission error only: a missing function must fail this test, not pass it.
+  begin perform public.delete_account(); ok := false; exception when insufficient_privilege then ok := true; end;
   if not ok then raise exception 'FAIL: signed-out visitor deleted an account'; end if;
 
   -- A deletes their account: everything A owns goes, B's account, deck and card stay.
