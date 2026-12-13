@@ -9,11 +9,16 @@ import type { BankCount, Card } from '../lib/types';
 
 type Result = 'right' | 'wrong';
 /** What happened on one question: the verdict and what the player answered ('' when they passed). */
-interface Outcome { result: Result; given: string }
+interface Outcome { result: Result; given: string; helped: boolean }
 type Phase =
   | { step: 'ask' }
   | { step: 'confirm'; suggestion: string; typed: string }
   | { step: 'answered'; result: Result; typed: string };
+
+/** The shape of an answer: first letter of each word, the rest blanked. Numbers show only their length. */
+export function hintFor(answer: string): string {
+  return answer.split(' ').map((w) => (/^\d/.test(w) ? w.replace(/[\p{L}\p{N}]/gu, '_') : w.slice(0, 1) + w.slice(1).replace(/[\p{L}\p{N}]/gu, '_'))).join('  ');
+}
 
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 const shuffled = <T,>(list: T[]) => list.map((v) => [Math.random(), v] as const).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
@@ -30,6 +35,9 @@ export default function Play({ data }: { data: AppData }) {
   const [phase, setPhase] = useState<Phase>({ step: 'ask' });
   const [typed, setTyped] = useState('');
   const [showChoices, setShowChoices] = useState(false);
+  const [hinted, setHinted] = useState(false);
+  /** The first wrong answer on this question, once the one retry has been used. */
+  const [firstTry, setFirstTry] = useState<string | null>(null);
   const [saved, setSaved] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const { report } = data;
@@ -53,13 +61,19 @@ export default function Play({ data }: { data: AppData }) {
     setBusy(true);
     try {
       const cards = await store.sampleCards(subjects, levels, size);
-      setRound(cards); setIndex(0); setResults([]); setPhase({ step: 'ask' }); setTyped(''); setShowChoices(false);
+      setRound(cards); setIndex(0); setResults([]); setPhase({ step: 'ask' }); setTyped(''); setShowChoices(false); setHinted(false); setFirstTry(null);
     } catch (e) { report(e); } finally { setBusy(false); }
   }
 
   function settle(result: Result, text: string) {
     setPhase({ step: 'answered', result, typed: text });
-    setResults((r) => [...r, { result, given: text }]);
+    setResults((r) => [...r, { result, given: text, helped: hinted || firstTry !== null }]);
+  }
+
+  /** A wrong typed answer gets one more try before the answer is shown. */
+  function missed(text: string) {
+    if (firstTry === null) { setFirstTry(text); setTyped(''); setPhase({ step: 'ask' }); }
+    else settle('wrong', text);
   }
 
   function submit(e: FormEvent) {
@@ -68,11 +82,11 @@ export default function Play({ data }: { data: AppData }) {
     const v = checkAnswer(typed, card.answer, card.alternatives, card.question);
     if (v.kind === 'correct') settle('right', typed.trim());
     else if (v.kind === 'close') setPhase({ step: 'confirm', suggestion: v.suggestion, typed: typed.trim() });
-    else settle('wrong', typed.trim());
+    else missed(typed.trim());
   }
 
   function next() {
-    setIndex((i) => i + 1); setPhase({ step: 'ask' }); setTyped(''); setShowChoices(false);
+    setIndex((i) => i + 1); setPhase({ step: 'ask' }); setTyped(''); setShowChoices(false); setHinted(false); setFirstTry(null);
   }
 
   function save(ids: string[]) {
@@ -121,16 +135,18 @@ export default function Play({ data }: { data: AppData }) {
 
   if (!card) {
     const right = results.filter((r) => r.result === 'right').length;
+    const helped = results.filter((r) => r.result === 'right' && r.helped).length;
     const percent = round.length ? Math.round((right / round.length) * 100) : 0;
-    const missed = round.map((c, i) => ({ card: c, given: results[i]?.given ?? '' })).filter((_, i) => results[i]?.result === 'wrong');
-    const unsaved = missed.map((m) => m.card).filter((c) => !mine.has(c.id) && !saved.includes(c.id));
+    const wrong = round.map((c, i) => ({ card: c, given: results[i]?.given ?? '' })).filter((_, i) => results[i]?.result === 'wrong');
+    const unsaved = wrong.map((m) => m.card).filter((c) => !mine.has(c.id) && !saved.includes(c.id));
     return (
       <main className="stack">
         <section className="qcard">
           <div className="done">
             <h2>{round.length ? `${percent}% · ${right} of ${round.length} right` : 'No questions matched'}</h2>
-            {round.length > 0 && missed.length === 0 && <p>A perfect round.</p>}
-            {missed.length > 0 && canSave && <p>Save the ones you missed and they will come back in your reviews until they stick.</p>}
+            {round.length > 0 && wrong.length === 0 && helped === 0 && <p>A perfect round.</p>}
+            {helped > 0 && <p>{helped} of those with a hint or a second try.</p>}
+            {wrong.length > 0 && canSave && <p>Save the ones you missed and they will come back in your reviews until they stick.</p>}
             <div className="row">
               <button className="btn primary" type="button" disabled={busy} onClick={() => void start()}>Play again</button>
               {canSave && unsaved.length > 0 && <button className="btn quiet" type="button" onClick={() => save(unsaved.map((c) => c.id))}>Save all {unsaved.length} missed</button>}
@@ -138,10 +154,10 @@ export default function Play({ data }: { data: AppData }) {
             </div>
           </div>
         </section>
-        {missed.length > 0 && (
+        {wrong.length > 0 && (
           <section className="stack tight" aria-label="Questions you missed">
             <p className="notice">What you got wrong</p>
-            {missed.map(({ card: c, given }) => {
+            {wrong.map(({ card: c, given }) => {
               const src = resolveImage(c.image);
               return (
                 <div className="item" key={c.id}>
@@ -169,10 +185,13 @@ export default function Play({ data }: { data: AppData }) {
 
       {phase.step === 'ask' && (
         <>
+          {firstTry !== null && <p className="typed"><b>Not quite, try once more.</b> You answered <s>{firstTry}</s>.</p>}
+          {hinted && <p className="hintline" aria-label="Hint: the first letter of each word">{hintFor(card.answer)}</p>}
           <form className="answerform" onSubmit={submit} autoComplete="off">
             <input type="text" aria-label="Your answer" placeholder="Type your answer" value={typed} autoFocus autoCapitalize="off" autoCorrect="off" spellCheck={false} onFocus={snapCardToTop} onChange={(e) => setTyped(e.target.value)} />
             <div className="row">
               <button className="btn primary" type="submit" disabled={!typed.trim()}>Check</button>
+              {!hinted && <button className="btn quiet" type="button" onClick={() => setHinted(true)}>Hint</button>}
               {choices.length > 0 && !showChoices && <button className="btn quiet" type="button" onClick={() => setShowChoices(true)}>Show choices</button>}
               <button className="btn quiet" type="button" onClick={() => settle('wrong', '')}>I don't know</button>
             </div>
@@ -191,7 +210,7 @@ export default function Play({ data }: { data: AppData }) {
           <p className="typed">You typed "{phase.typed}".</p>
           <div className="row">
             <button className="btn primary" type="button" autoFocus onClick={() => settle('right', phase.typed)}>Yes, that's it</button>
-            <button className="btn quiet" type="button" onClick={() => settle('wrong', phase.typed)}>No</button>
+            <button className="btn quiet" type="button" onClick={() => missed(phase.typed)}>No</button>
           </div>
         </>
       )}
