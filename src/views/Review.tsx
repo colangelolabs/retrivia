@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { AppData } from '../App';
+import { Credit, QuestionText, SubjectChips } from '../components/Question';
 import { checkAnswer } from '../lib/match';
 import { DAY, GRADE_NAMES, STAGES, dayKey, formatInterval, newProgress, schedule, stageOf, startOfDay, type Grade } from '../lib/srs';
 import { store } from '../lib/store';
@@ -80,7 +81,7 @@ export default function Review({ data, queue, waitingNew, now }: Props) {
           {data.cards.length === 0 && <p>Add the questions you want to remember and they will show up here when they are due.</p>}
           {when && <p>Your next card comes back {when}.</p>}
           {waitingNew > 0 && <p>{waitingNew} new {waitingNew === 1 ? 'card is' : 'cards are'} waiting for tomorrow, so each day stays manageable.</p>}
-          <a className="btn primary" href="#add">Add a question</a>
+          <div className="row"><a className="btn primary" href="#play">Play a round</a><a className="btn quiet" href="#add">Add a question</a></div>
         </div>
       </main>
     );
@@ -106,6 +107,7 @@ export default function Review({ data, queue, waitingNew, now }: Props) {
     <div className="answer">
       <p className="a">{card.answer}</p>
       {card.note && <p className="hook">{card.note}</p>}
+      <Credit card={card} />
       <div className="ladder" role="img" aria-label={`Review spacing: ${STAGES[stage]}`}>
         {STAGES.map((s, i) => <i key={s} className={i < stage ? 'on' : i === stage ? 'now' : ''} />)}
       </div>
@@ -116,10 +118,11 @@ export default function Review({ data, queue, waitingNew, now }: Props) {
   return (
     <main className="qcard" aria-live="polite">
       <div className="chiprow">
-        {deck && <span className="chip">{deck.title}</span>}
+        <SubjectChips card={card} />
         {!p && <span className="chip plain">New</span>}
+        {deck && <span className="count">{deck.title}</span>}
       </div>
-      <p className="question">{card.question}</p>
+      <QuestionText card={card} />
 
       {typedMode && phase.step === 'ask' && (
         <form className="answerform" onSubmit={submit} autoComplete="off">

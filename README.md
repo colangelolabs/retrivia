@@ -42,7 +42,10 @@ Cloudflare Pages). Set the two `VITE_SUPABASE_*` variables in the host's build s
 | `src/lib/types.ts` | Data shapes and the `Store` interface the screens talk to. |
 | `src/lib/supabaseStore.ts` | `Store` backed by Supabase. |
 | `src/lib/localStore.ts` | `Store` backed by localStorage, for running without a backend. |
-| `src/views/` | One file per tab: Review, Add, Decks, Community, You. |
+| `src/views/` | One file per tab: Review, Play, Add, Decks, Community, You. |
+| `src/lib/subjects.ts` | The subject list and difficulty levels. |
+| `src/lib/images.ts` | Turns a card's picture key (such as `flag:fr`) into an image. |
+| `supabase/seed/` | SQL that loads the built-in library: Open Trivia Database and flags. |
 | `supabase/schema.sql` | Tables, row-level security policies and two functions. |
 
 ### Data model
@@ -54,6 +57,29 @@ Cloudflare Pages). Set the two `VITE_SUPABASE_*` variables in the host's build s
   separate review history per person.
 - `review_days` counts reviews per user per day. It drives the streak and, through the
   `weekly_leaderboard()` function, the leaderboard. Only users who picked a username appear.
+
+### The question bank
+
+Every card in a public deck is part of one shared bank. Each card has a subject (15 of them,
+listed in `src/lib/subjects.ts`), a difficulty from 1 to 3, a source and a license.
+
+- **Play** draws random questions from the bank, filtered by subject and difficulty
+  (`sample_cards()`), and lets you save any of them into your reviews. A saved question is a row
+  in `card_picks`, not a copy, so there is still one version of it.
+- **Duplicate check.** While you type a new question, `similar_cards()` looks for existing
+  questions with similar wording (trigram similarity). The same wording
+  (ignoring case, punctuation and articles) must be reused instead of copied; looser matches
+  are shown as suggestions that the author can dismiss.
+- **Built-in library.** A library account that cannot sign in owns the decks loaded by
+  `supabase/seed/`: about 3,760 questions from the [Open Trivia Database](https://opentdb.com)
+  and 195 flag questions.
+- **Pictures.** A card can carry a picture key in `image`. Only `flag:<country code>` exists so
+  far, drawn from the `flag-icons` package. Users cannot set it yet.
+
+Open Trivia Database questions are licensed CC BY-SA 4.0. That allows commercial use, but it
+requires credit (shown under each such question and on the You tab) and requires that those
+questions, and any edited versions of them, stay available under the same license. Each card
+records its `source` and `license` so they can be exported or removed as a set.
 
 ### Typed answers
 
@@ -74,7 +100,8 @@ on typed answers needs it moved to the server.
 
 ### Limits and moderation
 
-- An account can own 50 decks, a deck can hold 500 cards, and a user can study 100 shared decks.
+- An account can own 50 decks, a deck can hold 500 cards, and a user can study 100 shared decks
+  and save 1,000 single questions. Library decks are exempt from the size limits.
 - Review counts are written only by the `record_review()` database function: one per second,
   500 per day, and only for today's date give or take a day.
 - Anyone can report a public deck from the Community tab. Reports land in the `deck_reports`
@@ -102,6 +129,11 @@ starts over with a lower ease. At most 20 new cards are introduced per day
 - Following people; the leaderboard is global.
 - Drafting cards from pasted notes with an AI model (needs a server-side API key).
 - Copying a public deck to edit your own version.
+- Playing against other people, remotely or in the same room.
+- Map questions (find a country) and typeset maths. Numeric answers already work.
+- Letting users attach their own pictures, which needs image storage and moderation.
+- A server-side duplicate check. Today the check runs in the app, so it guides honest users
+  but does not stop someone calling the API directly.
 
 ## License
 

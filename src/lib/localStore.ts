@@ -1,4 +1,7 @@
+import { normalize } from './match';
 import type { Card, Deck, Progress, Store } from './types';
+
+const fill = (c: Card): Card => ({ ...c, alternatives: c.alternatives ?? [], subject: c.subject ?? 'general', difficulty: c.difficulty ?? 2, image: c.image ?? null, source: c.source ?? 'user', license: c.license ?? '', distractors: c.distractors ?? [] });
 
 // Device-only store: everything lives in this browser's localStorage. Used when no Supabase project is configured.
 const KEY = 'retrivia.v1';
@@ -52,11 +55,11 @@ export function createLocalStore(): Store {
     },
     async listCards(deckIds) {
       const want = new Set(deckIds);
-      return read().cards.filter((c) => want.has(c.deck_id)).map((c) => ({ ...c, alternatives: c.alternatives ?? [] }));
+      return read().cards.filter((c) => want.has(c.deck_id)).map(fill);
     },
-    async addCard(deckId, question, answer, note, alternatives) {
+    async addCard(deckId, fields) {
       const d = read();
-      const card: Card = { id: id(), deck_id: deckId, question, answer, note, alternatives, created_at: new Date().toISOString() };
+      const card: Card = { id: id(), deck_id: deckId, ...fields, image: null, source: 'user', license: '', distractors: [], created_at: new Date().toISOString() };
       d.cards.push(card);
       write(d);
       return card;
@@ -88,6 +91,26 @@ export function createLocalStore(): Store {
     async subscribe() {},
     async unsubscribe() {},
     async reportDeck() {},
+    async pickedCards() { return []; },
+    async pickCard() {},
+    async unpickCard() {},
+    async similarCards(question) {
+      const q = normalize(question);
+      const d = read();
+      return d.cards.filter((c) => normalize(c.question) === q).slice(0, 5).map((c) => ({
+        id: c.id, deck_id: c.deck_id, question: c.question, answer: c.answer, subject: c.subject ?? 'general', difficulty: c.difficulty ?? 2,
+        deck_title: d.decks.find((k) => k.id === c.deck_id)?.title ?? '', score: 1,
+      }));
+    },
+    async sampleCards(subjects, difficulties, count) {
+      const pool = read().cards.map(fill).filter((c) => (!subjects.length || subjects.includes(c.subject)) && (!difficulties.length || difficulties.includes(c.difficulty)));
+      return pool.map((c) => [Math.random(), c] as const).sort((a, b) => a[0] - b[0]).slice(0, count).map((x) => x[1]);
+    },
+    async bankCounts() {
+      const counts = new Map<string, number>();
+      for (const c of read().cards.map(fill)) counts.set(`${c.subject}|${c.difficulty}`, (counts.get(`${c.subject}|${c.difficulty}`) ?? 0) + 1);
+      return [...counts].map(([k, questions]) => ({ subject: k.split('|')[0], difficulty: Number(k.split('|')[1]), questions }));
+    },
     async leaderboard() { return []; },
   };
 }

@@ -5,12 +5,13 @@ import type { Card, Deck, Progress, User } from './lib/types';
 import Add from './views/Add';
 import Community from './views/Community';
 import Decks from './views/Decks';
+import Play from './views/Play';
 import Review from './views/Review';
 import You, { SignIn } from './views/You';
 
-const VIEWS = ['review', 'add', 'decks', 'community', 'you'] as const;
+const VIEWS = ['review', 'play', 'add', 'decks', 'community', 'you'] as const;
 type View = (typeof VIEWS)[number];
-const LABELS: Record<View, string> = { review: 'Review', add: 'Add', decks: 'Decks', community: 'Community', you: 'You' };
+const LABELS: Record<View, string> = { review: 'Review', play: 'Play', add: 'Add', decks: 'Decks', community: 'Community', you: 'You' };
 
 function currentView(): View {
   const h = window.location.hash.slice(1) as View;
@@ -21,6 +22,8 @@ export interface AppData {
   user: User | null;
   decks: Deck[];
   cards: Card[];
+  /** Ids of questions saved one at a time from the bank, rather than through a deck. */
+  picked: Set<string>;
   progress: Record<string, Progress>;
   days: Record<string, number>;
   reload: () => Promise<void>;
@@ -34,6 +37,7 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [decks, setDecks] = useState<Deck[]>([]);
   const [cards, setCards] = useState<Card[]>([]);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
   const [progress, setProgressMap] = useState<Record<string, Progress>>({});
   const [days, setDays] = useState<Record<string, number>>({});
   const [loaded, setLoaded] = useState(false);
@@ -47,11 +51,12 @@ export default function App() {
       const u = await store.user();
       setUser(u);
       if (!u) {
-        setDecks([]); setCards([]); setProgressMap({}); setDays({});
+        setDecks([]); setCards([]); setPicked(new Set()); setProgressMap({}); setDays({});
       } else {
         const d = await store.listDecks();
-        const [c, p, dy] = await Promise.all([store.listCards(d.map((x) => x.id)), store.listProgress(), store.reviewDays()]);
-        setDecks(d); setCards(c); setDays(dy);
+        const [c, picks, p, dy] = await Promise.all([store.listCards(d.map((x) => x.id)), store.pickedCards(), store.listProgress(), store.reviewDays()]);
+        const have = new Set(c.map((x) => x.id));
+        setDecks(d); setCards([...c, ...picks.filter((x) => !have.has(x.id))]); setPicked(new Set(picks.map((x) => x.id))); setDays(dy);
         setProgressMap(Object.fromEntries(p.map((x) => [x.card_id, x])));
       }
       setError('');
@@ -75,10 +80,10 @@ export default function App() {
   }, []);
 
   const data: AppData = useMemo(() => ({
-    user, decks, cards, progress, days, reload, report,
+    user, decks, cards, picked, progress, days, reload, report,
     setProgress: (p) => { setProgressMap((m) => ({ ...m, [p.card_id]: p })); setNow(Date.now()); },
     bumpDay: (day) => setDays((d) => ({ ...d, [day]: (d[day] ?? 0) + 1 })),
-  }), [user, decks, cards, progress, days, reload, report]);
+  }), [user, decks, cards, picked, progress, days, reload, report]);
 
   const { queue, waitingNew } = useMemo(() => buildQueue(cards, progress, now), [cards, progress, now]);
   const longTerm = cards.filter((c) => (progress[c.id]?.interval ?? 0) >= 30).length;
@@ -115,6 +120,7 @@ export default function App() {
             <p className="notice">Cards are saved in this browser only. Connect a Supabase project to get accounts and shared decks.</p>
           )}
           {view === 'review' && <Review data={data} queue={queue} waitingNew={waitingNew} now={now} />}
+          {view === 'play' && <Play data={data} />}
           {view === 'add' && <Add data={data} />}
           {view === 'decks' && <Decks data={data} now={now} />}
           {view === 'community' && <Community data={data} />}

@@ -3,7 +3,8 @@ import type { AppData } from '../App';
 import { DAY, STAGES, stageOf, startOfDay } from '../lib/srs';
 import { store } from '../lib/store';
 import type { Card, Deck } from '../lib/types';
-import { parseAlternatives } from './Add';
+import { difficultyName, subjectName } from '../lib/subjects';
+import { SubjectFields, parseAlternatives } from './Add';
 
 function dueLabel(due: number | undefined, now: number): string {
   if (due === undefined) return 'new';
@@ -12,13 +13,15 @@ function dueLabel(due: number | undefined, now: number): string {
   return d === 0 ? 'later today' : d === 1 ? 'tomorrow' : `in ${d} days`;
 }
 
-function CardRow({ card, editable, data, now }: { card: Card; editable: boolean; data: AppData; now: number }) {
+function CardRow({ card, editable, data, now, onRemove }: { card: Card; editable: boolean; data: AppData; now: number; onRemove?: () => void }) {
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [q, setQ] = useState(card.question);
   const [a, setA] = useState(card.answer);
   const [n, setN] = useState(card.note);
   const [alts, setAlts] = useState(card.alternatives.join('\n'));
+  const [subject, setSubject] = useState(card.subject);
+  const [difficulty, setDifficulty] = useState(card.difficulty);
   const p = data.progress[card.id];
   const run = (fn: () => Promise<void>) => fn().then(data.reload).catch(data.report);
 
@@ -29,8 +32,9 @@ function CardRow({ card, editable, data, now }: { card: Card; editable: boolean;
         <input type="text" aria-label="Answer" value={a} maxLength={300} onChange={(e) => setA(e.target.value)} />
         <textarea aria-label="Also accept, one per line" className="short" placeholder="Also accept (optional, one per line)" value={alts} onChange={(e) => setAlts(e.target.value)} />
         <input type="text" aria-label="Hook" placeholder="Hook (optional)" value={n} maxLength={500} onChange={(e) => setN(e.target.value)} />
+        <SubjectFields idPrefix={`e-${card.id}-`} subject={subject} difficulty={difficulty} onSubject={setSubject} onDifficulty={setDifficulty} />
         <div className="row">
-          <button className="btn primary" type="button" disabled={!q.trim() || !a.trim()} onClick={() => { setEditing(false); void run(() => store.updateCard(card.id, { question: q.trim(), answer: a.trim(), note: n.trim(), alternatives: parseAlternatives(alts) })); }}>Save changes</button>
+          <button className="btn primary" type="button" disabled={!q.trim() || !a.trim()} onClick={() => { setEditing(false); void run(() => store.updateCard(card.id, { question: q.trim(), answer: a.trim(), note: n.trim(), alternatives: parseAlternatives(alts), subject, difficulty })); }}>Save changes</button>
           <button className="btn quiet" type="button" onClick={() => setEditing(false)}>Cancel</button>
         </div>
       </div>
@@ -38,11 +42,13 @@ function CardRow({ card, editable, data, now }: { card: Card; editable: boolean;
   }
   return (
     <div className="item nested">
-      <p className="q">{card.question}</p>
+      <p className="q">{card.image ? `${card.question} (picture question)` : card.question}</p>
       <p className="a">{card.answer}{card.alternatives.length ? ` (also: ${card.alternatives.join(', ')})` : ''}{card.note ? `  ·  ${card.note}` : ''}</p>
       <div className="meta">
         <span className={p && p.due <= now ? 'duenow' : ''}>{dueLabel(p?.due, now)}</span>
         <span>{STAGES[stageOf(p)].toLowerCase()}</span>
+        <span>{subjectName(card.subject)}, {difficultyName(card.difficulty).toLowerCase()}</span>
+        {onRemove && <button className="link danger" type="button" onClick={onRemove}>Remove</button>}
         {editable && <button className="link" type="button" onClick={() => setEditing(true)}>Edit</button>}
         {editable && (confirm
           ? <button className="link danger" type="button" onClick={() => void run(() => store.deleteCard(card.id))}>Tap again to delete</button>
@@ -93,6 +99,7 @@ export default function Decks({ data, now }: { data: AppData; now: number }) {
   const [description, setDescription] = useState('');
   const own = data.decks.filter((d) => d.owned);
   const studying = data.decks.filter((d) => !d.owned);
+  const saved = data.cards.filter((c) => data.picked.has(c.id));
 
   async function create(e: FormEvent) {
     e.preventDefault();
@@ -116,6 +123,12 @@ export default function Decks({ data, now }: { data: AppData; now: number }) {
         <section className="stack tight" aria-label="Decks you are studying">
           <p className="notice">Decks from other people that you are studying</p>
           {studying.map((d) => <DeckItem key={d.id} deck={d} data={data} now={now} />)}
+        </section>
+      )}
+      {saved.length > 0 && (
+        <section className="stack tight" aria-label="Saved questions">
+          <p className="notice">Single questions you saved from Play or from the duplicate check</p>
+          {saved.map((c) => <CardRow key={c.id} card={c} editable={false} data={data} now={now} onRemove={() => void store.unpickCard(c.id).then(data.reload).catch(data.report)} />)}
         </section>
       )}
       <form className="panel" onSubmit={create} autoComplete="off">

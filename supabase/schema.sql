@@ -1,5 +1,7 @@
 -- Retrivia schema. Paste into the Supabase SQL editor and run once on a new project.
 
+create extension if not exists pg_trgm with schema extensions;
+
 create table public.profiles (
   id uuid primary key references auth.users on delete cascade,
   username text unique check (username ~ '^[A-Za-z0-9_]{3,20}$'),
@@ -14,6 +16,8 @@ create table public.decks (
   is_public boolean not null default false,
   -- Set by the admin in the dashboard to take a public deck down. Users cannot change it.
   hidden_by_admin boolean not null default false,
+  -- Built-in decks owned by the library account. Exempt from the size limits.
+  is_library boolean not null default false,
   created_at timestamptz not null default now()
 );
 create index decks_owner_idx on public.decks (owner_id);
@@ -28,9 +32,30 @@ create table public.cards (
   -- Other answers the author accepts. Typos and built-in shorthands are handled by the app.
   alternatives text[] not null default '{}'
     check (coalesce(array_length(alternatives, 1), 0) <= 10 and char_length(array_to_string(alternatives, '')) <= 600),
+  subject text not null default 'general' check (subject in ('general','geography','history','science','technology','math','literature','arts','music','film-tv','games','sports','pop-culture','society','mythology')),
+  -- 1 easy, 2 medium, 3 hard
+  difficulty smallint not null default 2 check (difficulty between 1 and 3),
+  -- Picture key such as "flag:fr". The app decides what it maps to (src/lib/images.ts). Users cannot set it.
+  image text check (image is null or char_length(image) <= 200),
+  -- Where the question came from ("user", "opentdb", "retrivia") and its license. Users cannot set these.
+  source text not null default 'user' check (char_length(source) <= 40),
+  license text not null default '' check (char_length(license) <= 40),
+  -- Wrong options, for questions that can also be shown as multiple choice.
+  distractors text[] not null default '{}',
   created_at timestamptz not null default now()
 );
 create index cards_deck_idx on public.cards (deck_id);
+create index cards_subject_idx on public.cards (subject, difficulty);
+create index cards_question_trgm on public.cards using gin (question extensions.gin_trgm_ops);
+
+-- Questions a user saved one at a time into their own reviews, without copying them.
+create table public.card_picks (
+  user_id uuid not null default auth.uid() references public.profiles on delete cascade,
+  card_id uuid not null references public.cards on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (user_id, card_id)
+);
+alter table public.card_picks enable row level security;
 
 -- A user studying someone else's public deck.
 create table public.deck_subscriptions (
@@ -110,7 +135,7 @@ $$;
 create function public.enforce_deck_quota() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  if (select count(*) from public.decks where owner_id = new.owner_id) >= 50 then
+  if new.owner_id <> '00000000-0000-4000-8000-000000000001' and (select count(*) from public.decks where owner_id = new.owner_id) >= 50 then
     raise exception 'Deck limit reached (50 decks per account)';
   end if;
   return new;
@@ -120,7 +145,7 @@ create trigger decks_quota before insert on public.decks for each row execute fu
 create function public.enforce_card_quota() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  if (select count(*) from public.cards where deck_id = new.deck_id) >= 500 then
+  if not (select is_library from public.decks where id = new.deck_id) and (select count(*) from public.cards where deck_id = new.deck_id) >= 500 then
     raise exception 'Card limit reached (500 cards per deck)';
   end if;
   return new;
@@ -137,7 +162,46 @@ begin
 end $$;
 create trigger subscriptions_quota before insert on public.deck_subscriptions for each row execute function public.enforce_subscription_quota();
 
+create function public.enforce_pick_quota() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if (select count(*) from public.card_picks where user_id = new.user_id) >= 1000 then
+    raise exception 'You can save at most 1,000 questions';
+  end if;
+  return new;
+end $$;
+create trigger picks_quota before insert on public.card_picks for each row execute function public.enforce_pick_quota();
+
+-- The question bank is every card in a public deck. These three functions run with the caller's
+-- own access, so they can never return a card the caller could not read directly.
+
+-- Random questions, filtered by subject and difficulty. Empty filters mean "any".
+create function public.sample_cards(p_subjects text[], p_difficulties smallint[], p_count integer) returns setof public.cards
+language sql stable security invoker set search_path = public as $$
+  select c.* from public.cards c join public.decks d on d.id = c.deck_id
+  where d.is_public and not d.hidden_by_admin
+    and (coalesce(cardinality(p_subjects), 0) = 0 or c.subject = any (p_subjects))
+    and (coalesce(cardinality(p_difficulties), 0) = 0 or c.difficulty = any (p_difficulties))
+  order by random() limit least(greatest(p_count, 1), 50);
+$$;
+
+create function public.bank_counts() returns table (subject text, difficulty smallint, questions bigint)
+language sql stable security invoker set search_path = public as $$
+  select c.subject, c.difficulty, count(*) from public.cards c join public.decks d on d.id = c.deck_id
+  where d.is_public and not d.hidden_by_admin group by 1, 2;
+$$;
+
+-- Existing questions worded like the one being typed, for the duplicate check on the Add tab.
+create function public.similar_cards(p_question text) returns table (id uuid, deck_id uuid, question text, answer text, subject text, difficulty smallint, deck_title text, score real)
+language sql stable security invoker set search_path = public, extensions as $$
+  select c.id, c.deck_id, c.question, c.answer, c.subject, c.difficulty, d.title, similarity(c.question, p_question) as score
+  from public.cards c join public.decks d on d.id = c.deck_id
+  where c.question % p_question
+  order by score desc limit 5;
+$$;
+
 -- Row-level security: who may see or change which rows.
+create policy "own picks" on public.card_picks for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 alter table public.profiles enable row level security;
 alter table public.decks enable row level security;
 alter table public.cards enable row level security;
@@ -179,9 +243,12 @@ grant select on public.profiles, public.review_days to authenticated;
 grant update (username) on public.profiles to authenticated;
 grant select, delete on public.decks, public.cards to authenticated;
 grant insert (title, description, is_public), update (title, description, is_public) on public.decks to authenticated;
-grant insert (deck_id, question, answer, note, alternatives), update (question, answer, note, alternatives) on public.cards to authenticated;
+grant insert (deck_id, question, answer, note, alternatives, subject, difficulty), update (question, answer, note, alternatives, subject, difficulty) on public.cards to authenticated;
+grant select, delete, insert (card_id) on public.card_picks to authenticated;
 grant select, insert, update, delete on public.deck_subscriptions, public.card_progress to authenticated;
 grant select, insert (deck_id, reason) on public.deck_reports to authenticated;
 
 revoke execute on all functions in schema public from public, anon, authenticated;
-grant execute on function public.record_review(date), public.weekly_leaderboard() to authenticated;
+grant execute on function public.record_review(date), public.weekly_leaderboard(), public.sample_cards(text[], smallint[], integer), public.bank_counts(), public.similar_cards(text) to authenticated;
+
+-- To add the built-in library, run supabase/seed/library.sql, then opentdb.sql and flags.sql.

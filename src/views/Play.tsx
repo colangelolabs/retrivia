@@ -1,0 +1,205 @@
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import type { AppData } from '../App';
+import { Credit, QuestionText, SubjectChips } from '../components/Question';
+import { checkAnswer } from '../lib/match';
+import { store } from '../lib/store';
+import { DIFFICULTIES, SUBJECTS } from '../lib/subjects';
+import type { BankCount, Card } from '../lib/types';
+
+type Result = 'right' | 'wrong';
+type Phase =
+  | { step: 'ask' }
+  | { step: 'confirm'; suggestion: string; typed: string }
+  | { step: 'answered'; result: Result; typed: string };
+
+const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+const shuffled = <T,>(list: T[]) => list.map((v) => [Math.random(), v] as const).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+
+/** A quick round of random questions from every public deck, filtered by subject and difficulty. */
+export default function Play({ data }: { data: AppData }) {
+  const [counts, setCounts] = useState<BankCount[] | null>(null);
+  const [subjects, setSubjects] = useState<string[]>([]);
+  const [levels, setLevels] = useState<number[]>([]);
+  const [size, setSize] = useState(10);
+  const [round, setRound] = useState<Card[] | null>(null);
+  const [index, setIndex] = useState(0);
+  const [results, setResults] = useState<Result[]>([]);
+  const [phase, setPhase] = useState<Phase>({ step: 'ask' });
+  const [typed, setTyped] = useState('');
+  const [showChoices, setShowChoices] = useState(false);
+  const [saved, setSaved] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const { report } = data;
+
+  useEffect(() => { store.bankCounts().then(setCounts).catch(report); }, [report]);
+
+  const available = useMemo(() => (counts ?? [])
+    .filter((c) => (!subjects.length || subjects.includes(c.subject)) && (!levels.length || levels.includes(c.difficulty)))
+    .reduce((n, c) => n + Number(c.questions), 0), [counts, subjects, levels]);
+  const perSubject = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const c of counts ?? []) m.set(c.subject, (m.get(c.subject) ?? 0) + Number(c.questions));
+    return m;
+  }, [counts]);
+
+  const card = round?.[index] ?? null;
+  const choices = useMemo(() => (card && card.distractors.length ? shuffled([card.answer, ...card.distractors]) : []), [card]);
+  const mine = useMemo(() => new Set(data.cards.map((c) => c.id)), [data.cards]);
+
+  async function start() {
+    setBusy(true);
+    try {
+      const cards = await store.sampleCards(subjects, levels, size);
+      setRound(cards); setIndex(0); setResults([]); setPhase({ step: 'ask' }); setTyped(''); setShowChoices(false);
+    } catch (e) { report(e); } finally { setBusy(false); }
+  }
+
+  function settle(result: Result, text: string) {
+    setPhase({ step: 'answered', result, typed: text });
+    setResults((r) => [...r, result]);
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!card || !typed.trim()) return;
+    const v = checkAnswer(typed, card.answer, card.alternatives, card.question);
+    if (v.kind === 'correct') settle('right', typed.trim());
+    else if (v.kind === 'close') setPhase({ step: 'confirm', suggestion: v.suggestion, typed: typed.trim() });
+    else settle('wrong', typed.trim());
+  }
+
+  function next() {
+    setIndex((i) => i + 1); setPhase({ step: 'ask' }); setTyped(''); setShowChoices(false);
+  }
+
+  function save(ids: string[]) {
+    const fresh = ids.filter((id) => !mine.has(id) && !saved.includes(id));
+    if (!fresh.length) return;
+    setSaved((s) => [...s, ...fresh]);
+    Promise.all(fresh.map((id) => store.pickCard(id))).then(data.reload).catch(report);
+  }
+  const canSave = store.mode === 'cloud';
+  const saveButton = (c: Card) => !canSave ? null : mine.has(c.id) || saved.includes(c.id)
+    ? <span className="savednote">In your reviews</span>
+    : <button className="link" type="button" onClick={() => save([c.id])}>Save to my reviews</button>;
+
+  if (!round) {
+    return (
+      <main className="panel">
+        <h2>Play a round</h2>
+        <p>Random questions from every public deck. Choose what you want to be asked, or leave everything unselected for a mix.</p>
+        <fieldset className="picks">
+          <legend>Subjects</legend>
+          {SUBJECTS.filter((s) => !counts || perSubject.has(s.id)).map((s) => (
+            <button key={s.id} type="button" className="pick" aria-pressed={subjects.includes(s.id)} onClick={() => setSubjects(toggle(subjects, s.id))}>
+              {s.name}{perSubject.has(s.id) && <small>{perSubject.get(s.id)}</small>}
+            </button>
+          ))}
+        </fieldset>
+        <fieldset className="picks">
+          <legend>Difficulty</legend>
+          {DIFFICULTIES.map((d) => (
+            <button key={d.id} type="button" className="pick" aria-pressed={levels.includes(d.id)} onClick={() => setLevels(toggle(levels, d.id))}>{d.name}</button>
+          ))}
+        </fieldset>
+        <fieldset className="picks">
+          <legend>Questions</legend>
+          {[5, 10, 20].map((n) => (
+            <button key={n} type="button" className="pick" aria-pressed={size === n} onClick={() => setSize(n)}>{n}</button>
+          ))}
+        </fieldset>
+        <div className="row">
+          <button className="btn primary" type="button" disabled={busy || (counts !== null && available === 0)} onClick={() => void start()}>Start</button>
+          {counts !== null && <p className="msg plain" role="status">{available === 0 ? 'No questions match that choice.' : `${available.toLocaleString()} ${available === 1 ? 'question' : 'questions'} to draw from`}</p>}
+        </div>
+      </main>
+    );
+  }
+
+  if (!card) {
+    const right = results.filter((r) => r === 'right').length;
+    const missed = round.filter((_, i) => results[i] === 'wrong');
+    const unsaved = missed.filter((c) => !mine.has(c.id) && !saved.includes(c.id));
+    return (
+      <main className="stack">
+        <section className="qcard">
+          <div className="done">
+            <h2>{round.length ? `${right} of ${round.length} right` : 'No questions matched'}</h2>
+            {missed.length > 0 && canSave && <p>Save the ones you missed and they will come back in your reviews until they stick.</p>}
+            <div className="row">
+              <button className="btn primary" type="button" disabled={busy} onClick={() => void start()}>Play again</button>
+              {canSave && unsaved.length > 0 && <button className="btn quiet" type="button" onClick={() => save(unsaved.map((c) => c.id))}>Save all {unsaved.length} missed</button>}
+              <button className="btn quiet" type="button" onClick={() => setRound(null)}>Change subjects</button>
+            </div>
+          </div>
+        </section>
+        {missed.length > 0 && (
+          <section className="stack tight" aria-label="Questions you missed">
+            {missed.map((c) => (
+              <div className="item" key={c.id}>
+                <p className="q">{c.image ? `${c.question} (picture question)` : c.question}</p>
+                <p className="a">{c.answer}</p>
+                <div className="meta">{saveButton(c)}</div>
+              </div>
+            ))}
+          </section>
+        )}
+      </main>
+    );
+  }
+
+  return (
+    <main className="qcard" aria-live="polite">
+      <div className="chiprow">
+        <SubjectChips card={card} />
+        <span className="count">{index + 1} / {round.length}</span>
+      </div>
+      <QuestionText card={card} />
+
+      {phase.step === 'ask' && (
+        <>
+          <form className="answerform" onSubmit={submit} autoComplete="off">
+            <input type="text" aria-label="Your answer" placeholder="Type your answer" value={typed} autoFocus autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => setTyped(e.target.value)} />
+            <div className="row">
+              <button className="btn primary" type="submit" disabled={!typed.trim()}>Check</button>
+              {choices.length > 0 && !showChoices && <button className="btn quiet" type="button" onClick={() => setShowChoices(true)}>Show choices</button>}
+              <button className="btn quiet" type="button" onClick={() => settle('wrong', '')}>I don't know</button>
+            </div>
+          </form>
+          {showChoices && (
+            <div className="choices">
+              {choices.map((c) => <button key={c} className="btn quiet" type="button" onClick={() => settle(c === card.answer ? 'right' : 'wrong', c)}>{c}</button>)}
+            </div>
+          )}
+        </>
+      )}
+
+      {phase.step === 'confirm' && (
+        <>
+          <p className="verdict close">Did you mean {phase.suggestion}?</p>
+          <p className="typed">You typed "{phase.typed}".</p>
+          <div className="row">
+            <button className="btn primary" type="button" autoFocus onClick={() => settle('right', phase.typed)}>Yes, that's it</button>
+            <button className="btn quiet" type="button" onClick={() => settle('wrong', phase.typed)}>No</button>
+          </div>
+        </>
+      )}
+
+      {phase.step === 'answered' && (
+        <>
+          <p className={`verdict ${phase.result === 'right' ? 'ok' : 'no'}`}>{phase.result === 'right' ? 'Correct' : phase.typed ? 'Not quite' : 'Here is the answer'}</p>
+          {phase.result === 'wrong' && phase.typed && <p className="typed">You answered <s>{phase.typed}</s>.</p>}
+          <div className="answer">
+            <p className="a">{card.answer}</p>
+            {card.note && <p className="hook">{card.note}</p>}
+            <Credit card={card} />
+          </div>
+          <div className="row">
+            <button className="btn primary" type="button" autoFocus onClick={next}>{index + 1 < round.length ? 'Next question' : 'See score'}</button>
+            {saveButton(card)}
+          </div>
+        </>
+      )}
+    </main>
+  );
+}

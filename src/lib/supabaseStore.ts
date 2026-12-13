@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import type { Card, Deck, Progress, Store, User } from './types';
+import type { BankCount, Card, Deck, Progress, SimilarCard, Store, User } from './types';
 
 type Row = Record<string, any>;
 
@@ -41,6 +41,11 @@ export function createSupabaseStore(url: string, anonKey: string): Store {
   });
 
   // decks reach profiles two ways (owner, and subscribers through deck_subscriptions), so name the owner link.
+  const toCard = (r: Row): Card => ({
+    id: r.id, deck_id: r.deck_id, question: r.question, answer: r.answer, note: r.note ?? '', alternatives: r.alternatives ?? [],
+    subject: r.subject ?? 'general', difficulty: r.difficulty ?? 2, image: r.image ?? null, source: r.source ?? 'user', license: r.license ?? '', distractors: r.distractors ?? [], created_at: r.created_at,
+  });
+
   const DECK_FIELDS = '*, cards(count), owner:profiles!decks_owner_id_fkey(username)';
 
   return {
@@ -117,15 +122,15 @@ export function createSupabaseStore(url: string, anonKey: string): Store {
       for (let from = 0; ; from += 1000) {
         const { data, error } = await sb.from('cards').select('*').in('deck_id', deckIds).order('created_at').range(from, from + 999);
         fail(error);
-        all.push(...((data ?? []) as Card[]).map((c) => ({ ...c, alternatives: c.alternatives ?? [] })));
+        all.push(...(data ?? []).map(toCard));
         if (!data || data.length < 1000) return all;
       }
     },
 
-    async addCard(deckId, question, answer, note, alternatives) {
-      const { data, error } = await sb.from('cards').insert({ deck_id: deckId, question, answer, note, alternatives }).select().single();
+    async addCard(deckId, fields) {
+      const { data, error } = await sb.from('cards').insert({ deck_id: deckId, ...fields }).select().single();
       fail(error);
-      return data as Card;
+      return toCard(data as Row);
     },
 
     async updateCard(id, patch) {
@@ -194,6 +199,38 @@ export function createSupabaseStore(url: string, anonKey: string): Store {
       const { error } = await sb.from('deck_reports').insert({ deck_id: deckId, reason });
       if (error?.code === '23505') return; // already reported by this user
       fail(error);
+    },
+
+    async pickedCards() {
+      const { data, error } = await sb.from('card_picks').select('cards(*)').eq('user_id', await uid());
+      fail(error);
+      return (data ?? []).map((r: Row) => r.cards).filter(Boolean).map(toCard);
+    },
+
+    async pickCard(cardId) {
+      fail((await sb.from('card_picks').upsert({ card_id: cardId }, { onConflict: 'user_id,card_id', ignoreDuplicates: true })).error);
+    },
+
+    async unpickCard(cardId) {
+      fail((await sb.from('card_picks').delete().eq('card_id', cardId).eq('user_id', await uid())).error);
+    },
+
+    async similarCards(question) {
+      const { data, error } = await sb.rpc('similar_cards', { p_question: question });
+      fail(error);
+      return (data ?? []) as SimilarCard[];
+    },
+
+    async sampleCards(subjects, difficulties, count) {
+      const { data, error } = await sb.rpc('sample_cards', { p_subjects: subjects, p_difficulties: difficulties, p_count: count });
+      fail(error);
+      return (data ?? []).map(toCard);
+    },
+
+    async bankCounts() {
+      const { data, error } = await sb.rpc('bank_counts');
+      fail(error);
+      return (data ?? []) as BankCount[];
     },
 
     async leaderboard() {

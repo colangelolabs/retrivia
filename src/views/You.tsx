@@ -77,6 +77,11 @@ export default function You({ data, now }: { data: AppData; now: number }) {
           </section>
         </>
       )}
+      <section className="panel">
+        <h2>Credits</h2>
+        <p>Library questions marked as such come from the <a href="https://opentdb.com" target="_blank" rel="noreferrer">Open Trivia Database</a>, used and shared under the <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">Creative Commons Attribution-ShareAlike 4.0</a> license. Some were filtered out or had formatting cleaned up.</p>
+        <p>Flag images come from the <a href="https://github.com/lipis/flag-icons" target="_blank" rel="noreferrer">flag-icons</a> project (MIT license).</p>
+      </section>
     </main>
   );
 }

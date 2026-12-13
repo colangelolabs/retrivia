@@ -20,6 +20,16 @@ export interface Card {
   note: string;
   /** Other answers the author accepts, besides `answer`. */
   alternatives: string[];
+  subject: string;
+  /** 1 easy, 2 medium, 3 hard */
+  difficulty: number;
+  /** Picture key such as "flag:fr", or null. See lib/images.ts. */
+  image: string | null;
+  /** Where the question came from: "user", "opentdb" or "retrivia". */
+  source: string;
+  license: string;
+  /** Wrong options, for questions that can also be shown as multiple choice. */
+  distractors: string[];
   created_at: string;
 }
 
@@ -35,6 +45,14 @@ export interface Progress {
   first_seen: number;
 }
 
+/** The fields a person fills in when writing a question. */
+export type CardFields = Pick<Card, 'question' | 'answer' | 'note' | 'alternatives' | 'subject' | 'difficulty'>;
+
+/** An existing question that resembles one being typed. */
+export interface SimilarCard { id: string; deck_id: string; question: string; answer: string; subject: string; difficulty: number; deck_title: string; score: number }
+
+export interface BankCount { subject: string; difficulty: number; questions: number }
+
 export interface LeaderRow { username: string; reviews: number }
 
 export interface Store {
@@ -49,8 +67,8 @@ export interface Store {
   updateDeck(id: string, patch: Partial<Pick<Deck, 'title' | 'description' | 'is_public'>>): Promise<void>;
   deleteDeck(id: string): Promise<void>;
   listCards(deckIds: string[]): Promise<Card[]>;
-  addCard(deckId: string, question: string, answer: string, note: string, alternatives: string[]): Promise<Card>;
-  updateCard(id: string, patch: Partial<Pick<Card, 'question' | 'answer' | 'note' | 'alternatives'>>): Promise<void>;
+  addCard(deckId: string, fields: CardFields): Promise<Card>;
+  updateCard(id: string, patch: Partial<CardFields>): Promise<void>;
   deleteCard(id: string): Promise<void>;
   listProgress(): Promise<Progress[]>;
   saveProgress(p: Progress): Promise<void>;
@@ -60,5 +78,12 @@ export interface Store {
   subscribe(deckId: string): Promise<void>;
   unsubscribe(deckId: string): Promise<void>;
   reportDeck(deckId: string, reason: string): Promise<void>;
+  /** Questions saved from the bank into this user's reviews. */
+  pickedCards(): Promise<Card[]>;
+  pickCard(cardId: string): Promise<void>;
+  unpickCard(cardId: string): Promise<void>;
+  similarCards(question: string): Promise<SimilarCard[]>;
+  sampleCards(subjects: string[], difficulties: number[], count: number): Promise<Card[]>;
+  bankCounts(): Promise<BankCount[]>;
   leaderboard(): Promise<LeaderRow[]>;
 }

@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-export default defineConfig({ plugins: [react()] });
+// assetsInlineLimit 0 keeps flag images as separate files instead of baking them into the script.
+export default defineConfig({ plugins: [react()], build: { assetsInlineLimit: 0 } });
