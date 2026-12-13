@@ -29,7 +29,7 @@ begin
   -- Each refusal must be the cards_alternatives_check violation; any other error fails the script.
   insert into public.cards (deck_id, question, answer, alternatives) values (d, 'q', 'a', '{}');
   insert into public.cards (deck_id, question, answer, alternatives) values (d, 'q', 'a', array['one']);
-  insert into public.cards (deck_id, question, answer, alternatives) values (d, 'q', 'a', array_fill('x'::text, array[10]));
+  insert into public.cards (deck_id, question, answer, alternatives) values (d, 'q', 'a', array_fill(repeat('x', 60), array[10]));
   update public.cards set alternatives = array['x', 'y'] where id = c;  get diagnostics n = row_count; if n <> 1 then raise exception 'FAIL: A could not update alternatives on their own card'; end if;
   begin insert into public.cards (deck_id, question, answer, alternatives) values (d, 'q', 'a', '{NULL}'); ok := false;
   exception when check_violation then get stacked diagnostics cn = constraint_name; ok := cn = 'cards_alternatives_check'; end;
