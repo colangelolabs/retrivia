@@ -52,11 +52,11 @@ export function createLocalStore(): Store {
     },
     async listCards(deckIds) {
       const want = new Set(deckIds);
-      return read().cards.filter((c) => want.has(c.deck_id));
+      return read().cards.filter((c) => want.has(c.deck_id)).map((c) => ({ ...c, alternatives: c.alternatives ?? [] }));
     },
-    async addCard(deckId, question, answer, note) {
+    async addCard(deckId, question, answer, note, alternatives) {
       const d = read();
-      const card: Card = { id: id(), deck_id: deckId, question, answer, note, created_at: new Date().toISOString() };
+      const card: Card = { id: id(), deck_id: deckId, question, answer, note, alternatives, created_at: new Date().toISOString() };
       d.cards.push(card);
       write(d);
       return card;

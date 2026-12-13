@@ -3,7 +3,7 @@ import { DAY, buildQueue, dayKey, formatInterval, newProgress, schedule, startOf
 import type { Card } from './types';
 
 const now = new Date(2026, 11, 12, 11, 0).getTime();
-const card = (id: string, created = '2026-12-01T00:00:00Z'): Card => ({ id, deck_id: 'd', question: 'q', answer: 'a', note: '', created_at: created });
+const card = (id: string, created = '2026-12-01T00:00:00Z'): Card => ({ id, deck_id: 'd', question: 'q', answer: 'a', note: '', alternatives: [], created_at: created });
 
 describe('schedule', () => {
   it('spaces a card further apart each time it is recalled', () => {

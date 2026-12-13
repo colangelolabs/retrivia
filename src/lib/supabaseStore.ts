@@ -117,13 +117,13 @@ export function createSupabaseStore(url: string, anonKey: string): Store {
       for (let from = 0; ; from += 1000) {
         const { data, error } = await sb.from('cards').select('*').in('deck_id', deckIds).order('created_at').range(from, from + 999);
         fail(error);
-        all.push(...((data ?? []) as Card[]));
+        all.push(...((data ?? []) as Card[]).map((c) => ({ ...c, alternatives: c.alternatives ?? [] })));
         if (!data || data.length < 1000) return all;
       }
     },
 
-    async addCard(deckId, question, answer, note) {
-      const { data, error } = await sb.from('cards').insert({ deck_id: deckId, question, answer, note }).select().single();
+    async addCard(deckId, question, answer, note, alternatives) {
+      const { data, error } = await sb.from('cards').insert({ deck_id: deckId, question, answer, note, alternatives }).select().single();
       fail(error);
       return data as Card;
     },

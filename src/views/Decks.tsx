@@ -3,6 +3,7 @@ import type { AppData } from '../App';
 import { DAY, STAGES, stageOf, startOfDay } from '../lib/srs';
 import { store } from '../lib/store';
 import type { Card, Deck } from '../lib/types';
+import { parseAlternatives } from './Add';
 
 function dueLabel(due: number | undefined, now: number): string {
   if (due === undefined) return 'new';
@@ -17,6 +18,7 @@ function CardRow({ card, editable, data, now }: { card: Card; editable: boolean;
   const [q, setQ] = useState(card.question);
   const [a, setA] = useState(card.answer);
   const [n, setN] = useState(card.note);
+  const [alts, setAlts] = useState(card.alternatives.join('\n'));
   const p = data.progress[card.id];
   const run = (fn: () => Promise<void>) => fn().then(data.reload).catch(data.report);
 
@@ -25,9 +27,10 @@ function CardRow({ card, editable, data, now }: { card: Card; editable: boolean;
       <div className="item nested">
         <textarea aria-label="Question" value={q} maxLength={500} onChange={(e) => setQ(e.target.value)} />
         <input type="text" aria-label="Answer" value={a} maxLength={300} onChange={(e) => setA(e.target.value)} />
+        <textarea aria-label="Also accept, one per line" className="short" placeholder="Also accept (optional, one per line)" value={alts} onChange={(e) => setAlts(e.target.value)} />
         <input type="text" aria-label="Hook" placeholder="Hook (optional)" value={n} maxLength={500} onChange={(e) => setN(e.target.value)} />
         <div className="row">
-          <button className="btn primary" type="button" disabled={!q.trim() || !a.trim()} onClick={() => { setEditing(false); void run(() => store.updateCard(card.id, { question: q.trim(), answer: a.trim(), note: n.trim() })); }}>Save changes</button>
+          <button className="btn primary" type="button" disabled={!q.trim() || !a.trim()} onClick={() => { setEditing(false); void run(() => store.updateCard(card.id, { question: q.trim(), answer: a.trim(), note: n.trim(), alternatives: parseAlternatives(alts) })); }}>Save changes</button>
           <button className="btn quiet" type="button" onClick={() => setEditing(false)}>Cancel</button>
         </div>
       </div>
@@ -36,7 +39,7 @@ function CardRow({ card, editable, data, now }: { card: Card; editable: boolean;
   return (
     <div className="item nested">
       <p className="q">{card.question}</p>
-      <p className="a">{card.answer}{card.note ? `  ·  ${card.note}` : ''}</p>
+      <p className="a">{card.answer}{card.alternatives.length ? ` (also: ${card.alternatives.join(', ')})` : ''}{card.note ? `  ·  ${card.note}` : ''}</p>
       <div className="meta">
         <span className={p && p.due <= now ? 'duenow' : ''}>{dueLabel(p?.due, now)}</span>
         <span>{STAGES[stageOf(p)].toLowerCase()}</span>

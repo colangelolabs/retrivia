@@ -108,3 +108,14 @@ textarea { resize: vertical; min-height: 76px; }
 
 input.onpage { background: var(--surface); }
 .grow { flex: 1; min-width: 180px; }
+textarea.short { min-height: 56px; }
+.verdict { font: 700 20px/1.2 var(--display); margin: 0; }
+.verdict.ok { color: var(--good); }
+.verdict.no { color: var(--again); }
+.verdict.close { color: var(--hard); }
+.typed { color: var(--muted); margin: 0; overflow-wrap: anywhere; }
+.typed s { text-decoration-color: var(--again); }
+.answerform { display: flex; flex-direction: column; gap: 10px; }
+.answerform input { font-size: 18px; background: var(--bg); }
+.grades.three { grid-template-columns: repeat(3, 1fr); }
+.modeswitch { align-self: center; }

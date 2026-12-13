@@ -4,6 +4,11 @@ import { store } from '../lib/store';
 
 const NEW = '__new__';
 
+/** One alternative per line; at most 10, each up to 60 characters. */
+export function parseAlternatives(text: string): string[] {
+  return [...new Set(text.split('\n').map((s) => s.trim().slice(0, 60)).filter(Boolean))].slice(0, 10);
+}
+
 export default function Add({ data }: { data: AppData }) {
   const owned = data.decks.filter((d) => d.owned);
   const [deckId, setDeckId] = useState(owned[0]?.id ?? NEW);
@@ -11,6 +16,7 @@ export default function Add({ data }: { data: AppData }) {
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState('');
   const [note, setNote] = useState('');
+  const [alts, setAlts] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const picked = owned.some((d) => d.id === deckId) ? deckId : NEW;
@@ -28,8 +34,8 @@ export default function Add({ data }: { data: AppData }) {
         setDeckId(deck.id);
         setDeckTitle('');
       }
-      await store.addCard(target, question.trim(), answer.trim(), note.trim());
-      setQuestion(''); setAnswer(''); setNote('');
+      await store.addCard(target, question.trim(), answer.trim(), note.trim(), parseAlternatives(alts));
+      setQuestion(''); setAnswer(''); setNote(''); setAlts('');
       setMsg('Saved. It is ready to review.');
       await data.reload();
     } catch (err) {
@@ -61,6 +67,10 @@ export default function Add({ data }: { data: AppData }) {
         <label htmlFor="fA">Answer
           <input type="text" id="fA" required maxLength={300} value={answer} placeholder="France" onChange={(e) => setAnswer(e.target.value)} />
         </label>
+        <label htmlFor="fAlt">Also accept <em>(optional, one per line: other names or spellings that count as right)</em>
+          <textarea id="fAlt" className="short" value={alts} placeholder={'French Republic\nRépublique française'} onChange={(e) => setAlts(e.target.value)} />
+        </label>
+        <p>Typos, capitals and common shorthands like USA or JFK are accepted automatically.</p>
         <label htmlFor="fN">Hook <em>(optional: why it's true, or what it connects to)</em>
           <input type="text" id="fN" maxLength={500} value={note} placeholder="12 zones, because of its overseas territories" onChange={(e) => setNote(e.target.value)} />
         </label>

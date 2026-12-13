@@ -18,6 +18,8 @@ export interface Card {
   question: string;
   answer: string;
   note: string;
+  /** Other answers the author accepts, besides `answer`. */
+  alternatives: string[];
   created_at: string;
 }
 
@@ -47,8 +49,8 @@ export interface Store {
   updateDeck(id: string, patch: Partial<Pick<Deck, 'title' | 'description' | 'is_public'>>): Promise<void>;
   deleteDeck(id: string): Promise<void>;
   listCards(deckIds: string[]): Promise<Card[]>;
-  addCard(deckId: string, question: string, answer: string, note: string): Promise<Card>;
-  updateCard(id: string, patch: Partial<Pick<Card, 'question' | 'answer' | 'note'>>): Promise<void>;
+  addCard(deckId: string, question: string, answer: string, note: string, alternatives: string[]): Promise<Card>;
+  updateCard(id: string, patch: Partial<Pick<Card, 'question' | 'answer' | 'note' | 'alternatives'>>): Promise<void>;
   deleteCard(id: string): Promise<void>;
   listProgress(): Promise<Progress[]>;
   saveProgress(p: Progress): Promise<void>;

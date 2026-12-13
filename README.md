@@ -37,6 +37,8 @@ Cloudflare Pages). Set the two `VITE_SUPABASE_*` variables in the host's build s
 | Path | What it holds |
 | --- | --- |
 | `src/lib/srs.ts` | The review schedule and the daily queue. Pure functions, covered by `npm test`. |
+| `src/lib/match.ts` | Checks a typed answer: exact, alternative, shorthand, typo or unfinished. Covered by `npm test`. |
+| `src/lib/aliases.ts` | The built-in list of shorthands (USA, JFK, WWII and so on). Add a line to accept more. |
 | `src/lib/types.ts` | Data shapes and the `Store` interface the screens talk to. |
 | `src/lib/supabaseStore.ts` | `Store` backed by Supabase. |
 | `src/lib/localStore.ts` | `Store` backed by localStorage, for running without a backend. |
@@ -52,6 +54,23 @@ Cloudflare Pages). Set the two `VITE_SUPABASE_*` variables in the host's build s
   separate review history per person.
 - `review_days` counts reviews per user per day. It drives the streak and, through the
   `weekly_leaderboard()` function, the leaderboard. Only users who picked a username appear.
+
+### Typed answers
+
+Review asks you to type the answer (you can switch to grading yourself). An answer is checked
+in this order:
+
+1. Exact match, ignoring capitals, accents, punctuation, articles and simple plurals. Numbers,
+   Roman numerals and word shorthands are unified, so "Henry VIII" equals "Henry the Eighth".
+2. One of the card's own "Also accept" answers.
+3. A built-in shorthand from `aliases.ts`, unless the question itself contains it (typing
+   "NASA" does not answer "What does NASA stand for?").
+4. A near miss asks "Did you mean ...?" and counts only once confirmed: one typo in answers of
+   5 to 9 letters, two in longer ones, or the first half of a long answer. Answers containing
+   digits must be exact.
+
+Checking currently runs in the browser, which is fine for private study. A leaderboard based
+on typed answers needs it moved to the server.
 
 ### Limits and moderation
 

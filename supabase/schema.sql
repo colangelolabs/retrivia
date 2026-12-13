@@ -25,6 +25,9 @@ create table public.cards (
   question text not null check (char_length(question) between 1 and 500),
   answer text not null check (char_length(answer) between 1 and 300),
   note text not null default '' check (char_length(note) <= 500),
+  -- Other answers the author accepts. Typos and built-in shorthands are handled by the app.
+  alternatives text[] not null default '{}'
+    check (coalesce(array_length(alternatives, 1), 0) <= 10 and char_length(array_to_string(alternatives, '')) <= 600),
   created_at timestamptz not null default now()
 );
 create index cards_deck_idx on public.cards (deck_id);
@@ -176,7 +179,7 @@ grant select on public.profiles, public.review_days to authenticated;
 grant update (username) on public.profiles to authenticated;
 grant select, delete on public.decks, public.cards to authenticated;
 grant insert (title, description, is_public), update (title, description, is_public) on public.decks to authenticated;
-grant insert (deck_id, question, answer, note), update (question, answer, note) on public.cards to authenticated;
+grant insert (deck_id, question, answer, note, alternatives), update (question, answer, note, alternatives) on public.cards to authenticated;
 grant select, insert, update, delete on public.deck_subscriptions, public.card_progress to authenticated;
 grant select, insert (deck_id, reason) on public.deck_reports to authenticated;
 
