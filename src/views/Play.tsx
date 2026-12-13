@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { AppData } from '../App';
 import { QuestionText, SubjectChips, snapCardToTop } from '../components/Question';
 import { resolveImage } from '../lib/images';
 import { checkAnswer } from '../lib/match';
+import { compareAttempts, previousAttempt, rootOf } from '../lib/playStats';
 import { store } from '../lib/store';
-import { DIFFICULTIES, SUBJECTS } from '../lib/subjects';
-import type { BankCount, Card } from '../lib/types';
+import { DIFFICULTIES, SUBJECTS, subjectName } from '../lib/subjects';
+import type { BankCount, Card, RoundSummary } from '../lib/types';
 
 type Result = 'right' | 'wrong';
 /** What happened on one question: the verdict and what the player answered ('' when they passed). */
@@ -38,6 +39,9 @@ export function hintFor(answer: string): string {
   return answer.split(' ').map((w) => (/^\d/.test(w) ? w.replace(/[\p{L}\p{N}]/gu, '_') : w.slice(0, 1) + w.slice(1).replace(/[\p{L}\p{N}]/gu, '_'))).join('  ');
 }
 
+const percentOf = (r: RoundSummary) => (r.answered ? Math.round((r.correct / r.answered) * 100) : 0);
+const whenOf = (iso: string) => new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 const shuffled = <T,>(list: T[]) => list.map((v) => [Math.random(), v] as const).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
 
@@ -62,7 +66,15 @@ export default function Play({ data }: { data: AppData }) {
   const [firstTry, setFirstTry] = useState<string | null>(null);
   const [saved, setSaved] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  /** The saved record of the round being played, or null when saving it failed. */
+  const [recording, setRecording] = useState<{ id: string; root: string | null } | null>(null);
+  const [history, setHistory] = useState<RoundSummary[]>([]);
+  /** How the last finished attempt at this question set went, shown on the score screen of a replay. */
+  const [before, setBefore] = useState<{ percent: number; better: number; worse: number } | null>(null);
   const { report } = data;
+
+  const loadHistory = useCallback(() => store.roundHistory(30).then((h) => (setHistory(h), h)), []);
+  useEffect(() => { loadHistory().catch(report); }, [loadHistory, report]);
 
   useEffect(() => { store.bankCounts().then(setCounts).catch(report); }, [report]);
 
@@ -79,18 +91,48 @@ export default function Play({ data }: { data: AppData }) {
   const choices = useMemo(() => (card && card.distractors.length ? shuffled([card.answer, ...card.distractors]) : []), [card]);
   const mine = useMemo(() => new Set(data.cards.map((c) => c.id)), [data.cards]);
 
-  async function start() {
+  /** Starts a fresh random round, or replays the question set of a past one. */
+  async function start(replay?: RoundSummary) {
     setBusy(true);
     try {
-      const cards = await store.sampleCards(subjects, levels, size);
+      const cards = replay ? (await store.roundDetail(replay.id)).cards : await store.sampleCards(subjects, levels, size);
+      if (replay && !cards.length) throw new Error('The questions from that round are no longer available.');
+      const root = replay ? rootOf(replay) : null;
+      // A round that cannot be saved is still playable; it just leaves no record.
+      const id = cards.length
+        ? await store.startRound({ cardIds: cards.map((c) => c.id), subjects: replay ? replay.subjects : subjects, difficulties: replay ? replay.difficulties : levels, timer, replayOf: root }).catch((e) => (report(e), null))
+        : null;
+      setRecording(id ? { id, root } : null); setBefore(null);
       setRound(cards); setIndex(0); setResults([]); setPhase({ step: 'ask' }); setTyped(''); setShowChoices(false); setHinted(false); setFirstTry(null);
     } catch (e) { report(e); } finally { setBusy(false); }
   }
 
   function settle(result: Result, text: string, timedOut = false) {
     setPhase({ step: 'answered', result, typed: text, timedOut });
-    setResults((r) => [...r, { result, given: text, helped: hinted || firstTry !== null, timedOut }]);
+    const helped = hinted || firstTry !== null;
+    setResults((r) => [...r, { result, given: text, helped, timedOut }]);
+    if (recording && card) {
+      store.recordAnswer(recording.id, { position: index, card_id: card.id, result, given: text, helped, timed_out: timedOut }).catch(report);
+    }
   }
+
+  // When a round ends, refresh the list of past rounds and, for a replay, compare with the last attempt.
+  const finished = round !== null && round.length > 0 && index >= round.length;
+  useEffect(() => {
+    if (!finished) return;
+    let live = true;
+    (async () => {
+      const h = await loadHistory();
+      const current = recording && h.find((r) => r.id === recording.id);
+      const prev = current && recording.root ? previousAttempt(h, current) : null;
+      if (!prev || !round) return;
+      const was = (await store.roundDetail(prev.id)).answers;
+      const now = results.map((r, i) => ({ position: i, card_id: round[i].id, result: r.result, given: r.given, helped: r.helped, timed_out: r.timedOut }));
+      if (live) setBefore({ percent: percentOf(prev), ...compareAttempts(was, now) });
+    })().catch(report);
+    return () => { live = false; };
+    // Runs once per finished round; results and round are complete by then.
+  }, [finished]);
 
   function chooseTimer(mode: TimerMode) {
     setTimer(mode);
@@ -186,6 +228,23 @@ export default function Play({ data }: { data: AppData }) {
           <button className="btn primary" type="button" disabled={busy || (counts !== null && available === 0)} onClick={() => void start()}>Start</button>
           {counts !== null && <p className="msg plain" role="status">{available === 0 ? 'No questions match that choice.' : `${available.toLocaleString()} ${available === 1 ? 'question' : 'questions'} to draw from`}</p>}
         </div>
+        {history.length > 0 && (
+          <section className="stack tight" aria-label="Past rounds">
+            <h3>Past rounds</h3>
+            {history.slice(0, 10).map((r) => (
+              <div className="item" key={r.id}>
+                <p className="q">{r.answered < r.questions ? `Stopped after ${r.answered} of ${r.questions}` : `${percentOf(r)}% · ${r.correct} of ${r.questions} right`}</p>
+                <div className="meta">
+                  <span>{whenOf(r.created_at)}</span>
+                  <span>{r.subjects.length ? r.subjects.map(subjectName).join(', ') : 'All subjects'}</span>
+                  {r.timer !== 'off' && <span>{r.timer} timer</span>}
+                  {r.replay_of && <span>replay</span>}
+                  <button className="link" type="button" disabled={busy} onClick={() => void start(r)}>Play these again</button>
+                </div>
+              </div>
+            ))}
+          </section>
+        )}
       </main>
     );
   }
@@ -204,9 +263,11 @@ export default function Play({ data }: { data: AppData }) {
             {timer !== 'off' && round.length > 0 && <p>{timer === 'fast' ? 'Fast' : 'Relaxed'} timer.</p>}
             {round.length > 0 && wrong.length === 0 && helped === 0 && <p>A perfect round.</p>}
             {helped > 0 && <p>{helped} of those with a hint or a second try.</p>}
+            {before && <p>Last time on these questions: {before.percent}%. {before.better || before.worse ? `Better on ${before.better}, worse on ${before.worse}.` : 'The same questions right and wrong.'}</p>}
             {wrong.length > 0 && canSave && <p>Save the ones you missed and they will come back in your reviews until they stick.</p>}
             <div className="row">
-              <button className="btn primary" type="button" disabled={busy} onClick={() => void start()}>Play again</button>
+              <button className="btn primary" type="button" disabled={busy} onClick={() => void start()}>New round</button>
+              {recording && <button className="btn quiet" type="button" disabled={busy} onClick={() => { const r = history.find((h) => h.id === recording.id); if (r) void start(r); }}>Same questions again</button>}
               {canSave && unsaved.length > 0 && <button className="btn quiet" type="button" onClick={() => save(unsaved.map((c) => c.id))}>Save all {unsaved.length} missed</button>}
               <button className="btn quiet" type="button" onClick={() => setRound(null)}>Change subjects</button>
             </div>

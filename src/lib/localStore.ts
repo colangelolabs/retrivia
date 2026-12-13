@@ -1,20 +1,22 @@
 import { normalize } from './match';
-import type { Card, Deck, Progress, Store } from './types';
+import type { Card, Deck, NewRound, PlayStat, Progress, RoundAnswer, Store } from './types';
+
+interface LocalRound extends NewRound { id: string; created_at: string; answers: RoundAnswer[] }
 
 const fill = (c: Card): Card => ({ ...c, alternatives: c.alternatives ?? [], subject: c.subject ?? 'general', difficulty: c.difficulty ?? 2, image: c.image ?? null, source: c.source ?? 'user', license: c.license ?? '', distractors: c.distractors ?? [] });
 
 // Device-only store: everything lives in this browser's localStorage. Used when no Supabase project is configured.
 const KEY = 'retrivia.v1';
-interface Data { decks: Deck[]; cards: Card[]; progress: Progress[]; days: Record<string, number> }
+interface Data { decks: Deck[]; cards: Card[]; progress: Progress[]; days: Record<string, number>; rounds: LocalRound[] }
 
 function read(): Data {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return { decks: [], cards: [], progress: [], days: {}, ...JSON.parse(raw) };
+    if (raw) return { decks: [], cards: [], progress: [], days: {}, rounds: [], ...JSON.parse(raw) };
   } catch {
     /* fall through to an empty deck */
   }
-  return { decks: [], cards: [], progress: [], days: {} };
+  return { decks: [], cards: [], progress: [], days: {}, rounds: [] };
 }
 function write(d: Data) {
   localStorage.setItem(KEY, JSON.stringify(d));
@@ -113,6 +115,51 @@ export function createLocalStore(): Store {
       const counts = new Map<string, number>();
       for (const c of read().cards.map(fill)) counts.set(`${c.subject}|${c.difficulty}`, (counts.get(`${c.subject}|${c.difficulty}`) ?? 0) + 1);
       return [...counts].map(([k, questions]) => ({ subject: k.split('|')[0], difficulty: Number(k.split('|')[1]), questions }));
+    },
+    async startRound(round) {
+      const d = read();
+      const r: LocalRound = { ...round, id: id(), created_at: new Date().toISOString(), answers: [] };
+      d.rounds.push(r);
+      write(d);
+      return r.id;
+    },
+    async recordAnswer(roundId, answer) {
+      const d = read();
+      d.rounds.find((r) => r.id === roundId)?.answers.push(answer);
+      write(d);
+    },
+    async roundHistory(limit) {
+      return read().rounds.slice().reverse().slice(0, limit).map((r) => ({
+        id: r.id, created_at: r.created_at, timer: r.timer, subjects: r.subjects, difficulties: r.difficulties, replay_of: r.replayOf,
+        questions: r.cardIds.length, answered: r.answers.length, correct: r.answers.filter((a) => a.result === 'right').length,
+      }));
+    },
+    async roundDetail(roundId) {
+      const d = read();
+      const r = d.rounds.find((x) => x.id === roundId);
+      if (!r) throw new Error('That round is no longer saved.');
+      const byId = new Map(d.cards.map((c) => [c.id, fill(c)]));
+      return { cards: r.cardIds.map((cid) => byId.get(cid)).filter((c): c is Card => !!c), answers: r.answers };
+    },
+    async playStats() {
+      const d = read();
+      const cards = new Map(d.cards.map((c) => [c.id, fill(c)]));
+      const sums = new Map<string, PlayStat>();
+      for (const a of d.rounds.flatMap((r) => r.answers)) {
+        const c = a.card_id ? cards.get(a.card_id) : undefined;
+        if (!c) continue;
+        const key = `${c.subject}|${c.difficulty}`;
+        const s = sums.get(key) ?? { subject: c.subject, difficulty: c.difficulty, answered: 0, correct: 0 };
+        s.answered += 1;
+        if (a.result === 'right') s.correct += 1;
+        sums.set(key, s);
+      }
+      return [...sums.values()];
+    },
+    async clearPlayHistory() {
+      const d = read();
+      d.rounds = [];
+      write(d);
     },
     async leaderboard() { return []; },
   };

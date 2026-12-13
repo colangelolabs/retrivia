@@ -175,3 +175,9 @@ textarea.short { min-height: 56px; }
 .clock.low .bar span { background: var(--again); }
 .clock.low b { color: var(--again); }
 .picks .msg { flex-basis: 100%; margin: 0; }
+
+.board .name { min-width: 0; }
+.meter { flex: 0 0 30%; align-self: center; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.meter span { display: block; height: 100%; background: var(--ink); border-radius: 3px; }
+.board .n.faint { color: var(--muted); min-width: 6ch; text-align: right; }
+.panel h3 { margin: 6px 0 0; font-size: 16px; }
