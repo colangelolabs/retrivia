@@ -71,8 +71,10 @@ listed in `src/lib/subjects.ts`), a difficulty from 1 to 3, a source and a licen
   (ignoring case, punctuation and articles) must be reused instead of copied; looser matches
   are shown as suggestions that the author can dismiss.
 - **Built-in library.** A library account that cannot sign in owns the decks loaded by
-  `supabase/seed/`: about 3,760 questions from the [Open Trivia Database](https://opentdb.com)
-  and 195 flag questions.
+  `supabase/seed/`: about 3,760 questions from the [Open Trivia Database](https://opentdb.com),
+  1,000 generated from [Wikidata](https://www.wikidata.org) (public domain) and 195 flag questions.
+- **Balanced rounds.** A mixed round takes questions one subject at a time, so the largest
+  subject (video games) does not crowd out the rest.
 - **Pictures.** A card can carry a picture key in `image`. Only `flag:<country code>` exists so
   far, drawn from the `flag-icons` package. Users cannot set it yet.
 

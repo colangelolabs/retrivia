@@ -175,14 +175,19 @@ create trigger picks_quota before insert on public.card_picks for each row execu
 -- The question bank is every card in a public deck. These three functions run with the caller's
 -- own access, so they can never return a card the caller could not read directly.
 
--- Random questions, filtered by subject and difficulty. Empty filters mean "any".
+-- Random questions, filtered by subject and difficulty. Empty filters mean "any". Questions are
+-- dealt out one subject at a time, so a subject with many questions does not dominate a mixed round.
 create function public.sample_cards(p_subjects text[], p_difficulties smallint[], p_count integer) returns setof public.cards
-language sql stable security invoker set search_path = public as $$
-  select c.* from public.cards c join public.decks d on d.id = c.deck_id
-  where d.is_public and not d.hidden_by_admin
-    and (coalesce(cardinality(p_subjects), 0) = 0 or c.subject = any (p_subjects))
-    and (coalesce(cardinality(p_difficulties), 0) = 0 or c.difficulty = any (p_difficulties))
-  order by random() limit least(greatest(p_count, 1), 50);
+language sql volatile security invoker set search_path = public as $$
+  select c.* from public.cards c
+  join (
+    select c2.id, row_number() over (partition by c2.subject order by random()) as turn
+    from public.cards c2 join public.decks d on d.id = c2.deck_id
+    where d.is_public and not d.hidden_by_admin
+      and (coalesce(cardinality(p_subjects), 0) = 0 or c2.subject = any (p_subjects))
+      and (coalesce(cardinality(p_difficulties), 0) = 0 or c2.difficulty = any (p_difficulties))
+  ) pick on pick.id = c.id
+  order by pick.turn, random() limit least(greatest(p_count, 1), 50);
 $$;
 
 create function public.bank_counts() returns table (subject text, difficulty smallint, questions bigint)
@@ -251,4 +256,4 @@ grant select, insert (deck_id, reason) on public.deck_reports to authenticated;
 revoke execute on all functions in schema public from public, anon, authenticated;
 grant execute on function public.record_review(date), public.weekly_leaderboard(), public.sample_cards(text[], smallint[], integer), public.bank_counts(), public.similar_cards(text) to authenticated;
 
--- To add the built-in library, run supabase/seed/library.sql, then opentdb.sql and flags.sql.
+-- To add the built-in library, run supabase/seed/library.sql, then opentdb.sql, flags.sql and wikidata.sql.
