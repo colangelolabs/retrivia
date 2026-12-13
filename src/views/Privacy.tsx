@@ -31,6 +31,7 @@ export default function Privacy() {
             <p>For each session the sign-in service also keeps your IP address, a description of your browser and when you signed in.</p>
             <p>A username, if you choose one.</p>
             <p>Your decks and cards, the shared decks you study and the questions you save, each with the time you added it; for each card you study, when you first saw it, when you last reviewed it, how many times you have reviewed it and how often you forgot it; and how many reviews you did each day, with the time of the last one.</p>
+            <p>Every round you play on the Play tab: which questions you were asked, the subjects, difficulty and timer you chose, and for each question the answer you typed, whether it was right, whether you used a hint or a second try, whether time ran out, and when you answered. Other users cannot see any of it.</p>
             <p>Reports you send about a deck, with your reason. Other users cannot read them, and neither can the deck's owner. The operator reads them.</p>
           </section>
 
@@ -50,7 +51,7 @@ export default function Privacy() {
         {cloud ? (
           <p>Your sign-in session, so you stay signed in, and two saved preferences: whether Review asks you to type answers or lets you grade yourself, and the timer you chose for Play (off, relaxed or fast). They are kept in your browser's local storage.</p>
         ) : (
-          <p>Your decks, cards, review schedule and daily review counts, and two saved preferences: whether Review asks you to type answers or lets you grade yourself, and the timer you chose for Play (off, relaxed or fast). They are kept in your browser's local storage, and clearing this site's data in your browser erases them.</p>
+          <p>Your decks, cards, review schedule and daily review counts, the rounds you play on the Play tab with the answers you typed, and two saved preferences: whether Review asks you to type answers or lets you grade yourself, and the timer you chose for Play (off, relaxed or fast). They are kept in your browser's local storage, and clearing this site's data in your browser erases them.</p>
         )}
         <p>The app does not set cookies.</p>
       </section>
@@ -66,7 +67,8 @@ export default function Privacy() {
       {cloud && (
         <section className="panel">
           <h2>Your choices</h2>
-          <p>Delete account on the You tab removes from the database, at once, your account, your username, your decks and their cards, your saved questions and studied decks, your review schedule and daily counts, and the reports you sent. Public decks go too, so people studying them lose them along with their progress on those cards. It cannot be undone. Records of your sign-ins, with your email address and IP address, may stay in the sign-in service's logs after the account is gone.</p>
+          <p>Delete account on the You tab removes from the database, at once, your account, your username, your decks and their cards, your saved questions and studied decks, your review schedule and daily counts, your Play rounds and answers, and the reports you sent. Public decks go too, so people studying them lose them along with their progress on those cards. It cannot be undone. Records of your sign-ins, with your email address and IP address, may stay in the sign-in service's logs after the account is gone.</p>
+          <p>Clear play history on the You tab deletes your Play rounds and answers and keeps everything else.</p>
           <p>You can change your username on the You tab.</p>
           <p>To ask for a copy of your data, or anything else about it, write to the contact address above.</p>
         </section>

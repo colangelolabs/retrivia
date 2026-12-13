@@ -169,8 +169,8 @@ language sql security definer stable set search_path = public as $$
 $$;
 
 -- Deletes the signed-in user's account. Removing the auth.users row cascades through profiles to
--- their decks, cards, picks, subscriptions, progress, review days and reports. It is security
--- definer because signed-in users hold no rights on auth.users; it takes no argument and acts only
+-- their decks, cards, picks, subscriptions, progress, review days, Play rounds and reports. It is
+-- security definer because signed-in users hold no rights on auth.users; it takes no argument and acts only
 -- on the caller's own id, so nothing a caller passes can select another account.
 create function public.delete_account() returns void
 language plpgsql security definer set search_path = public as $$
