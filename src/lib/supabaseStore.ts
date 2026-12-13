@@ -129,7 +129,7 @@ export function createSupabaseStore(url: string, anonKey: string): Store {
       // Supabase returns at most 1000 rows per request, so page through.
       const all: Card[] = [];
       for (let from = 0; ; from += 1000) {
-        const { data, error } = await sb.from('cards').select('*').in('deck_id', deckIds).order('created_at').range(from, from + 999);
+        const { data, error } = await sb.from('cards').select('*').in('deck_id', deckIds).order('created_at').order('id').range(from, from + 999);
         fail(error);
         all.push(...(data ?? []).map(toCard));
         if (!data || data.length < 1000) return all;
