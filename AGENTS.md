@@ -83,9 +83,13 @@ without touching the live database.
 |---|---|
 | Site | Cloudflare Worker `retrivia` (static assets, `wrangler.jsonc`), custom domain `retrivia.app` |
 | Build | Cloudflare Workers Builds from this repo: `npm run build`, then `npx wrangler deploy` |
-| Build variables | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, set in the Cloudflare dashboard |
+| Build variables | `VITE_CONTACT_EMAIL`, `VITE_SUPABASE_ANON_KEY`, `VITE_SUPABASE_URL`, set in the Cloudflare dashboard |
 | Database and sign-in | The owner's Supabase project named "Retrivia" |
 | Response headers | `public/_headers` (content security policy and the rest) |
+
+`VITE_CONTACT_EMAIL` is the contact address on the privacy page. With both Supabase
+variables set it is required: `vite.config.ts` stops `npm run build` when it is missing or
+malformed.
 
 The anon (publishable) key is public by design and is compiled into the
 site. The Supabase secret (service-role) key must never appear in this
