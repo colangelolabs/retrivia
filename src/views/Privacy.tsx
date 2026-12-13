@@ -57,7 +57,7 @@ export default function Privacy() {
 
       <section className="panel">
         <h2>Who else handles your data</h2>
-        {cloud && <p>Supabase provides the database and the sign-in.</p>}
+        {cloud && <p>Supabase provides the database and the sign-in, and sends the sign-in emails.</p>}
         {cloud && <p>Cloudflare serves the site.</p>}
         <p>The fonts load from Google Fonts, so your browser contacts Google when you open Retrivia.</p>
         <p>Retrivia has no analytics and no advertising scripts.</p>
