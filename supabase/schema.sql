@@ -131,6 +131,18 @@ language sql security definer stable set search_path = public as $$
   group by p.username order by reviews desc limit 20;
 $$;
 
+-- Deletes the signed-in user's account. Removing the auth.users row cascades through profiles to
+-- their decks, cards, picks, subscriptions, progress, review days and reports. It is security
+-- definer because signed-in users hold no rights on auth.users; it takes no argument and acts only
+-- on the caller's own id, so nothing a caller passes can select another account.
+create function public.delete_account() returns void
+language plpgsql security definer set search_path = public as $$
+declare uid uuid := auth.uid();
+begin
+  if uid is null then raise exception 'Sign in to delete your account'; end if;
+  delete from auth.users where id = uid;
+end $$;
+
 -- Quotas, so one account cannot fill the database.
 create function public.enforce_deck_quota() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -254,6 +266,6 @@ grant select, insert, update, delete on public.deck_subscriptions, public.card_p
 grant select, insert (deck_id, reason) on public.deck_reports to authenticated;
 
 revoke execute on all functions in schema public from public, anon, authenticated;
-grant execute on function public.record_review(date), public.weekly_leaderboard(), public.sample_cards(text[], smallint[], integer), public.bank_counts(), public.similar_cards(text) to authenticated;
+grant execute on function public.bank_counts(), public.delete_account(), public.record_review(date), public.sample_cards(text[], smallint[], integer), public.similar_cards(text), public.weekly_leaderboard() to authenticated;
 
 -- To add the built-in library, run supabase/seed/library.sql, then opentdb.sql, flags.sql and wikidata.sql.
