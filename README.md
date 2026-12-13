@@ -51,7 +51,7 @@ Cloudflare Pages). Set the two `VITE_SUPABASE_*` variables in the host's build s
 | `src/lib/subjects.ts` | The subject list and difficulty levels. |
 | `src/lib/images.ts` | Turns a card's picture key (such as `flag:fr`) into an image. |
 | `supabase/seed/` | SQL that loads the built-in library: Open Trivia Database and flags. |
-| `supabase/schema.sql` | Tables, row-level security policies and two functions. |
+| `supabase/schema.sql` | Tables, row-level security policies and the database functions. |
 
 ### Data model
 
@@ -131,6 +131,11 @@ starts over with a lower ease. At most 20 new cards are introduced per day
 Accounts are identified by email. Anyone can sign in with a one-time emailed link; once signed
 in, a password can be set on the You tab and used instead. New sign-ups are controlled by the
 "Allow new users to sign up" setting in the Supabase dashboard.
+
+An account can be deleted from the You tab by typing its email address to confirm. That removes
+the account and everything it owns: decks (public ones too, so people studying them lose them and
+their progress on those cards), cards, review history and username. It cannot be undone. The
+`delete_account()` database function does the work and acts only on the signed-in user.
 
 ## Not built yet
 

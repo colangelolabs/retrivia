@@ -30,6 +30,7 @@ button { cursor: pointer; }
 .btn { border: 1.5px solid var(--ink); background: var(--surface); border-radius: 10px; padding: 10px 16px; font-weight: 600; text-decoration: none; color: var(--ink); display: inline-block; }
 .btn.primary { background: var(--ink); color: var(--bg); }
 .btn.quiet { border-color: var(--line); font-weight: 500; }
+.btn.danger { border-color: var(--again); color: var(--again); }
 .btn:disabled { opacity: 0.5; cursor: default; }
 .link { background: none; border: 0; padding: 0; color: var(--easy); font: 600 13.5px var(--body); text-decoration: underline; }
 .link.danger { color: var(--again); }

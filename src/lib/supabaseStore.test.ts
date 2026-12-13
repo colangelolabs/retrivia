@@ -3,11 +3,16 @@ import { createSupabaseStore } from './supabaseStore';
 
 type Row = Record<string, any>;
 
-vi.mock('@supabase/supabase-js', () => ({
-  createClient: () => ({ from: (table: string) => query(table) }),
-}));
-
 const db = { cards: [] as Row[], requests: 0 };
+const account = { rpcError: null as { message: string } | null, rpcCalls: [] as string[], signOutScopes: [] as unknown[] };
+
+vi.mock('@supabase/supabase-js', () => ({
+  createClient: () => ({
+    from: (table: string) => query(table),
+    rpc: async (fn: string) => (account.rpcCalls.push(fn), { data: null, error: account.rpcError }),
+    auth: { signOut: async (options?: { scope?: string }) => (account.signOutScopes.push(options?.scope), { error: null }) },
+  }),
+}));
 
 // Like PostgreSQL, rows that tie on every requested order column come back in a different order on each request.
 function query(table: string) {
@@ -80,5 +85,26 @@ describe('listCards', () => {
     db.cards = makeCards(40);
     expect(await store().listCards([])).toEqual([]);
     expect(db.requests).toBe(0);
+  });
+});
+
+describe('deleteAccount', () => {
+  beforeEach(() => {
+    account.rpcError = null;
+    account.rpcCalls = [];
+    account.signOutScopes = [];
+  });
+
+  it('calls the delete_account function once, then clears only the local session', async () => {
+    await store().deleteAccount();
+    expect(account.rpcCalls).toEqual(['delete_account']);
+    expect(account.signOutScopes).toEqual(['local']);
+  });
+
+  it('rejects with the server message and keeps the session when the function fails', async () => {
+    account.rpcError = { message: 'Sign in to delete your account' };
+    await expect(store().deleteAccount()).rejects.toThrow('Sign in to delete your account');
+    expect(account.rpcCalls).toEqual(['delete_account']);
+    expect(account.signOutScopes).toEqual([]);
   });
 });

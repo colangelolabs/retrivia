@@ -2,7 +2,7 @@
 -- It always ends with an error on purpose, which rolls back everything it created:
 --   "RLS TEST PASSED ..." means every check held; any other error is a real failure.
 do $$
-declare a uuid := gen_random_uuid(); b uuid := gen_random_uuid(); d uuid; c uuid; pub uuid; n int; ok boolean;
+declare a uuid := gen_random_uuid(); b uuid := gen_random_uuid(); d uuid; c uuid; pub uuid; bd uuid; bc uuid; n int; ok boolean;
 begin
   insert into auth.users (id, email) values (a, 'rls-a@test.invalid'), (b, 'rls-b@test.invalid');
 
@@ -44,6 +44,8 @@ begin
   if not ok then raise exception 'FAIL: B reported a private deck'; end if;
   insert into public.deck_subscriptions (deck_id) values (pub);
   insert into public.deck_reports (deck_id, reason) values (pub, 'test');
+  insert into public.decks (title) values ('b deck') returning id into bd;
+  insert into public.cards (deck_id, question, answer) values (bd, 'q', 'a') returning id into bc;
   select count(*) into n from public.weekly_leaderboard();          if n < 1 then raise exception 'FAIL: leaderboard is empty'; end if;
 
   -- A signed-out visitor gets nothing.
@@ -51,6 +53,25 @@ begin
   set local role anon;
   begin select count(*) into n from public.decks; ok := false; exception when others then ok := true; end;
   if not ok then raise exception 'FAIL: signed-out visitor read decks'; end if;
+  begin perform public.delete_account(); ok := false; exception when others then ok := true; end;
+  if not ok then raise exception 'FAIL: signed-out visitor deleted an account'; end if;
+
+  -- A deletes their account: everything A owns goes, B's account, deck and card stay.
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  perform public.delete_account();
+  reset role;
+  select count(*) into n from auth.users where id = a;                              if n <> 0 then raise exception 'FAIL: A''s login survived deletion'; end if;
+  select count(*) into n from public.profiles where id = a;                         if n <> 0 then raise exception 'FAIL: A''s profile survived deletion'; end if;
+  select count(*) into n from public.decks where id in (d, pub);                    if n <> 0 then raise exception 'FAIL: A''s decks survived deletion'; end if;
+  select count(*) into n from public.cards where id = c;                            if n <> 0 then raise exception 'FAIL: A''s card survived deletion'; end if;
+  select count(*) into n from public.card_progress where user_id = a;               if n <> 0 then raise exception 'FAIL: A''s progress survived deletion'; end if;
+  select count(*) into n from public.review_days where user_id = a;                 if n <> 0 then raise exception 'FAIL: A''s review days survived deletion'; end if;
+  select count(*) into n from auth.users where id = b;                              if n <> 1 then raise exception 'FAIL: B''s login was deleted'; end if;
+  select count(*) into n from public.profiles where id = b;                         if n <> 1 then raise exception 'FAIL: B''s profile was deleted'; end if;
+  select count(*) into n from public.decks where id = bd;                           if n <> 1 then raise exception 'FAIL: B''s deck was deleted'; end if;
+  select count(*) into n from public.cards where id = bc;                           if n <> 1 then raise exception 'FAIL: B''s card was deleted'; end if;
 
   reset role;
   raise exception 'RLS TEST PASSED (everything rolled back)';

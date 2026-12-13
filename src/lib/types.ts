@@ -65,6 +65,8 @@ export interface Store {
   /** Sets or changes the signed-in user's password. */
   setPassword(password: string): Promise<void>;
   signOut(): Promise<void>;
+  /** Permanently deletes the signed-in account and everything it owns, then ends the browser's session. */
+  deleteAccount(): Promise<void>;
   setUsername(name: string): Promise<void>;
   listDecks(): Promise<Deck[]>;
   createDeck(title: string, description: string, isPublic: boolean): Promise<Deck>;

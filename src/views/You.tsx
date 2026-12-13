@@ -43,6 +43,11 @@ export default function You({ data, now }: { data: AppData; now: number }) {
   const [msg, setMsg] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [pwMsg, setPwMsg] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const [typedEmail, setTypedEmail] = useState('');
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const myEmail = data.user?.email?.trim().toLowerCase();
+  const emailMatches = !!myEmail && typedEmail.trim().toLowerCase() === myEmail;
   const total = Object.values(data.days).reduce((a, b) => a + b, 0);
 
   async function save(e: FormEvent) {
@@ -54,6 +59,24 @@ export default function You({ data, now }: { data: AppData; now: number }) {
       setMsg('Username saved.');
     } catch (err) {
       data.report(err);
+    }
+  }
+
+  function cancelDelete() {
+    setDeleting(false);
+    setTypedEmail('');
+  }
+
+  // On success the store ends the session and the app returns to the sign-in screen, so the busy state is not cleared.
+  async function deleteAccount(e: FormEvent) {
+    e.preventDefault();
+    if (!emailMatches || deleteBusy) return;
+    setDeleteBusy(true);
+    try {
+      await store.deleteAccount();
+    } catch (err) {
+      data.report(err);
+      setDeleteBusy(false);
     }
   }
 
@@ -85,7 +108,20 @@ export default function You({ data, now }: { data: AppData; now: number }) {
           <section className="panel">
             <h2>Account</h2>
             <p>Signed in as {data.user?.email ?? 'unknown'}.</p>
-            <div className="row"><button className="btn quiet" type="button" onClick={() => store.signOut().catch(data.report)}>Sign out</button></div>
+            <div className="row">
+              <button className="btn quiet" type="button" onClick={() => store.signOut().catch(data.report)}>Sign out</button>
+              {!deleting && <button className="btn danger" type="button" onClick={() => setDeleting(true)}>Delete account</button>}
+            </div>
+            {deleting && (
+              <form className="stack tight" onSubmit={deleteAccount}>
+                <p className="notice warn">This deletes your account, your decks and cards, your review history and your username. Public decks you made disappear for the people studying them, along with their progress on those cards. This cannot be undone.</p>
+                <label htmlFor="delete-email">Type your email address to confirm<input type="email" id="delete-email" value={typedEmail} autoComplete="off" autoCapitalize="none" spellCheck={false} disabled={deleteBusy} onChange={(e) => setTypedEmail(e.target.value)} /></label>
+                <div className="row">
+                  <button className="btn danger" type="submit" disabled={!emailMatches || deleteBusy}>{deleteBusy ? 'Deleting…' : 'Delete my account'}</button>
+                  <button className="btn quiet" type="button" disabled={deleteBusy} onClick={cancelDelete}>Cancel</button>
+                </div>
+              </form>
+            )}
           </section>
         </>
       )}
