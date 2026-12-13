@@ -147,12 +147,17 @@ begin
   delete from auth.users where id = uid;
 end $$;
 
--- Quotas, so one account cannot fill the database.
+-- Quotas, so one account cannot fill the database. Each function takes a transaction-level advisory
+-- lock on the owner, deck or user it counts before counting, so parallel inserts for the same one run
+-- in turn and each count sees the rows the one before committed. Library inserts take no lock.
 create function public.enforce_deck_quota() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  if new.owner_id <> '00000000-0000-4000-8000-000000000001' and (select count(*) from public.decks where owner_id = new.owner_id) >= 50 then
-    raise exception 'Deck limit reached (50 decks per account)';
+  if new.owner_id <> '00000000-0000-4000-8000-000000000001' then
+    perform pg_advisory_xact_lock(hashtextextended('quota:owner:' || new.owner_id::text, 0));
+    if (select count(*) from public.decks where owner_id = new.owner_id) >= 50 then
+      raise exception 'Deck limit reached (50 decks per account)';
+    end if;
   end if;
   return new;
 end $$;
@@ -160,9 +165,14 @@ create trigger decks_quota before insert on public.decks for each row execute fu
 
 create function public.enforce_card_quota() returns trigger
 language plpgsql security definer set search_path = public as $$
+declare lib boolean;
 begin
-  if not (select is_library from public.decks where id = new.deck_id) and (select count(*) from public.cards where deck_id = new.deck_id) >= 500 then
-    raise exception 'Card limit reached (500 cards per deck)';
+  select is_library into lib from public.decks where id = new.deck_id;
+  if lib is false then
+    perform pg_advisory_xact_lock(hashtextextended('quota:deck:' || new.deck_id::text, 0));
+    if (select count(*) from public.cards where deck_id = new.deck_id) >= 500 then
+      raise exception 'Card limit reached (500 cards per deck)';
+    end if;
   end if;
   return new;
 end $$;
@@ -171,6 +181,7 @@ create trigger cards_quota before insert on public.cards for each row execute fu
 create function public.enforce_subscription_quota() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
+  perform pg_advisory_xact_lock(hashtextextended('quota:user:' || new.user_id::text, 0));
   if (select count(*) from public.deck_subscriptions where user_id = new.user_id) >= 100 then
     raise exception 'You can study at most 100 shared decks';
   end if;
@@ -181,6 +192,7 @@ create trigger subscriptions_quota before insert on public.deck_subscriptions fo
 create function public.enforce_pick_quota() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
+  perform pg_advisory_xact_lock(hashtextextended('quota:user:' || new.user_id::text, 0));
   if (select count(*) from public.card_picks where user_id = new.user_id) >= 1000 then
     raise exception 'You can save at most 1,000 questions';
   end if;
