@@ -1,8 +1,9 @@
--- Checks the access rules as two signed-in users. Run in the Supabase SQL editor.
+-- Checks the access rules and the quotas as signed-in test users. Run in the Supabase SQL editor.
 -- It always ends with an error on purpose, which rolls back everything it created:
 --   "RLS TEST PASSED ..." means every check held; any other error is a real failure.
 do $$
 declare a uuid := gen_random_uuid(); b uuid := gen_random_uuid(); d uuid; c uuid; pub uuid; bd uuid; bc uuid; r uuid; n int; ok boolean; cn text;
+  q uuid := gen_random_uuid(); s uuid := gen_random_uuid(); qd uuid; qd2 uuid; ids uuid[]; msg text;
 begin
   insert into auth.users (id, email) values (a, 'rls-a@test.invalid'), (b, 'rls-b@test.invalid');
 
@@ -94,6 +95,91 @@ begin
   -- Catch the permission error only: a missing function must fail this test, not pass it.
   begin perform public.delete_account(); ok := false; exception when insufficient_privilege then ok := true; end;
   if not ok then raise exception 'FAIL: signed-out visitor deleted an account'; end if;
+
+  -- Quotas: the last allowed row goes in, the next is refused, and a multi-row insert that crosses a
+  -- limit is refused as a whole. Each refusal must carry its own message; any other error fails the script.
+  reset role;
+  insert into auth.users (id, email) values (q, 'rls-q@test.invalid'), (s, 'rls-s@test.invalid');
+  perform set_config('request.jwt.claims', json_build_object('sub', q, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  insert into public.decks (title) values ('qd') returning id into qd;
+  insert into public.decks (title) values ('qd2') returning id into qd2;
+
+  -- 500 cards per deck: the 500th is accepted, the 501st refused, in single rows and in one statement.
+  insert into public.cards (deck_id, question, answer) select qd, 'q' || g, 'a' from generate_series(1, 499) g;
+  insert into public.cards (deck_id, question, answer) values (qd, 'q500', 'a');
+  begin insert into public.cards (deck_id, question, answer) values (qd, 'q501', 'a'); ok := false;
+  exception when raise_exception then get stacked diagnostics msg = message_text; ok := msg = 'Card limit reached (500 cards per deck)'; end;
+  if not ok then raise exception 'FAIL: a 501st card was not refused with the card limit message'; end if;
+  select count(*) into n from public.cards where deck_id = qd;  if n <> 500 then raise exception 'FAIL card quota: deck holds % cards, not 500', n; end if;
+  begin insert into public.cards (deck_id, question, answer) select qd2, 'q' || g, 'a' from generate_series(1, 501) g; ok := false;
+  exception when raise_exception then get stacked diagnostics msg = message_text; ok := msg = 'Card limit reached (500 cards per deck)'; end;
+  if not ok then raise exception 'FAIL: a 501-row insert was not refused with the card limit message'; end if;
+  select count(*) into n from public.cards where deck_id = qd2;  if n <> 0 then raise exception 'FAIL card quota: the refused insert left % cards', n; end if;
+  insert into public.cards (deck_id, question, answer) select qd2, 'q' || g, 'a' from generate_series(1, 500) g;
+  select count(*) into n from public.cards where deck_id = qd2;  if n <> 500 then raise exception 'FAIL card quota: deck holds % cards, not 500', n; end if;
+
+  -- 50 decks per account: q holds 2, so 45 more make 47.
+  insert into public.decks (title) select 'q' || g from generate_series(1, 45) g;
+  begin insert into public.decks (title) select 'x' || g from generate_series(1, 4) g; ok := false;
+  exception when raise_exception then get stacked diagnostics msg = message_text; ok := msg = 'Deck limit reached (50 decks per account)'; end;
+  if not ok then raise exception 'FAIL: a multi-row insert past 50 decks was not refused with the deck limit message'; end if;
+  select count(*) into n from public.decks where owner_id = q;  if n <> 47 then raise exception 'FAIL deck quota: refused insert left % decks, not 47', n; end if;
+  insert into public.decks (title) select 'y' || g from generate_series(1, 2) g;
+  insert into public.decks (title) values ('the 50th');
+  begin insert into public.decks (title) values ('the 51st'); ok := false;
+  exception when raise_exception then get stacked diagnostics msg = message_text; ok := msg = 'Deck limit reached (50 decks per account)'; end;
+  if not ok then raise exception 'FAIL: a 51st deck was not refused with the deck limit message'; end if;
+  select count(*) into n from public.decks where owner_id = q;  if n <> 50 then raise exception 'FAIL deck quota: q holds % decks, not 50', n; end if;
+
+  -- 200 rounds a day: q has none yet. Every row gets now(), the transaction start, so all fall inside the window.
+  insert into public.play_rounds (card_ids) select array[c] from generate_series(1, 198);
+  begin insert into public.play_rounds (card_ids) select array[c] from generate_series(1, 4); ok := false;
+  exception when raise_exception then get stacked diagnostics msg = message_text; ok := msg = 'Round limit reached (200 rounds a day)'; end;
+  if not ok then raise exception 'FAIL: a multi-row insert past 200 rounds was not refused with the round limit message'; end if;
+  select count(*) into n from public.play_rounds;  if n <> 198 then raise exception 'FAIL round quota: refused insert left % rounds, not 198', n; end if;
+  insert into public.play_rounds (card_ids) values (array[c]);
+  insert into public.play_rounds (card_ids) values (array[c]);
+  begin insert into public.play_rounds (card_ids) values (array[c]); ok := false;
+  exception when raise_exception then get stacked diagnostics msg = message_text; ok := msg = 'Round limit reached (200 rounds a day)'; end;
+  if not ok then raise exception 'FAIL: a 201st round was not refused with the round limit message'; end if;
+  select count(*) into n from public.play_rounds;  if n <> 200 then raise exception 'FAIL round quota: q holds % rounds, not 200', n; end if;
+
+  -- 100 subscriptions per user. S owns 50 decks, so 101 decks exist with q's 50 and A's public deck.
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', s, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  insert into public.decks (title) select 's' || g from generate_series(1, 50) g;
+  reset role;
+  select array_agg(id) into ids from public.decks where owner_id in (q, s) or id = pub;
+  if cardinality(ids) <> 101 then raise exception 'FAIL: expected 101 decks to subscribe to, found %', cardinality(ids); end if;
+  set local role authenticated;
+  insert into public.deck_subscriptions (deck_id) select u from unnest(ids[1:98]) u;
+  begin insert into public.deck_subscriptions (deck_id) select u from unnest(ids[99:101]) u; ok := false;
+  exception when raise_exception then get stacked diagnostics msg = message_text; ok := msg = 'You can study at most 100 shared decks'; end;
+  if not ok then raise exception 'FAIL: a multi-row insert past 100 subscriptions was not refused with the subscription limit message'; end if;
+  select count(*) into n from public.deck_subscriptions;  if n <> 98 then raise exception 'FAIL subscription quota: refused insert left % subscriptions, not 98', n; end if;
+  insert into public.deck_subscriptions (deck_id) select u from unnest(ids[99:100]) u;
+  begin insert into public.deck_subscriptions (deck_id) values (ids[101]); ok := false;
+  exception when raise_exception then get stacked diagnostics msg = message_text; ok := msg = 'You can study at most 100 shared decks'; end;
+  if not ok then raise exception 'FAIL: a 101st subscription was not refused with the subscription limit message'; end if;
+  select count(*) into n from public.deck_subscriptions;  if n <> 100 then raise exception 'FAIL subscription quota: s holds % subscriptions, not 100', n; end if;
+
+  -- 1,000 saved questions per user. S saves 1,001 of the cards above (a pick needs only a card to exist).
+  reset role;
+  select array_agg(id) into ids from (select id from public.cards where deck_id in (qd, qd2, d) limit 1001) x;
+  if cardinality(ids) <> 1001 then raise exception 'FAIL: expected 1001 cards to save, found %', cardinality(ids); end if;
+  set local role authenticated;
+  insert into public.card_picks (card_id) select u from unnest(ids[1:998]) u;
+  begin insert into public.card_picks (card_id) select u from unnest(ids[999:1001]) u; ok := false;
+  exception when raise_exception then get stacked diagnostics msg = message_text; ok := msg = 'You can save at most 1,000 questions'; end;
+  if not ok then raise exception 'FAIL: a multi-row insert past 1,000 picks was not refused with the pick limit message'; end if;
+  select count(*) into n from public.card_picks;  if n <> 998 then raise exception 'FAIL pick quota: refused insert left % picks, not 998', n; end if;
+  insert into public.card_picks (card_id) select u from unnest(ids[999:1000]) u;
+  begin insert into public.card_picks (card_id) values (ids[1001]); ok := false;
+  exception when raise_exception then get stacked diagnostics msg = message_text; ok := msg = 'You can save at most 1,000 questions'; end;
+  if not ok then raise exception 'FAIL: a 1,001st pick was not refused with the pick limit message'; end if;
+  select count(*) into n from public.card_picks;  if n <> 1000 then raise exception 'FAIL pick quota: s holds % picks, not 1000', n; end if;
 
   -- A deletes their account: everything A owns goes, B's account, deck and card stay.
   reset role;

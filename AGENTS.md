@@ -136,7 +136,9 @@ exported or removed as a set.
 
 A scheduled job outside this repo inserts new library questions into
 `decks` and `cards` every night. A change to those tables' columns or
-constraints can break it; tell the owner, who keeps its instructions.
+constraints can break it; tell the owner, who keeps its instructions. The
+quota triggers let decks owned by the library account, and cards in decks marked
+`is_library`, through without taking a lock; keep it that way.
 
 ## Decisions already made
 

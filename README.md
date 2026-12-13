@@ -141,14 +141,19 @@ on typed answers needs it moved to the server.
 
 - An account can own 50 decks, a deck can hold 500 cards, and a user can study 100 shared decks
   and save 1,000 single questions. Library decks are exempt from the size limits. A round holds
-  at most 50 questions and an account can start 200 rounds a day.
+  at most 50 questions and an account can start 200 rounds a day. The deck, card, subscription,
+  saved-question and daily round limits hold under parallel requests: each quota trigger takes an
+  advisory lock on the owner, deck or user it counts, so concurrent inserts for the same one run
+  in turn.
 - Review counts are written only by the `record_review()` database function: one per second,
   500 per day, and only for today's date give or take a day.
 - Anyone can report a public deck from the Community tab. Reports land in the `deck_reports`
   table. To take a deck down, set `hidden_by_admin` to true on its row in the Supabase table
   editor; its owner still sees it, nobody else does.
-- `supabase/tests/rls.sql` checks the access rules as two users and rolls itself back. Run it in
-  the SQL editor after changing any policy.
+- `supabase/tests/rls.sql` checks the access rules and the limits as signed-in test users and
+  rolls itself back. Run it in the SQL editor after changing any policy or limit.
+  `supabase/tests/quota_lock.sql` is a two-tab check that the deck quota trigger's lock works; run
+  it after changing how the quota triggers lock.
 - `public/_headers` sets the content security policy and other security headers. If you load
   anything from a new domain, add it there.
 
