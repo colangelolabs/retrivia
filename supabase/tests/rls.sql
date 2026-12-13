@@ -1,0 +1,57 @@
+-- Checks the access rules as two signed-in users. Run in the Supabase SQL editor.
+-- It always ends with an error on purpose, which rolls back everything it created:
+--   "RLS TEST PASSED ..." means every check held; any other error is a real failure.
+do $$
+declare a uuid := gen_random_uuid(); b uuid := gen_random_uuid(); d uuid; c uuid; pub uuid; n int; ok boolean;
+begin
+  insert into auth.users (id, email) values (a, 'rls-a@test.invalid'), (b, 'rls-b@test.invalid');
+
+  -- User A creates a private deck with one card, reviews it, and a public deck.
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  insert into public.decks (title) values ('private deck') returning id into d;
+  insert into public.cards (deck_id, question, answer) values (d, 'q', 'a') returning id into c;
+  insert into public.card_progress (card_id, due) values (c, now());
+  insert into public.decks (title, is_public) values ('public deck', true) returning id into pub;
+  perform public.record_review(current_date);
+  perform public.record_review(current_date); -- within a second: must not count
+  select reviews into n from public.review_days where user_id = a;
+  if n <> 1 then raise exception 'FAIL throttle: reviews=%', n; end if;
+  begin perform public.record_review(current_date - 30); ok := false; exception when others then ok := true; end;
+  if not ok then raise exception 'FAIL: review recorded for a day far in the past'; end if;
+  begin insert into public.review_days (day, reviews) values (current_date, 9999); ok := false; exception when others then ok := true; end;
+  if not ok then raise exception 'FAIL: user wrote review counts directly'; end if;
+  begin update public.decks set hidden_by_admin = false where id = d; ok := false; exception when others then ok := true; end;
+  if not ok then raise exception 'FAIL: user changed hidden_by_admin'; end if;
+  update public.profiles set username = 'rls_user_a' where id = a;
+
+  -- User B must not see or touch A's private data.
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  select count(*) into n from public.decks where id = d;            if n <> 0 then raise exception 'FAIL: B sees A''s private deck'; end if;
+  select count(*) into n from public.cards where id = c;            if n <> 0 then raise exception 'FAIL: B sees A''s private card'; end if;
+  select count(*) into n from public.card_progress;                 if n <> 0 then raise exception 'FAIL: B sees A''s progress'; end if;
+  select count(*) into n from public.review_days;                   if n <> 0 then raise exception 'FAIL: B sees A''s review days'; end if;
+  select count(*) into n from public.decks where id = pub;          if n <> 1 then raise exception 'FAIL: B cannot see the public deck'; end if;
+  update public.decks set title = 'hacked' where id in (d, pub);    get diagnostics n = row_count; if n <> 0 then raise exception 'FAIL: B edited A''s deck'; end if;
+  delete from public.decks where id in (d, pub);                    get diagnostics n = row_count; if n <> 0 then raise exception 'FAIL: B deleted A''s deck'; end if;
+  update public.cards set answer = 'hacked' where id = c;           get diagnostics n = row_count; if n <> 0 then raise exception 'FAIL: B edited A''s card'; end if;
+  update public.profiles set username = 'hacked_a' where id = a;    get diagnostics n = row_count; if n <> 0 then raise exception 'FAIL: B renamed A'; end if;
+  begin insert into public.cards (deck_id, question, answer) values (pub, 'q', 'a'); ok := false; exception when others then ok := true; end;
+  if not ok then raise exception 'FAIL: B added a card to A''s deck'; end if;
+  begin insert into public.deck_reports (deck_id, reason) values (d, 'x'); ok := false; exception when others then ok := true; end;
+  if not ok then raise exception 'FAIL: B reported a private deck'; end if;
+  insert into public.deck_subscriptions (deck_id) values (pub);
+  insert into public.deck_reports (deck_id, reason) values (pub, 'test');
+  select count(*) into n from public.weekly_leaderboard();          if n < 1 then raise exception 'FAIL: leaderboard is empty'; end if;
+
+  -- A signed-out visitor gets nothing.
+  reset role;
+  set local role anon;
+  begin select count(*) into n from public.decks; ok := false; exception when others then ok := true; end;
+  if not ok then raise exception 'FAIL: signed-out visitor read decks'; end if;
+
+  reset role;
+  raise exception 'RLS TEST PASSED (everything rolled back)';
+end $$;

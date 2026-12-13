@@ -105,3 +105,6 @@ textarea { resize: vertical; min-height: 76px; }
   .stat:nth-child(3) { border-left: 0; }
   .stat:nth-child(n + 3) { border-top: 1.5px solid var(--line); }
 }
+
+input.onpage { background: var(--surface); }
+.grow { flex: 1; min-width: 180px; }

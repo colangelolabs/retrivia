@@ -57,5 +57,6 @@ export interface Store {
   publicDecks(search: string): Promise<Deck[]>;
   subscribe(deckId: string): Promise<void>;
   unsubscribe(deckId: string): Promise<void>;
+  reportDeck(deckId: string, reason: string): Promise<void>;
   leaderboard(): Promise<LeaderRow[]>;
 }

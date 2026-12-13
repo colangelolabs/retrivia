@@ -87,6 +87,7 @@ export function createLocalStore(): Store {
     async publicDecks() { return []; },
     async subscribe() {},
     async unsubscribe() {},
+    async reportDeck() {},
     async leaderboard() { return []; },
   };
 }

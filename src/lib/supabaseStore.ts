@@ -190,6 +190,12 @@ export function createSupabaseStore(url: string, anonKey: string): Store {
       fail((await sb.from('deck_subscriptions').delete().eq('deck_id', deckId).eq('user_id', await uid())).error);
     },
 
+    async reportDeck(deckId, reason) {
+      const { error } = await sb.from('deck_reports').insert({ deck_id: deckId, reason });
+      if (error?.code === '23505') return; // already reported by this user
+      fail(error);
+    },
+
     async leaderboard() {
       const { data, error } = await sb.rpc('weekly_leaderboard');
       fail(error);

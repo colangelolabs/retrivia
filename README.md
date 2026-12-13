@@ -53,6 +53,19 @@ Cloudflare Pages). Set the two `VITE_SUPABASE_*` variables in the host's build s
 - `review_days` counts reviews per user per day. It drives the streak and, through the
   `weekly_leaderboard()` function, the leaderboard. Only users who picked a username appear.
 
+### Limits and moderation
+
+- An account can own 50 decks, a deck can hold 500 cards, and a user can study 100 shared decks.
+- Review counts are written only by the `record_review()` database function: one per second,
+  500 per day, and only for today's date give or take a day.
+- Anyone can report a public deck from the Community tab. Reports land in the `deck_reports`
+  table. To take a deck down, set `hidden_by_admin` to true on its row in the Supabase table
+  editor; its owner still sees it, nobody else does.
+- `supabase/tests/rls.sql` checks the access rules as two users and rolls itself back. Run it in
+  the SQL editor after changing any policy.
+- `public/_headers` sets the content security policy and other security headers. If you load
+  anything from a new domain, add it there.
+
 ### Schedule
 
 A simplified SM-2. A card recalled every time is seen again after 1 day, 6 days, 15 days,
@@ -65,7 +78,8 @@ starts over with a lower ease. At most 20 new cards are introduced per day
 - Reminders. A web app can send push notifications, but that needs a service worker and a
   server-side sender.
 - Offline use. Reviews need a connection when Supabase is configured.
-- Moderation and reporting for public decks.
+- A moderation screen. Reports are handled by hand in the Supabase dashboard for now.
+- Bot protection (CAPTCHA) on the sign-in form.
 - Following people; the leaderboard is global.
 - Drafting cards from pasted notes with an AI model (needs a server-side API key).
 - Copying a public deck to edit your own version.
