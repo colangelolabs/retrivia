@@ -152,8 +152,8 @@ on typed answers needs it moved to the server.
   editor; its owner still sees it, nobody else does.
 - `supabase/tests/rls.sql` checks the access rules and the limits as signed-in test users and
   rolls itself back. Run it in the SQL editor after changing any policy or limit.
-  `supabase/tests/quota_lock.sql` is a two-tab check that the quota triggers' locks work; run it
-  after changing a quota trigger.
+  `supabase/tests/quota_lock.sql` is a two-tab check that the deck quota trigger's lock works; run
+  it after changing how the quota triggers lock.
 - `public/_headers` sets the content security policy and other security headers. If you load
   anything from a new domain, add it there.
 
