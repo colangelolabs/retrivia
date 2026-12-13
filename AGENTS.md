@@ -53,7 +53,8 @@ or a pull request.
 ## `main` is production
 
 Cloudflare builds and deploys every push to `main` to retrivia.app within a
-couple of minutes. There is no staging site and no CI.
+couple of minutes. There is no staging site. CI runs on pull requests
+(`.github/workflows/ci.yml`), so a failing check shows before the merge.
 
 - Work on a branch and open a pull request. Push to `main` only when the
   owner has asked for that change to ship.
@@ -65,7 +66,7 @@ couple of minutes. There is no staging site and no CI.
 ## Commands
 
 ```sh
-npm install
+npm ci
 npm run dev      # local server
 npm test         # unit tests (vitest)
 npm run build    # tsc --noEmit, then vite build into dist/
@@ -81,7 +82,7 @@ without touching the live database.
 | Thing | Where |
 |---|---|
 | Site | Cloudflare Worker `retrivia` (static assets, `wrangler.jsonc`), custom domain `retrivia.app` |
-| Build | Cloudflare Workers Builds from this repo: `npm run build`, then `npx wrangler deploy` |
+| Build | Cloudflare Workers Builds from this repo: `npm run build`, then `npx wrangler deploy`, on the Node version in `.node-version` |
 | Build variables | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, set in the Cloudflare dashboard |
 | Database and sign-in | The owner's Supabase project named "Retrivia" |
 | Response headers | `public/_headers` (content security policy and the rest) |
