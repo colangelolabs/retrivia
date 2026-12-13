@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { AppData } from '../App';
-import { QuestionText, SubjectChips } from '../components/Question';
+import { QuestionText, SubjectChips, snapCardToTop } from '../components/Question';
 import { checkAnswer } from '../lib/match';
 import { DAY, GRADE_NAMES, STAGES, dayKey, formatInterval, newProgress, schedule, stageOf, startOfDay, type Grade } from '../lib/srs';
 import { store } from '../lib/store';
@@ -125,7 +125,7 @@ export default function Review({ data, queue, waitingNew, now }: Props) {
 
       {typedMode && phase.step === 'ask' && (
         <form className="answerform" onSubmit={submit} autoComplete="off">
-          <input type="text" aria-label="Your answer" placeholder="Type your answer" value={typed} autoFocus autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => setTyped(e.target.value)} />
+          <input type="text" aria-label="Your answer" placeholder="Type your answer" value={typed} autoFocus autoCapitalize="off" autoCorrect="off" spellCheck={false} onFocus={snapCardToTop} onChange={(e) => setTyped(e.target.value)} />
           <div className="row">
             <button className="btn primary" type="submit" disabled={!typed.trim()}>Check</button>
             <button className="btn quiet" type="button" onClick={() => setPhase({ step: 'wrong', typed: '' })}>I don't know</button>

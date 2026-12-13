@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { AppData } from '../App';
-import { QuestionText, SubjectChips } from '../components/Question';
+import { QuestionText, SubjectChips, snapCardToTop } from '../components/Question';
+import { resolveImage } from '../lib/images';
 import { checkAnswer } from '../lib/match';
 import { store } from '../lib/store';
 import { DIFFICULTIES, SUBJECTS } from '../lib/subjects';
 import type { BankCount, Card } from '../lib/types';
 
 type Result = 'right' | 'wrong';
+/** What happened on one question: the verdict and what the player answered ('' when they passed). */
+interface Outcome { result: Result; given: string }
 type Phase =
   | { step: 'ask' }
   | { step: 'confirm'; suggestion: string; typed: string }
@@ -23,7 +26,7 @@ export default function Play({ data }: { data: AppData }) {
   const [size, setSize] = useState(10);
   const [round, setRound] = useState<Card[] | null>(null);
   const [index, setIndex] = useState(0);
-  const [results, setResults] = useState<Result[]>([]);
+  const [results, setResults] = useState<Outcome[]>([]);
   const [phase, setPhase] = useState<Phase>({ step: 'ask' });
   const [typed, setTyped] = useState('');
   const [showChoices, setShowChoices] = useState(false);
@@ -56,7 +59,7 @@ export default function Play({ data }: { data: AppData }) {
 
   function settle(result: Result, text: string) {
     setPhase({ step: 'answered', result, typed: text });
-    setResults((r) => [...r, result]);
+    setResults((r) => [...r, { result, given: text }]);
   }
 
   function submit(e: FormEvent) {
@@ -117,14 +120,16 @@ export default function Play({ data }: { data: AppData }) {
   }
 
   if (!card) {
-    const right = results.filter((r) => r === 'right').length;
-    const missed = round.filter((_, i) => results[i] === 'wrong');
-    const unsaved = missed.filter((c) => !mine.has(c.id) && !saved.includes(c.id));
+    const right = results.filter((r) => r.result === 'right').length;
+    const percent = round.length ? Math.round((right / round.length) * 100) : 0;
+    const missed = round.map((c, i) => ({ card: c, given: results[i]?.given ?? '' })).filter((_, i) => results[i]?.result === 'wrong');
+    const unsaved = missed.map((m) => m.card).filter((c) => !mine.has(c.id) && !saved.includes(c.id));
     return (
       <main className="stack">
         <section className="qcard">
           <div className="done">
-            <h2>{round.length ? `${right} of ${round.length} right` : 'No questions matched'}</h2>
+            <h2>{round.length ? `${percent}% · ${right} of ${round.length} right` : 'No questions matched'}</h2>
+            {round.length > 0 && missed.length === 0 && <p>A perfect round.</p>}
             {missed.length > 0 && canSave && <p>Save the ones you missed and they will come back in your reviews until they stick.</p>}
             <div className="row">
               <button className="btn primary" type="button" disabled={busy} onClick={() => void start()}>Play again</button>
@@ -135,13 +140,19 @@ export default function Play({ data }: { data: AppData }) {
         </section>
         {missed.length > 0 && (
           <section className="stack tight" aria-label="Questions you missed">
-            {missed.map((c) => (
-              <div className="item" key={c.id}>
-                <p className="q">{c.image ? `${c.question} (picture question)` : c.question}</p>
-                <p className="a">{c.answer}</p>
-                <div className="meta">{saveButton(c)}</div>
-              </div>
-            ))}
+            <p className="notice">What you got wrong</p>
+            {missed.map(({ card: c, given }) => {
+              const src = resolveImage(c.image);
+              return (
+                <div className="item" key={c.id}>
+                  {src && <img className="thumb" src={src} alt="Picture for this question" />}
+                  <p className="q">{c.question}</p>
+                  <p className="a">{given ? <>You answered <s>{given}</s></> : 'You passed'}</p>
+                  <p className="a correct">Answer: {c.answer}</p>
+                  <div className="meta">{saveButton(c)}</div>
+                </div>
+              );
+            })}
           </section>
         )}
       </main>
@@ -159,7 +170,7 @@ export default function Play({ data }: { data: AppData }) {
       {phase.step === 'ask' && (
         <>
           <form className="answerform" onSubmit={submit} autoComplete="off">
-            <input type="text" aria-label="Your answer" placeholder="Type your answer" value={typed} autoFocus autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => setTyped(e.target.value)} />
+            <input type="text" aria-label="Your answer" placeholder="Type your answer" value={typed} autoFocus autoCapitalize="off" autoCorrect="off" spellCheck={false} onFocus={snapCardToTop} onChange={(e) => setTyped(e.target.value)} />
             <div className="row">
               <button className="btn primary" type="submit" disabled={!typed.trim()}>Check</button>
               {choices.length > 0 && !showChoices && <button className="btn quiet" type="button" onClick={() => setShowChoices(true)}>Show choices</button>}
