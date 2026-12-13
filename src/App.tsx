@@ -1,0 +1,126 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { buildQueue, streakOf } from './lib/srs';
+import { store } from './lib/store';
+import type { Card, Deck, Progress, User } from './lib/types';
+import Add from './views/Add';
+import Community from './views/Community';
+import Decks from './views/Decks';
+import Review from './views/Review';
+import You, { SignIn } from './views/You';
+
+const VIEWS = ['review', 'add', 'decks', 'community', 'you'] as const;
+type View = (typeof VIEWS)[number];
+const LABELS: Record<View, string> = { review: 'Review', add: 'Add', decks: 'Decks', community: 'Community', you: 'You' };
+
+function currentView(): View {
+  const h = window.location.hash.slice(1) as View;
+  return VIEWS.includes(h) ? h : 'review';
+}
+
+export interface AppData {
+  user: User | null;
+  decks: Deck[];
+  cards: Card[];
+  progress: Record<string, Progress>;
+  days: Record<string, number>;
+  reload: () => Promise<void>;
+  setProgress: (p: Progress) => void;
+  bumpDay: (day: string) => void;
+  report: (e: unknown) => void;
+}
+
+export default function App() {
+  const [view, setView] = useState<View>(currentView);
+  const [user, setUser] = useState<User | null>(null);
+  const [decks, setDecks] = useState<Deck[]>([]);
+  const [cards, setCards] = useState<Card[]>([]);
+  const [progress, setProgressMap] = useState<Record<string, Progress>>({});
+  const [days, setDays] = useState<Record<string, number>>({});
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState('');
+  const [now, setNow] = useState(() => Date.now());
+
+  const report = useCallback((e: unknown) => setError(e instanceof Error ? e.message : 'Something went wrong. Try again.'), []);
+
+  const reload = useCallback(async () => {
+    try {
+      const u = await store.user();
+      setUser(u);
+      if (!u) {
+        setDecks([]); setCards([]); setProgressMap({}); setDays({});
+      } else {
+        const d = await store.listDecks();
+        const [c, p, dy] = await Promise.all([store.listCards(d.map((x) => x.id)), store.listProgress(), store.reviewDays()]);
+        setDecks(d); setCards(c); setDays(dy);
+        setProgressMap(Object.fromEntries(p.map((x) => [x.card_id, x])));
+      }
+      setError('');
+    } catch (e) {
+      report(e);
+    } finally {
+      setLoaded(true);
+    }
+  }, [report]);
+
+  useEffect(() => {
+    void reload();
+    return store.onAuthChange(() => void reload());
+  }, [reload]);
+
+  useEffect(() => {
+    const onHash = () => setView(currentView());
+    window.addEventListener('hashchange', onHash);
+    const tick = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => { window.removeEventListener('hashchange', onHash); window.clearInterval(tick); };
+  }, []);
+
+  const data: AppData = useMemo(() => ({
+    user, decks, cards, progress, days, reload, report,
+    setProgress: (p) => { setProgressMap((m) => ({ ...m, [p.card_id]: p })); setNow(Date.now()); },
+    bumpDay: (day) => setDays((d) => ({ ...d, [day]: (d[day] ?? 0) + 1 })),
+  }), [user, decks, cards, progress, days, reload, report]);
+
+  const { queue, waitingNew } = useMemo(() => buildQueue(cards, progress, now), [cards, progress, now]);
+  const longTerm = cards.filter((c) => (progress[c.id]?.interval ?? 0) >= 30).length;
+  const signedOut = store.mode === 'cloud' && loaded && !user;
+
+  return (
+    <div className="wrap">
+      <header className="top">
+        <h1 className="brand">Re<span>trivia</span></h1>
+        {!signedOut && (
+          <nav aria-label="Sections">
+            {VIEWS.map((v) => (
+              <a key={v} href={`#${v}`} aria-current={v === view ? 'page' : undefined}>{LABELS[v]}</a>
+            ))}
+          </nav>
+        )}
+      </header>
+
+      {error && <p className="notice warn" role="alert">{error}</p>}
+
+      {!loaded ? (
+        <p className="empty">Loading your cards…</p>
+      ) : signedOut ? (
+        <SignIn report={report} />
+      ) : (
+        <>
+          <section className="stats" aria-label="Your deck">
+            <div className={`stat due${queue.length ? '' : ' zero'}`}><b>{queue.length}</b><small>to review now</small></div>
+            <div className="stat"><b>{cards.length}</b><small>cards</small></div>
+            <div className="stat"><b>{longTerm}</b><small>a month or more apart</small></div>
+            <div className="stat"><b>{streakOf(days, now)}</b><small>day streak</small></div>
+          </section>
+          {store.mode === 'local' && view === 'review' && (
+            <p className="notice">Cards are saved in this browser only. Connect a Supabase project to get accounts and shared decks.</p>
+          )}
+          {view === 'review' && <Review data={data} queue={queue} waitingNew={waitingNew} now={now} />}
+          {view === 'add' && <Add data={data} />}
+          {view === 'decks' && <Decks data={data} now={now} />}
+          {view === 'community' && <Community data={data} />}
+          {view === 'you' && <You data={data} now={now} />}
+        </>
+      )}
+    </div>
+  );
+}
