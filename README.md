@@ -70,6 +70,9 @@ The privacy page names retrivia.app, Cloudflare and Supabase. If you run a copy 
   separate review history per person.
 - `review_days` counts reviews per user per day. It drives the streak and, through the
   `weekly_leaderboard()` function, the leaderboard. Only users who picked a username appear.
+- `play_rounds` records each Play round: the questions dealt, in order, and the settings used.
+  `play_answers` records each answer in it. Both are private to the player and are deleted with
+  the account.
 
 ### The question bank
 
@@ -96,6 +99,27 @@ requires credit (given on the credits page, linked from every screen's footer) a
 questions, and any edited versions of them, stay available under the same license. Each card
 records its `source` and `license` so they can be exported or removed as a set.
 
+### Play history and statistics
+
+Every Play round is saved as it is played, so a round abandoned halfway still counts for the
+questions answered.
+
+- **Past rounds** are listed on the Play tab. Any of them can be replayed with the same
+  questions; replays of one set are linked (`replay_of`), and the score screen of a replay says
+  how it went last time and how many questions flipped each way.
+- **Statistics** on the You tab show lifetime answers and the share right for each subject
+  (`play_stats()`). A subject is suggested for practice once it has 10 answers and scores under
+  80% (`src/lib/playStats.ts`).
+- **Clear play history** on the You tab deletes every saved round and answer.
+
+An answer's subject and difficulty are copied from the card by the database when it is
+recorded, so the statistics survive a card being edited or deleted. The right-or-wrong result is
+whatever the browser reported. That is fine for a person's own statistics and is why none of
+this feeds the leaderboard.
+
+Only Play is recorded. Reviews keep each card's current schedule and a daily count, not a
+history of every review.
+
 ### Typed answers
 
 Review asks you to type the answer (you can switch to grading yourself). An answer is checked
@@ -116,7 +140,8 @@ on typed answers needs it moved to the server.
 ### Limits and moderation
 
 - An account can own 50 decks, a deck can hold 500 cards, and a user can study 100 shared decks
-  and save 1,000 single questions. Library decks are exempt from the size limits.
+  and save 1,000 single questions. Library decks are exempt from the size limits. A round holds
+  at most 50 questions and an account can start 200 rounds a day.
 - Review counts are written only by the `record_review()` database function: one per second,
   500 per day, and only for today's date give or take a day.
 - Anyone can report a public deck from the Community tab. Reports land in the `deck_reports`

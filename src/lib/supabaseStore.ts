@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import type { BankCount, Card, Deck, Progress, SimilarCard, Store, User } from './types';
+import type { BankCount, Card, Deck, PlayStat, Progress, RoundAnswer, RoundSummary, SimilarCard, Store, User } from './types';
 
 type Row = Record<string, any>;
 
@@ -247,6 +247,47 @@ export function createSupabaseStore(url: string, anonKey: string): Store {
       const { data, error } = await sb.rpc('bank_counts');
       fail(error);
       return (data ?? []) as BankCount[];
+    },
+
+    async startRound(round) {
+      const { data, error } = await sb.from('play_rounds')
+        .insert({ card_ids: round.cardIds, subjects: round.subjects, difficulties: round.difficulties, timer: round.timer, replay_of: round.replayOf })
+        .select('id').single();
+      fail(error);
+      return (data as Row).id as string;
+    },
+
+    async recordAnswer(roundId, answer) {
+      fail((await sb.from('play_answers').insert({ round_id: roundId, ...answer, given: answer.given.slice(0, 200) })).error);
+    },
+
+    async roundHistory(limit) {
+      const { data, error } = await sb.rpc('play_history', { p_limit: limit });
+      fail(error);
+      return (data ?? []).map((r: Row): RoundSummary => ({ ...(r as RoundSummary), answered: Number(r.answered), correct: Number(r.correct) }));
+    },
+
+    async roundDetail(roundId) {
+      const [round, answers] = await Promise.all([
+        sb.from('play_rounds').select('card_ids').eq('id', roundId).single(),
+        sb.from('play_answers').select('position, card_id, result, given, helped, timed_out').eq('round_id', roundId).order('position'),
+      ]);
+      fail(round.error); fail(answers.error);
+      const ids = ((round.data as Row).card_ids ?? []) as string[];
+      const found = await sb.from('cards').select('*').in('id', ids);
+      fail(found.error);
+      const byId = new Map((found.data ?? []).map((r: Row) => [r.id as string, toCard(r)]));
+      return { cards: ids.map((id) => byId.get(id)).filter((c): c is Card => !!c), answers: (answers.data ?? []) as RoundAnswer[] };
+    },
+
+    async playStats() {
+      const { data, error } = await sb.rpc('play_stats');
+      fail(error);
+      return (data ?? []).map((r: Row): PlayStat => ({ subject: r.subject, difficulty: r.difficulty, answered: Number(r.answered), correct: Number(r.correct) }));
+    },
+
+    async clearPlayHistory() {
+      fail((await sb.from('play_rounds').delete().eq('user_id', await uid())).error);
     },
 
     async leaderboard() {

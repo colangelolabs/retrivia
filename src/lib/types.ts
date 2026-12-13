@@ -53,6 +53,27 @@ export interface SimilarCard { id: string; deck_id: string; question: string; an
 
 export interface BankCount { subject: string; difficulty: number; questions: number }
 
+/** A finished or unfinished Play round, with its score so far. */
+export interface RoundSummary {
+  id: string;
+  created_at: string;
+  timer: string;
+  subjects: string[];
+  difficulties: number[];
+  /** The first round of the same question set, when this one is a replay. */
+  replay_of: string | null;
+  questions: number;
+  answered: number;
+  correct: number;
+}
+
+/** What is stored for one answer in a round. */
+export interface RoundAnswer { position: number; card_id: string | null; result: 'right' | 'wrong'; given: string; helped: boolean; timed_out: boolean }
+
+export interface NewRound { cardIds: string[]; subjects: string[]; difficulties: number[]; timer: string; replayOf: string | null }
+
+export interface PlayStat { subject: string; difficulty: number; answered: number; correct: number }
+
 export interface LeaderRow { username: string; reviews: number }
 
 export interface Store {
@@ -91,5 +112,14 @@ export interface Store {
   similarCards(question: string): Promise<SimilarCard[]>;
   sampleCards(subjects: string[], difficulties: number[], count: number): Promise<Card[]>;
   bankCounts(): Promise<BankCount[]>;
+  /** Records the start of a Play round and returns its id. */
+  startRound(round: NewRound): Promise<string>;
+  recordAnswer(roundId: string, answer: RoundAnswer): Promise<void>;
+  roundHistory(limit: number): Promise<RoundSummary[]>;
+  /** The questions of a past round in their original order, and what was answered. Questions deleted since are left out. */
+  roundDetail(roundId: string): Promise<{ cards: Card[]; answers: RoundAnswer[] }>;
+  playStats(): Promise<PlayStat[]>;
+  /** Deletes every recorded round and answer. */
+  clearPlayHistory(): Promise<void>;
   leaderboard(): Promise<LeaderRow[]>;
 }
