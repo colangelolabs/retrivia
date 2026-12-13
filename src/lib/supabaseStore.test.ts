@@ -4,13 +4,13 @@ import { createSupabaseStore } from './supabaseStore';
 type Row = Record<string, any>;
 
 const db = { cards: [] as Row[], requests: 0 };
-const account = { rpcError: null as { message: string } | null, rpcCalls: [] as string[], signOutScopes: [] as unknown[] };
+const account = { rpcError: null as { message: string } | null, rpcCalls: [] as string[], signOutScopes: [] as unknown[], signOutError: null as { message: string } | null };
 
 vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({
     from: (table: string) => query(table),
     rpc: async (fn: string) => (account.rpcCalls.push(fn), { data: null, error: account.rpcError }),
-    auth: { signOut: async (options?: { scope?: string }) => (account.signOutScopes.push(options?.scope), { error: null }) },
+    auth: { signOut: async (options?: { scope?: string }) => (account.signOutScopes.push(options?.scope), { error: account.signOutError }) },
   }),
 }));
 
@@ -93,11 +93,18 @@ describe('deleteAccount', () => {
     account.rpcError = null;
     account.rpcCalls = [];
     account.signOutScopes = [];
+    account.signOutError = null;
   });
 
   it('calls the delete_account function once, then clears only the local session', async () => {
     await store().deleteAccount();
     expect(account.rpcCalls).toEqual(['delete_account']);
+    expect(account.signOutScopes).toEqual(['local']);
+  });
+
+  it('still resolves when the local sign-out returns an error', async () => {
+    account.signOutError = { message: 'Failed to fetch' };
+    await expect(store().deleteAccount()).resolves.toBeUndefined();
     expect(account.signOutScopes).toEqual(['local']);
   });
 

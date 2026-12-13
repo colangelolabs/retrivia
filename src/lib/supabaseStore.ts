@@ -89,9 +89,10 @@ export function createSupabaseStore(url: string, anonKey: string): Store {
     },
 
     // The server-side sessions go with the user, so only the browser's copy is cleared.
+    // A local sign-out drops the stored session before it contacts the server, so its error is ignored: the account is already deleted.
     async deleteAccount() {
       fail((await sb.rpc('delete_account')).error);
-      fail((await sb.auth.signOut({ scope: 'local' })).error);
+      await sb.auth.signOut({ scope: 'local' });
     },
 
     async setUsername(name) {
