@@ -149,7 +149,8 @@ end $$;
 
 -- Quotas, so one account cannot fill the database. Each function takes a transaction-level advisory
 -- lock on the owner, deck or user it counts before counting, so parallel inserts for the same one run
--- in turn and each count sees the rows the one before committed. Library inserts take no lock.
+-- in turn and each count sees the rows the one before committed, at READ COMMITTED, which PostgREST
+-- uses. Library inserts take no lock.
 create function public.enforce_deck_quota() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
