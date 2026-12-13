@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+reviews:
+  profile: chill
+  poem: false
+  path_filters:
+    - "!package-lock.json"
+    - "!dist/**"
+    - "!public/*.png"
+  path_instructions:
+    - path: "supabase/**"
+      instructions: |
+        This SQL defines who can read and write what. Check that every new
+        table has row-level security enabled and a policy, that a new
+        function is revoked from public and anon and granted to
+        authenticated only if the app calls it, and that no grant lets a
+        signed-in user set image, source, license, distractors, is_library
+        or hidden_by_admin. Flag any new security definer function.
+    - path: "public/_headers"
+      instructions: |
+        This is the site's content security policy. Flag any source added
+        to script-src, any use of unsafe-inline or unsafe-eval, and any
+        wildcard origin.
+    - path: "src/**"
+      instructions: |
+        The Supabase secret (service-role) key must never appear here.
+        Flag HTML built from user or database text (dangerouslySetInnerHTML,
+        innerHTML) and any image or link URL taken from a card instead of
+        resolved through src/lib/images.ts.
+    - path: "{AGENTS.md,CLAUDE.md,.claude/**,.github/**,wrangler.jsonc}"
+      instructions: |
+        These files steer agents, CI and deployment. Flag anything that
+        loosens a rule, adds a secret or an account identifier, grants a
+        workflow more than read permission, or uses an action not pinned
+        to a commit SHA.
