@@ -82,7 +82,7 @@ nav a[aria-current="page"] { color: var(--ink); border-color: var(--ink); backgr
 label { font-weight: 600; font-size: 14px; display: flex; flex-direction: column; gap: 5px; }
 label em { font-style: normal; font-weight: 400; color: var(--muted); }
 label.check { flex-direction: row; align-items: center; gap: 8px; font-weight: 500; }
-input[type="text"], input[type="email"], input[type="search"], textarea, select { background: var(--bg); border: 1.5px solid var(--line); border-radius: 9px; padding: 10px 12px; width: 100%; }
+input[type="text"], input[type="email"], input[type="password"], input[type="search"], textarea, select { background: var(--bg); border: 1.5px solid var(--line); border-radius: 9px; padding: 10px 12px; width: 100%; }
 input[type="checkbox"] { width: 18px; height: 18px; }
 textarea { resize: vertical; min-height: 76px; }
 

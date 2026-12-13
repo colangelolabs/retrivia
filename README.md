@@ -119,6 +119,12 @@ about 5 weeks, 3 months, 8 months, then years. A forgotten card returns in 10 mi
 starts over with a lower ease. At most 20 new cards are introduced per day
 (`NEW_PER_DAY` in `srs.ts`) so that subscribing to a large deck does not flood the queue.
 
+### Signing in
+
+Accounts are identified by email. Anyone can sign in with a one-time emailed link; once signed
+in, a password can be set on the You tab and used instead. New sign-ups are controlled by the
+"Allow new users to sign up" setting in the Supabase dashboard.
+
 ## Not built yet
 
 - Reminders. A web app can send push notifications, but that needs a service worker and a

@@ -75,6 +75,15 @@ export function createSupabaseStore(url: string, anonKey: string): Store {
       fail(error);
     },
 
+    async signInWithPassword(email, password) {
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) throw new Error(error.code === 'invalid_credentials' ? 'That email and password do not match. If you have not set a password yet, use the sign-in link.' : error.message);
+    },
+
+    async setPassword(password) {
+      fail((await sb.auth.updateUser({ password })).error);
+    },
+
     async signOut() {
       fail((await sb.auth.signOut()).error);
     },

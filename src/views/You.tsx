@@ -5,15 +5,18 @@ import { store } from '../lib/store';
 
 export function SignIn({ report }: { report: (e: unknown) => void }) {
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  // With a password filled in, sign in with it. With the field empty, email a one-time link.
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
+    setSent(false);
     try {
-      await store.signIn(email.trim());
-      setSent(true);
+      if (password) await store.signInWithPassword(email.trim(), password);
+      else { await store.signIn(email.trim()); setSent(true); }
     } catch (err) {
       report(err);
     } finally {
@@ -24,10 +27,11 @@ export function SignIn({ report }: { report: (e: unknown) => void }) {
   return (
     <form className="panel" onSubmit={submit}>
       <h2>Sign in</h2>
-      <p>Remember the trivia you learn. Enter your email and we will send a sign-in link, no password needed.</p>
-      <label htmlFor="email">Email<input type="email" id="email" required value={email} autoComplete="email" onChange={(e) => setEmail(e.target.value)} /></label>
+      <p>Remember the trivia you learn. Sign in with your password, or leave it empty and we will email you a sign-in link.</p>
+      <label htmlFor="email">Email<input type="email" id="email" required value={email} autoComplete="username" onChange={(e) => setEmail(e.target.value)} /></label>
+      <label htmlFor="password">Password <em>(optional)</em><input type="password" id="password" value={password} autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} /></label>
       <div className="row">
-        <button className="btn primary" type="submit" disabled={busy}>Send sign-in link</button>
+        <button className="btn primary" type="submit" disabled={busy}>{password ? 'Sign in' : 'Send sign-in link'}</button>
         {sent && <p className="msg" role="status">Link sent. Open it on this device.</p>}
       </div>
     </form>
@@ -37,6 +41,8 @@ export function SignIn({ report }: { report: (e: unknown) => void }) {
 export default function You({ data, now }: { data: AppData; now: number }) {
   const [name, setName] = useState(data.user?.username ?? '');
   const [msg, setMsg] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [pwMsg, setPwMsg] = useState('');
   const total = Object.values(data.days).reduce((a, b) => a + b, 0);
 
   async function save(e: FormEvent) {
@@ -69,6 +75,12 @@ export default function You({ data, now }: { data: AppData; now: number }) {
             <p>Shown on decks you publish and on the leaderboard. 3 to 20 letters, digits or underscores.</p>
             <label htmlFor="uname">Username<input type="text" id="uname" required pattern="[A-Za-z0-9_]{3,20}" value={name} onChange={(e) => setName(e.target.value)} /></label>
             <div className="row"><button className="btn primary" type="submit">Save username</button>{msg && <p className="msg" role="status">{msg}</p>}</div>
+          </form>
+          <form className="panel" onSubmit={(e) => { e.preventDefault(); setPwMsg(''); store.setPassword(newPassword).then(() => { setNewPassword(''); setPwMsg('Password saved. You can sign in with it from now on.'); }).catch(data.report); }}>
+            <h2>Password</h2>
+            <p>Set a password to sign in without waiting for an email. At least 10 characters. The emailed link keeps working, and is how you get back in if you forget it.</p>
+            <label htmlFor="newpw">New password<input type="password" id="newpw" required minLength={10} maxLength={72} value={newPassword} autoComplete="new-password" onChange={(e) => setNewPassword(e.target.value)} /></label>
+            <div className="row"><button className="btn primary" type="submit">Save password</button>{pwMsg && <p className="msg" role="status">{pwMsg}</p>}</div>
           </form>
           <section className="panel">
             <h2>Account</h2>

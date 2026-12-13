@@ -27,6 +27,8 @@ export function createLocalStore(): Store {
     async user() { return { id: 'local', email: null, username: null }; },
     onAuthChange() { return () => {}; },
     async signIn() { throw new Error('Accounts need a Supabase project. See the README.'); },
+    async signInWithPassword() { throw new Error('Accounts need a Supabase project. See the README.'); },
+    async setPassword() {},
     async signOut() {},
     async setUsername() { throw new Error('Usernames need a Supabase project. See the README.'); },
     async listDecks() {
