@@ -274,8 +274,9 @@ language sql stable security invoker set search_path = public as $$
   from public.play_answers a where a.user_id = auth.uid() group by 1, 2;
 $$;
 
--- The question bank is every card in a public deck. These three functions run with the caller's
--- own access, so they can never return a card the caller could not read directly.
+-- Play draws only from the built-in library, so nobody is dealt a question a stranger wrote before anyone
+-- has looked at it. These three functions run with the caller's own access, so they can never return a card
+-- the caller could not read directly.
 
 -- Random questions, filtered by subject and difficulty. Empty filters mean "any". Questions are
 -- dealt out one subject at a time, so a subject with many questions does not dominate a mixed round.
@@ -285,7 +286,7 @@ language sql volatile security invoker set search_path = public as $$
   join (
     select c2.id, row_number() over (partition by c2.subject order by random()) as turn
     from public.cards c2 join public.decks d on d.id = c2.deck_id
-    where d.is_public and not d.hidden_by_admin
+    where d.is_library and not d.hidden_by_admin
       and (coalesce(cardinality(p_subjects), 0) = 0 or c2.subject = any (p_subjects))
       and (coalesce(cardinality(p_difficulties), 0) = 0 or c2.difficulty = any (p_difficulties))
   ) pick on pick.id = c.id
@@ -295,7 +296,7 @@ $$;
 create function public.bank_counts() returns table (subject text, difficulty smallint, questions bigint)
 language sql stable security invoker set search_path = public as $$
   select c.subject, c.difficulty, count(*) from public.cards c join public.decks d on d.id = c.deck_id
-  where d.is_public and not d.hidden_by_admin group by 1, 2;
+  where d.is_library and not d.hidden_by_admin group by 1, 2;
 $$;
 
 -- Existing questions worded like the one being typed, for the duplicate check on the Add tab.

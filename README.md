@@ -89,8 +89,10 @@ The privacy page names retrivia.app, Cloudflare and Supabase. If you run a copy 
 Every card in a public deck is part of one shared bank. Each card has a subject (15 of them,
 listed in `src/lib/subjects.ts`), a difficulty from 1 to 3, a source and a license.
 
-- **Play** draws random questions from the bank, filtered by subject and difficulty
-  (`sample_cards()`), and lets you save any of them into your reviews. A saved question is a row
+- **Play** draws random questions from the built-in library, filtered by subject and difficulty
+  (`sample_cards()`). Questions in other people's public decks stay out of it, because nobody has
+  checked them; they are found on the Community tab. Play also lets you save any question into your
+  reviews. A saved question is a row
   in `card_picks`, not a copy, so there is still one version of it.
 - **Duplicate check.** While you type a new question, `similar_cards()` looks for existing
   questions with similar wording (trigram similarity). The same wording

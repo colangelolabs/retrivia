@@ -45,7 +45,7 @@ const whenOf = (iso: string) => new Date(iso).toLocaleString(undefined, { month:
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 const shuffled = <T,>(list: T[]) => list.map((v) => [Math.random(), v] as const).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
 
-/** A quick round of random questions from every public deck, filtered by subject and difficulty. */
+/** A quick round of random questions from the built-in library, filtered by subject and difficulty. */
 export default function Play({ data }: { data: AppData }) {
   const [counts, setCounts] = useState<BankCount[] | null>(null);
   const [subjects, setSubjects] = useState<string[]>([]);
@@ -196,7 +196,7 @@ export default function Play({ data }: { data: AppData }) {
     return (
       <main className="panel">
         <h2>Play a round</h2>
-        <p>Random questions from every public deck. Choose what you want to be asked, or leave everything unselected for a mix.</p>
+        <p>Random questions from the built-in library. Choose what you want to be asked, or leave everything unselected for a mix.</p>
         <fieldset className="picks">
           <legend>Subjects</legend>
           {SUBJECTS.filter((s) => !counts || perSubject.has(s.id)).map((s) => (
