@@ -116,7 +116,7 @@ create table public.card_progress (
   primary key (user_id, card_id)
 );
 
--- Reviews per user per day, for streaks and the leaderboard. Written only by record_review().
+-- Reviews per user per day, for streaks. Written only by record_review().
 create table public.review_days (
   user_id uuid not null default auth.uid() references public.profiles on delete cascade,
   day date not null,
@@ -159,7 +159,8 @@ begin
       and (public.review_days.last_at is null or public.review_days.last_at < now() - interval '1 second');
 end $$;
 
--- Top 20 by reviews in the last 7 days. Only people who chose a username appear.
+-- Top 20 by reviews in the last 7 days. Only people who chose a username appear. Nobody is granted it
+-- while review counts come from the browser.
 create function public.weekly_leaderboard() returns table (username text, reviews bigint)
 language sql security definer stable set search_path = public as $$
   select p.username, sum(r.reviews)::bigint as reviews
@@ -369,6 +370,6 @@ grant select, delete, insert (card_ids, subjects, difficulties, timer, replay_of
 grant select, insert (round_id, position, card_id, result, given, helped, timed_out) on public.play_answers to authenticated;
 
 revoke execute on all functions in schema public from public, anon, authenticated;
-grant execute on function public.bank_counts(), public.delete_account(), public.play_history(integer), public.play_stats(), public.record_review(date), public.sample_cards(text[], smallint[], integer), public.similar_cards(text), public.weekly_leaderboard() to authenticated;
+grant execute on function public.bank_counts(), public.delete_account(), public.play_history(integer), public.play_stats(), public.record_review(date), public.sample_cards(text[], smallint[], integer), public.similar_cards(text) to authenticated;
 
 -- To add the built-in library, run supabase/seed/library.sql, then opentdb.sql, flags.sql and wikidata.sql.

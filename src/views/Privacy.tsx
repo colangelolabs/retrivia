@@ -1,5 +1,6 @@
 import { isContactEmail } from '../lib/buildEnv';
 import { store } from '../lib/store';
+import { TURNSTILE_SITE_KEY } from '../lib/turnstile';
 
 const contact = import.meta.env.VITE_CONTACT_EMAIL as string | undefined;
 
@@ -38,9 +39,9 @@ export default function Privacy() {
           <section className="panel">
             <h2>What other people can see</h2>
             <p>Anyone signed in to Retrivia can read your profile: your username, if you choose one, when you joined, and the random account number that also marks your public decks. Anyone who is not signed in can read none of it.</p>
-            <p>Your username appears next to the decks you make public. If you have one and rank in the top 20, it also appears on the weekly leaderboard with your review count for the last seven days.</p>
+            <p>Your username appears next to the decks you make public.</p>
             <p>The cards in a deck you make public can be read by anyone signed in, unless the operator hides the deck.</p>
-            <p>Your private decks, your review schedule and your daily review counts are not shown to other users, apart from the leaderboard total above. Your email address is kept apart from your profile and is not shown to them either.</p>
+            <p>Your private decks, your review schedule and your daily review counts are not shown to other users. Your email address is kept apart from your profile and is not shown to them either.</p>
             <p>The operator of retrivia.app can read everything stored for your account, including your email address and your private decks, and can hide a public deck from everyone but its owner.</p>
           </section>
         </>
@@ -58,8 +59,10 @@ export default function Privacy() {
 
       <section className="panel">
         <h2>Who else handles your data</h2>
-        {cloud && <p>Supabase provides the database and the sign-in, and sends the sign-in emails.</p>}
-        {cloud && <p>Cloudflare serves the site.</p>}
+        {cloud && <p>Supabase provides the database and the sign-in.</p>}
+        {cloud && <p>Resend delivers the sign-in emails, so it handles your email address and the message.</p>}
+        {cloud && <p>Cloudflare serves the site.{TURNSTILE_SITE_KEY ? ' It also runs the bot check on the sign-in page, Turnstile, which looks at your browser and your connection to tell people from bots.' : ''}</p>}
+        {cloud && <p>GitHub stores the nightly backups of the database, in a private place only the operator can open.</p>}
         <p>The fonts load from Google Fonts, so your browser contacts Google when you open Retrivia.</p>
         <p>Retrivia has no analytics and no advertising scripts.</p>
       </section>
@@ -67,14 +70,14 @@ export default function Privacy() {
       {cloud && (
         <section className="panel">
           <h2>Your choices</h2>
-          <p>Delete account on the You tab removes from the database, at once, your account, your username, your decks and their cards, your saved questions and studied decks, your review schedule and daily counts, your Play rounds and answers, and the reports you sent. Public decks go too, so people studying them lose them along with their progress on those cards. It cannot be undone. Records of your sign-ins, with your email address and IP address, may stay in the sign-in service's logs after the account is gone.</p>
+          <p>Delete account on the You tab removes from the database, at once, your account, your username, your decks and their cards, your saved questions and studied decks, your review schedule and daily counts, your Play rounds and answers, and the reports you sent. Public decks go too, so people studying them lose them along with their progress on those cards. It cannot be undone. A copy of the database is saved every night and kept for 30 days, so what you delete stays in those copies until they expire. Records of your sign-ins, with your email address and IP address, may stay in the sign-in service's logs after the account is gone.</p>
           <p>Clear play history on the You tab deletes your Play rounds and answers and keeps everything else.</p>
           <p>You can change your username on the You tab.</p>
           <p>To ask for a copy of your data, or anything else about it, write to the contact address above.</p>
         </section>
       )}
 
-      <p className="foot">Last updated: 13 December 2026</p>
+      <p className="foot">Last updated: 22 December 2026</p>
     </>
   );
 }

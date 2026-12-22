@@ -85,7 +85,8 @@ begin
   insert into public.deck_reports (deck_id, reason) values (pub, 'test');
   insert into public.decks (title) values ('b deck') returning id into bd;
   insert into public.cards (deck_id, question, answer) values (bd, 'q', 'a') returning id into bc;
-  select count(*) into n from public.weekly_leaderboard();          if n < 1 then raise exception 'FAIL: leaderboard is empty'; end if;
+  begin perform public.weekly_leaderboard(); ok := false; exception when insufficient_privilege then ok := true; end;
+  if not ok then raise exception 'FAIL: B read the leaderboard, which is switched off'; end if;
 
   -- A signed-out visitor gets nothing.
   reset role;

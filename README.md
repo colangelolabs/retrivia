@@ -20,7 +20,7 @@ On every pull request, and on every push to `main`, CI (`.github/workflows/ci.ym
 builds the app, runs `npm test`, runs `npm audit` for high-severity advisories, and scans the full
 history for secrets with gitleaks.
 
-## Connect Supabase (accounts, shared decks, leaderboard)
+## Connect Supabase (accounts, shared decks)
 
 1. Create a project at supabase.com.
 2. Open the SQL editor, paste `supabase/schema.sql` and run it once.
@@ -31,14 +31,23 @@ history for secrets with gitleaks.
    (`http://localhost:5173` for development) and add your production URL to the redirect list.
 5. Restart `npm run dev`. Sign-in is by emailed link.
 
-Supabase's built-in email sender is rate-limited to a few messages an hour; set up your own
-SMTP provider under Authentication before inviting other people.
+### Before other people sign up
+
+- **Email.** Supabase's built-in sender delivers only to members of your Supabase organization.
+  Connect a sending service under Authentication > Emails > SMTP Settings, with a sender address on
+  the exact domain you verified there, and turn that service's link tracking off.
+- **Bot check.** Create a Cloudflare Turnstile widget for your domain, set `VITE_TURNSTILE_SITE_KEY`
+  to its site key and deploy. Once the check shows on the sign-in form, turn on CAPTCHA protection
+  in Supabase with the widget's secret key. In the other order nobody can sign in, because Supabase
+  refuses every sign-in without a token.
+- **Backups.** Supabase's free plan keeps none. retrivia.app is exported every night by a job in a
+  private repository, because the copies hold email addresses and password hashes.
 
 ## Deploy
 
 `npm run build` writes a static site to `dist/`. Any static host works (Vercel, Netlify,
 Cloudflare Pages). Set the two `VITE_SUPABASE_*` variables and `VITE_CONTACT_EMAIL` in the host's
-build settings. With the Supabase variables set and `VITE_CONTACT_EMAIL` unset or not a single email
+build settings, and `VITE_TURNSTILE_SITE_KEY` for the bot check. With the Supabase variables set and `VITE_CONTACT_EMAIL` unset or not a single email
 address, `npm run build` stops with a message naming it; `npm run dev` does not.
 
 The privacy page names retrivia.app, Cloudflare and Supabase. If you run a copy elsewhere, edit
@@ -57,6 +66,7 @@ The privacy page names retrivia.app, Cloudflare and Supabase. If you run a copy 
 | `src/lib/localStore.ts` | `Store` backed by localStorage, for running without a backend. |
 | `src/views/` | One file per tab: Review, Play, Add, Decks, Community, You. `Privacy.tsx` is the privacy notice, linked from every screen's footer. |
 | `src/lib/subjects.ts` | The subject list and difficulty levels. |
+| `src/lib/turnstile.ts` | Loads and draws the bot check on the sign-in form. |
 | `src/lib/images.ts` | Turns a card's picture key (such as `flag:fr`) into an image. |
 | `supabase/seed/` | SQL that loads the built-in library: Open Trivia Database and flags. |
 | `supabase/schema.sql` | Tables, row-level security policies and the database functions. |
@@ -68,8 +78,8 @@ The privacy page names retrivia.app, Cloudflare and Supabase. If you run a copy 
 - `deck_subscriptions` records a user studying someone else's public deck.
 - `card_progress` holds each user's own schedule for each card, so one shared card has a
   separate review history per person.
-- `review_days` counts reviews per user per day. It drives the streak and, through the
-  `weekly_leaderboard()` function, the leaderboard. Only users who picked a username appear.
+- `review_days` counts reviews per user per day. It drives the streak. `weekly_leaderboard()` ranks
+  users by it, but no user may call that function while the counts can be faked from a browser.
 - `play_rounds` records each Play round: the questions dealt, in order, and the settings used.
   `play_answers` records each answer in it. Both are private to the player and are deleted with
   the account.
@@ -114,8 +124,8 @@ questions answered.
 
 An answer's subject and difficulty are copied from the card by the database when it is
 recorded, so the statistics survive a card being edited or deleted. The right-or-wrong result is
-whatever the browser reported. That is fine for a person's own statistics and is why none of
-this feeds the leaderboard.
+whatever the browser reported. That is fine for a person's own statistics, and is why it must not feed
+a leaderboard.
 
 Only Play is recorded. Reviews keep each card's current schedule and a daily count, not a
 history of every review.
@@ -183,8 +193,8 @@ remain.
   server-side sender.
 - Offline use. Reviews need a connection when Supabase is configured.
 - A moderation screen. Reports are handled by hand in the Supabase dashboard for now.
-- Bot protection (CAPTCHA) on the sign-in form.
-- Following people; the leaderboard is global.
+- A leaderboard. It waits for scores that a browser cannot fake.
+- Following people.
 - Drafting cards from pasted notes with an AI model (needs a server-side API key).
 - Copying a public deck to edit your own version.
 - Playing against other people, remotely or in the same room.

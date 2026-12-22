@@ -74,15 +74,13 @@ export interface NewRound { cardIds: string[]; subjects: string[]; difficulties:
 
 export interface PlayStat { subject: string; difficulty: number; answered: number; correct: number }
 
-export interface LeaderRow { username: string; reviews: number }
-
 export interface Store {
   mode: 'local' | 'cloud';
   user(): Promise<User | null>;
   onAuthChange(fn: () => void): () => void;
-  /** Emails a one-time sign-in link. */
-  signIn(email: string): Promise<void>;
-  signInWithPassword(email: string, password: string): Promise<void>;
+  /** Emails a one-time sign-in link. botToken is what the bot check produced, when there is one. */
+  signIn(email: string, botToken?: string): Promise<void>;
+  signInWithPassword(email: string, password: string, botToken?: string): Promise<void>;
   /** Sets or changes the signed-in user's password. */
   setPassword(password: string): Promise<void>;
   signOut(): Promise<void>;
@@ -121,5 +119,4 @@ export interface Store {
   playStats(): Promise<PlayStat[]>;
   /** Deletes every recorded round and answer. */
   clearPlayHistory(): Promise<void>;
-  leaderboard(): Promise<LeaderRow[]>;
 }

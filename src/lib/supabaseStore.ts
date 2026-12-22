@@ -7,6 +7,19 @@ function fail(error: { message: string } | null): void {
   if (error) throw new Error(error.message);
 }
 
+// Sign-in errors a visitor can meet, by Supabase error code. Anything else shows Supabase's own message.
+const SIGN_IN_ERRORS: Record<string, string> = {
+  captcha_failed: 'The bot check did not pass. Try again.',
+  invalid_credentials: 'That email and password do not match. If you have not set a password yet, use the sign-in link.',
+  otp_disabled: 'Retrivia is not open to new accounts yet.',
+  over_email_send_rate_limit: 'Too many sign-in emails were requested. Check your inbox for the last one, or try again later.',
+  signup_disabled: 'Retrivia is not open to new accounts yet.',
+};
+
+function failSignIn(error: { code?: string; message: string } | null): void {
+  if (error) throw new Error(SIGN_IN_ERRORS[error.code ?? ''] ?? error.message);
+}
+
 export function createSupabaseStore(url: string, anonKey: string): Store {
   const sb = createClient(url, anonKey);
 
@@ -67,17 +80,16 @@ export function createSupabaseStore(url: string, anonKey: string): Store {
       return () => data.subscription.unsubscribe();
     },
 
-    async signIn(email) {
+    async signIn(email, botToken) {
       const { error } = await sb.auth.signInWithOtp({
         email,
-        options: { emailRedirectTo: window.location.origin + window.location.pathname },
+        options: { emailRedirectTo: window.location.origin + window.location.pathname, captchaToken: botToken },
       });
-      fail(error);
+      failSignIn(error);
     },
 
-    async signInWithPassword(email, password) {
-      const { error } = await sb.auth.signInWithPassword({ email, password });
-      if (error) throw new Error(error.code === 'invalid_credentials' ? 'That email and password do not match. If you have not set a password yet, use the sign-in link.' : error.message);
+    async signInWithPassword(email, password, botToken) {
+      failSignIn((await sb.auth.signInWithPassword({ email, password, options: { captchaToken: botToken } })).error);
     },
 
     async setPassword(password) {
@@ -288,12 +300,6 @@ export function createSupabaseStore(url: string, anonKey: string): Store {
 
     async clearPlayHistory() {
       fail((await sb.from('play_rounds').delete().eq('user_id', await uid())).error);
-    },
-
-    async leaderboard() {
-      const { data, error } = await sb.rpc('weekly_leaderboard');
-      fail(error);
-      return (data ?? []) as { username: string; reviews: number }[];
     },
   };
 }
