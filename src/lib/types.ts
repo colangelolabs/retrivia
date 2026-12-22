@@ -12,6 +12,9 @@ export interface Deck {
   owner_name: string | null;
 }
 
+/** A themed deck from the built-in library. */
+export interface Pack { id: string; title: string; subject: string; questions: number }
+
 export interface Card {
   id: string;
   deck_id: string;
@@ -36,6 +39,7 @@ export interface Card {
 /** Where one user is on the review schedule for one card. Times are epoch milliseconds. */
 export interface Progress {
   card_id: string;
+  deck_id: string | null;
   due: number;
   interval: number; // days until the next review; 0 while a card is new or being relearned
   ease: number;
@@ -102,6 +106,7 @@ export interface Store {
   recordReview(day: string): Promise<void>;
   reviewDays(): Promise<Record<string, number>>;
   publicDecks(search: string): Promise<Deck[]>;
+  packs(): Promise<Pack[]>;
   subscribe(deckId: string): Promise<void>;
   unsubscribe(deckId: string): Promise<void>;
   reportDeck(deckId: string, reason: string): Promise<void>;

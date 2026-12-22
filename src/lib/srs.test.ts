@@ -7,7 +7,7 @@ const card = (id: string, created = '2026-12-01T00:00:00Z'): Card => ({ id, deck
 
 describe('schedule', () => {
   it('spaces a card further apart each time it is recalled', () => {
-    let p = newProgress('c', now);
+    let p = newProgress(card('c'), now);
     const intervals: number[] = [];
     let t = now;
     for (let i = 0; i < 6; i++) {
@@ -19,7 +19,7 @@ describe('schedule', () => {
   });
 
   it('brings a forgotten card back in ten minutes and restarts it', () => {
-    const learned = { ...newProgress('c', now), interval: 40, reps: 5 };
+    const learned = { ...newProgress(card('c'), now), interval: 40, reps: 5 };
     const p = schedule(learned, 0, now);
     expect(p.due).toBe(now + 10 * 60_000);
     expect(p.interval).toBe(0);
@@ -30,13 +30,13 @@ describe('schedule', () => {
   });
 
   it('makes day-based reviews due at the start of the day', () => {
-    const p = schedule(newProgress('c', now), 3, now);
+    const p = schedule(newProgress(card('c'), now), 3, now);
     expect(p.interval).toBe(4);
     expect(p.due).toBe(startOfDay(now) + 4 * DAY);
   });
 
   it('never lets ease fall below 1.3', () => {
-    let p = newProgress('c', now);
+    let p = newProgress(card('c'), now);
     for (let i = 0; i < 20; i++) p = schedule(p, 0, now);
     expect(p.ease).toBe(1.3);
   });
@@ -54,8 +54,8 @@ describe('buildQueue', () => {
   it('puts due cards first and caps new cards per day', () => {
     const cards = [card('due'), card('later'), ...Array.from({ length: 30 }, (_, i) => card(`n${i}`, `2026-12-02T00:00:${String(i).padStart(2, '0')}Z`))];
     const progress = {
-      due: { ...newProgress('due', now - 5 * DAY), due: now - 1000 },
-      later: { ...newProgress('later', now - 5 * DAY), due: now + DAY },
+      due: { ...newProgress(card('due'), now - 5 * DAY), due: now - 1000 },
+      later: { ...newProgress(card('later'), now - 5 * DAY), due: now + DAY },
     };
     const { queue, waitingNew } = buildQueue(cards, progress, now, 20);
     expect(queue[0].id).toBe('due');
@@ -66,7 +66,7 @@ describe('buildQueue', () => {
 
   it('counts cards already introduced today against the limit', () => {
     const cards = [card('a'), card('b'), card('c')];
-    const progress = { a: { ...newProgress('a', now - 60_000), due: now + DAY } };
+    const progress = { a: { ...newProgress(card('a'), now - 60_000), due: now + DAY } };
     const { queue, waitingNew } = buildQueue(cards, progress, now, 2);
     expect(queue.map((c) => c.id)).toEqual(['b']);
     expect(waitingNew).toBe(1);

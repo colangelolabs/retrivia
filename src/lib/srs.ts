@@ -2,6 +2,8 @@ import type { Card, Progress } from './types';
 
 export const DAY = 86_400_000;
 export const NEW_PER_DAY = 20;
+/** A card whose reviews are at least this many days apart counts as learned. */
+export const LEARNED_DAYS = 30;
 /** 0 forgot, 1 hard, 2 got it, 3 easy */
 export type Grade = 0 | 1 | 2 | 3;
 export const GRADE_NAMES = ['Forgot', 'Hard', 'Got it', 'Easy'] as const;
@@ -18,8 +20,8 @@ export function dayKey(t: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-export function newProgress(cardId: string, now: number): Progress {
-  return { card_id: cardId, due: now, interval: 0, ease: 2.5, reps: 0, lapses: 0, last: null, first_seen: now };
+export function newProgress(card: Pick<Card, 'id' | 'deck_id'>, now: number): Progress {
+  return { card_id: card.id, deck_id: card.deck_id, due: now, interval: 0, ease: 2.5, reps: 0, lapses: 0, last: null, first_seen: now };
 }
 
 /** A simplified SM-2: intervals grow by the card's ease; a miss sends it back to the start. */
@@ -56,7 +58,7 @@ export function formatInterval(p: Progress, now: number): string {
 
 export function stageOf(p: Progress | undefined): number {
   const d = p?.interval ?? 0;
-  return d === 0 ? 0 : d < 7 ? 1 : d < 30 ? 2 : d < 180 ? 3 : 4;
+  return d === 0 ? 0 : d < 7 ? 1 : d < LEARNED_DAYS ? 2 : d < 180 ? 3 : 4;
 }
 
 export function streakOf(days: Record<string, number>, now: number): number {

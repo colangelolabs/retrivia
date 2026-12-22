@@ -36,7 +36,7 @@ export default function Review({ data, queue, waitingNew, now }: Props) {
   const grade = useCallback((g: Grade) => {
     if (!card) return;
     const t = Date.now();
-    const next = schedule(data.progress[card.id] ?? newProgress(card.id, t), g, t);
+    const next = schedule(data.progress[card.id] ?? newProgress(card, t), g, t);
     data.setProgress(next);
     data.bumpDay(dayKey(t));
     setCurrentId(null);
@@ -90,7 +90,7 @@ export default function Review({ data, queue, waitingNew, now }: Props) {
   const p = data.progress[card.id];
   const deck = data.decks.find((d) => d.id === card.deck_id);
   const stage = stageOf(p);
-  const nextIn = (g: Grade) => formatInterval(schedule(p ?? newProgress(card.id, now), g, now), now);
+  const nextIn = (g: Grade) => formatInterval(schedule(p ?? newProgress(card, now), g, now), now);
 
   function submit(e: FormEvent) {
     e.preventDefault();

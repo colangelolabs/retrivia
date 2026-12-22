@@ -51,11 +51,12 @@ The privacy page names retrivia.app, Cloudflare and Supabase. If you run a copy 
 | `src/lib/srs.ts` | The review schedule and the daily queue. Pure functions, covered by `npm test`. |
 | `src/lib/match.ts` | Checks a typed answer: exact, alternative, shorthand, typo or unfinished. Covered by `npm test`. |
 | `src/lib/buildEnv.ts` | Which build variables must be set, checked by `vite.config.ts` before a build. Covered by `npm test`. |
+| `src/lib/packs.ts` | How much of each pack is learned, and when a pack is mastered. Covered by `npm test`. |
 | `src/lib/aliases.ts` | The built-in list of shorthands (USA, JFK, WWII and so on). Add a line to accept more. |
 | `src/lib/types.ts` | Data shapes and the `Store` interface the screens talk to. |
 | `src/lib/supabaseStore.ts` | `Store` backed by Supabase. |
 | `src/lib/localStore.ts` | `Store` backed by localStorage, for running without a backend. |
-| `src/views/` | One file per tab: Review, Play, Add, Decks, Community, You. `Privacy.tsx` is the privacy notice, linked from every screen's footer. |
+| `src/views/` | One file per tab: Review, Play, Add, Decks, Community, You. `Packs.tsx` is the second screen of the Decks tab. `Privacy.tsx` is the privacy notice, linked from every screen's footer. |
 | `src/lib/subjects.ts` | The subject list and difficulty levels. |
 | `src/lib/images.ts` | Turns a card's picture key (such as `flag:fr`) into an image. |
 | `supabase/seed/` | SQL that loads the built-in library: Open Trivia Database and flags. |
@@ -98,6 +99,22 @@ Open Trivia Database questions are licensed CC BY-SA 4.0. That allows commercial
 requires credit (given on the credits page, linked from every screen's footer) and requires that those
 questions, and any edited versions of them, stay available under the same license. Each card
 records its `source` and `license` so they can be exported or removed as a set.
+
+### Packs
+
+Packs, on the Decks tab, lists every public deck marked `is_library` with the player's progress in
+it. Studying a pack is the same subscription as studying any shared deck, so its questions enter
+Review under the daily limit on new cards. A library deck added later appears without a code
+change; its subject is read from one of its questions.
+
+- A question is **learned** once its reviews are 30 or more days apart (`LEARNED_DAYS` in `srs.ts`).
+  Recalled every time, that takes four reviews over about three weeks.
+- A pack is **mastered** once 90% of its questions are learned (`MASTERED_PERCENT` in `packs.ts`).
+  Forgetting a question, or new questions arriving in the pack, can take that back.
+
+Progress counts every question reviewed, so a pack keeps it after you stop studying, and questions
+saved singly from Play count toward their pack. Play answers do not: only reviews test recall
+over time.
 
 ### Play history and statistics
 

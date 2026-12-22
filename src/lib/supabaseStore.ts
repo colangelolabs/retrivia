@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import type { BankCount, Card, Deck, PlayStat, Progress, RoundAnswer, RoundSummary, SimilarCard, Store, User } from './types';
+import type { BankCount, Card, Deck, Pack, PlayStat, Progress, RoundAnswer, RoundSummary, SimilarCard, Store, User } from './types';
 
 type Row = Record<string, any>;
 
@@ -31,6 +31,7 @@ export function createSupabaseStore(url: string, anonKey: string): Store {
 
   const toProgress = (r: Row): Progress => ({
     card_id: r.card_id,
+    deck_id: r.cards?.deck_id ?? null,
     due: Date.parse(r.due),
     interval: r.interval_days,
     ease: r.ease,
@@ -160,7 +161,7 @@ export function createSupabaseStore(url: string, anonKey: string): Store {
     async listProgress() {
       const all: Progress[] = [];
       for (let from = 0; ; from += 1000) {
-        const { data, error } = await sb.from('card_progress').select('*').order('card_id').range(from, from + 999);
+        const { data, error } = await sb.from('card_progress').select('*, cards(deck_id)').order('card_id').range(from, from + 999);
         fail(error);
         all.push(...(data ?? []).map(toProgress));
         if (!data || data.length < 1000) return all;
@@ -201,6 +202,14 @@ export function createSupabaseStore(url: string, anonKey: string): Store {
       const { data, error } = await q;
       fail(error);
       return (data ?? []).map((r: Row) => toDeck(r, me, false));
+    },
+
+    async packs() {
+      // Every question in a library deck has the same subject, so one of them gives the pack's.
+      const { data, error } = await sb.from('decks').select('id, title, cards(count), first:cards(subject)')
+        .eq('is_library', true).eq('is_public', true).order('title').limit(1, { referencedTable: 'first' });
+      fail(error);
+      return (data ?? []).map((r: Row): Pack => ({ id: r.id, title: r.title, subject: r.first?.[0]?.subject ?? 'general', questions: r.cards?.[0]?.count ?? 0 }));
     },
 
     async subscribe(deckId) {

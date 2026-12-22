@@ -107,7 +107,7 @@ textarea { resize: vertical; min-height: 76px; }
   .stat:nth-child(n + 3) { border-top: 1.5px solid var(--line); }
 }
 
-input.onpage { background: var(--surface); }
+input.onpage, select.onpage { background: var(--surface); }
 .grow { flex: 1; min-width: 180px; }
 textarea.short { min-height: 56px; }
 .verdict { font: 700 20px/1.2 var(--display); margin: 0; }
@@ -181,3 +181,9 @@ textarea.short { min-height: 56px; }
 .meter span { display: block; height: 100%; background: var(--ink); border-radius: 3px; }
 .board .n.faint { color: var(--muted); min-width: 6ch; text-align: right; }
 .panel h3 { margin: 6px 0 0; font-size: 16px; }
+
+/* Learned questions over started ones, so both read from the same left edge. */
+.packhead { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.packbar { position: relative; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.packbar span { position: absolute; inset: 0 auto 0 0; background: var(--ink); }
+.packbar .started { background: var(--mark); }

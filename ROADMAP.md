@@ -6,12 +6,9 @@ built, delete its entry in the same pull request.
 
 ## Next
 
-- **Packs.** A section listing themed decks (flags, capitals, chemical
-  elements and the rest of the library) with the player's progress in each.
-  Needs a definition of mastery for a pack, for example the share of its
-  cards at long review intervals.
 - **Biblical trivia pack.** The text is public domain; the questions need
-  writing and checking. The nightly question job can be pointed at it.
+  writing and checking. The nightly question job can be pointed at it. The
+  Packs screen lists a new library deck without a code change.
 - **Maths questions by formula.** Arithmetic, percentages and simple
   algebra generated with exact numeric answers, to fill the thinnest
   subject.
