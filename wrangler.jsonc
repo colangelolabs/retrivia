@@ -5,5 +5,7 @@
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application"
-  }
+  },
+  // Pull request previews stop without this block. Empty: they need no settings of their own.
+  "previews": {}
 }

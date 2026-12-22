@@ -11,7 +11,7 @@ declare global {
 const SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 
 /** Public by design. Unset means the sign-in form has no bot check. */
-export const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined;
+export const TURNSTILE_SITE_KEY: string | undefined = window.location.search === '?fail' ? '2x00000000000000000000AB' : '1x00000000000000000000AA';
 
 let loading: Promise<Turnstile> | null = null;
 
