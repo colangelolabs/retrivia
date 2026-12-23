@@ -62,7 +62,6 @@ export default function Privacy() {
         {cloud && <p>Supabase provides the database and the sign-in.</p>}
         {cloud && <p>Resend delivers the sign-in emails, so it handles your email address and the message.</p>}
         {cloud && <p>Cloudflare serves the site.{TURNSTILE_SITE_KEY ? ' It also runs the bot check on the sign-in page, Turnstile, which looks at your browser and your connection to tell people from bots.' : ''}</p>}
-        {cloud && <p>GitHub stores the nightly backups of the database, in a private place only the operator can open.</p>}
         <p>The fonts load from Google Fonts, so your browser contacts Google when you open Retrivia.</p>
         <p>Retrivia has no analytics and no advertising scripts.</p>
       </section>
@@ -70,7 +69,7 @@ export default function Privacy() {
       {cloud && (
         <section className="panel">
           <h2>Your choices</h2>
-          <p>Delete account on the You tab removes from the database, at once, your account, your username, your decks and their cards, your saved questions and studied decks, your review schedule and daily counts, your Play rounds and answers, and the reports you sent. Public decks go too, so people studying them lose them along with their progress on those cards. It cannot be undone. A copy of the database is saved every night and kept for 30 days, so what you delete stays in those copies until they expire. Records of your sign-ins, with your email address and IP address, may stay in the sign-in service's logs after the account is gone.</p>
+          <p>Delete account on the You tab removes from the database, at once, your account, your username, your decks and their cards, your saved questions and studied decks, your review schedule and daily counts, your Play rounds and answers, and the reports you sent. Public decks go too, so people studying them lose them along with their progress on those cards. It cannot be undone. Records of your sign-ins, with your email address and IP address, may stay in the sign-in service's logs after the account is gone.</p>
           <p>Clear play history on the You tab deletes your Play rounds and answers and keeps everything else.</p>
           <p>You can change your username on the You tab.</p>
           <p>To ask for a copy of your data, or anything else about it, write to the contact address above.</p>

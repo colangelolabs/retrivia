@@ -40,8 +40,8 @@ history for secrets with gitleaks.
   to its site key and deploy. Once the check shows on the sign-in form, turn on CAPTCHA protection
   in Supabase with the widget's secret key. In the other order nobody can sign in, because Supabase
   refuses every sign-in without a token.
-- **Backups.** Supabase's free plan keeps none. retrivia.app is exported every night by a job in a
-  private repository, because the copies hold email addresses and password hashes.
+- **Backups.** Supabase's free plan keeps none, and retrivia.app has none yet. A copy holds email
+  addresses and password hashes, so never keep one in a public repository.
 
 ## Deploy
 

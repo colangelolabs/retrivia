@@ -70,3 +70,5 @@ that record and need weeks of data before they mean anything.
 - **Access-rule checks in CI.** `supabase/tests/rls.sql` is run by hand
   against the live database. Running it automatically needs a test
   database.
+- **Backups.** The free Supabase plan keeps none. Either a paid plan or a
+  scheduled export. The privacy page then has to say how long copies are kept.
