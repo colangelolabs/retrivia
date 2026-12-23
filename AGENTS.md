@@ -83,13 +83,16 @@ without touching the live database.
 |---|---|
 | Site | Cloudflare Worker `retrivia` (static assets, `wrangler.jsonc`), custom domain `retrivia.app` |
 | Build | Cloudflare Workers Builds from this repo: `npm run build`, then `npx wrangler deploy` |
-| Build variables | `VITE_CONTACT_EMAIL`, `VITE_SUPABASE_ANON_KEY`, `VITE_SUPABASE_URL`, set in the Cloudflare dashboard |
+| Build variables | `VITE_CONTACT_EMAIL`, `VITE_SUPABASE_ANON_KEY`, `VITE_SUPABASE_URL`, `VITE_TURNSTILE_SITE_KEY`, set in the Cloudflare dashboard |
 | Database and sign-in | The owner's Supabase project named "Retrivia" |
 | Response headers | `public/_headers` (content security policy and the rest) |
 
 `VITE_CONTACT_EMAIL` is the contact address on the privacy page. With both Supabase
 variables set it is required: `vite.config.ts` stops `npm run build` when it is missing or
 malformed.
+
+While CAPTCHA protection is on in Supabase, a build without `VITE_TURNSTILE_SITE_KEY` locks everyone
+out of signing in. The site key is public; the Turnstile secret key belongs only in Supabase.
 
 The anon (publishable) key is public by design and is compiled into the
 site. The Supabase secret (service-role) key must never appear in this
@@ -162,6 +165,8 @@ owner.
 - **Pictures are keys, not URLs.** A card's `image` is a key such as
   `flag:fr` that `src/lib/images.ts` resolves to a bundled file. The
   content security policy allows images from this site only.
+- **No leaderboard until scores cannot be faked.** `weekly_leaderboard()` stays in the schema and is
+  granted to nobody.
 - **Cloud-first.** The owner does not run this locally; setup and operations
   go through the Supabase and Cloudflare dashboards or their connectors.
 
@@ -171,7 +176,6 @@ Do not start these unprompted:
 
 - Anti-cheating: server-side answer checking, server-kept timers, and
   ranking on anything a browser can fake.
-- Bot protection on sign-in.
 
 ## Checking a UI change
 

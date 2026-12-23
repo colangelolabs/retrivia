@@ -38,6 +38,9 @@ that record and need weeks of data before they mean anything.
   each player has a buzzer on their own phone; picture and closest-number
   questions are answered silently. Uses Supabase Realtime. Open question:
   whether guests join with only a code and a nickname or need an account.
+- **Anti-cheating**: answers checked and timers kept by the server, and a
+  leaderboard ranked on something a browser cannot fake. The leaderboard is
+  switched off until then.
 - **Comparing scores with others** on the same question set. Depends on
   set lists, and on the anti-cheating work, because a browser-reported
   score cannot be ranked.
@@ -56,12 +59,6 @@ that record and need weeks of data before they mean anything.
 
 ## Before opening sign-ups
 
-- **Sending email.** Sign-in links currently go through Supabase's built-in
-  sender, which is limited to a few messages an hour. A sending service is
-  needed, and the domain's SPF record then has to allow it.
-- **Bot protection** on the sign-in form.
-- **Anti-cheating**: answers checked and timers kept by the server, and a
-  leaderboard ranked on something a browser cannot fake.
 - **An AI answer judge** for answers that are right but too general or
   worded differently, so it can reply "be more specific" instead of marking
   them wrong.
@@ -74,4 +71,4 @@ that record and need weeks of data before they mean anything.
   against the live database. Running it automatically needs a test
   database.
 - **Backups.** The free Supabase plan keeps none. Either a paid plan or a
-  scheduled export.
+  scheduled export. The privacy page then has to say how long copies are kept.

@@ -1,5 +1,6 @@
 import { isContactEmail } from '../lib/buildEnv';
 import { store } from '../lib/store';
+import { TURNSTILE_SITE_KEY } from '../lib/turnstile';
 
 const contact = import.meta.env.VITE_CONTACT_EMAIL as string | undefined;
 
@@ -38,9 +39,9 @@ export default function Privacy() {
           <section className="panel">
             <h2>What other people can see</h2>
             <p>Anyone signed in to Retrivia can read your profile: your username, if you choose one, when you joined, and the random account number that also marks your public decks. Anyone who is not signed in can read none of it.</p>
-            <p>Your username appears next to the decks you make public. If you have one and rank in the top 20, it also appears on the weekly leaderboard with your review count for the last seven days.</p>
+            <p>Your username appears next to the decks you make public.</p>
             <p>The cards in a deck you make public can be read by anyone signed in, unless the operator hides the deck.</p>
-            <p>Your private decks, your review schedule and your daily review counts are not shown to other users, apart from the leaderboard total above. Your email address is kept apart from your profile and is not shown to them either.</p>
+            <p>Your private decks, your review schedule and your daily review counts are not shown to other users. Your email address is kept apart from your profile and is not shown to them either.</p>
             <p>The operator of retrivia.app can read everything stored for your account, including your email address and your private decks, and can hide a public deck from everyone but its owner.</p>
           </section>
         </>
@@ -58,8 +59,9 @@ export default function Privacy() {
 
       <section className="panel">
         <h2>Who else handles your data</h2>
-        {cloud && <p>Supabase provides the database and the sign-in, and sends the sign-in emails.</p>}
-        {cloud && <p>Cloudflare serves the site.</p>}
+        {cloud && <p>Supabase provides the database and the sign-in.</p>}
+        {cloud && <p>Resend delivers the sign-in emails, so it handles your email address and the message.</p>}
+        {cloud && <p>Cloudflare serves the site.{TURNSTILE_SITE_KEY ? ' It also runs the bot check on the sign-in page, Turnstile, which looks at your browser and your connection to tell people from bots.' : ''}</p>}
         <p>The fonts load from Google Fonts, so your browser contacts Google when you open Retrivia.</p>
         <p>Retrivia has no analytics and no advertising scripts.</p>
       </section>
@@ -74,7 +76,7 @@ export default function Privacy() {
         </section>
       )}
 
-      <p className="foot">Last updated: 13 December 2026</p>
+      <p className="foot">Last updated: 22 December 2026</p>
     </>
   );
 }

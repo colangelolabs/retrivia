@@ -96,7 +96,6 @@ textarea { resize: vertical; min-height: 76px; }
 .board { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
 .board li { display: flex; gap: 12px; padding: 8px 0; border-top: 1.5px solid var(--line); font-variant-numeric: tabular-nums; }
 .board li:first-child { border-top: 0; }
-.board .rank { font: 500 14px/1.6 var(--mono); color: var(--muted); width: 2ch; }
 .board .name { flex: 1; font-weight: 600; overflow-wrap: anywhere; }
 .board .n { font: 500 14px/1.6 var(--mono); }
 
