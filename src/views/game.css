@@ -16,6 +16,10 @@
 .state.first { background: var(--mark); color: var(--mark-ink); padding: 2px 8px; border-radius: 999px; }
 .state.wrong { color: var(--again); }
 .gmbar .wide { flex-basis: 100%; }
+.gmbar .heard { margin: 0; font-weight: 700; }
+.heard.right { color: var(--good); }
+.heard.close { color: var(--hard); }
+.heard.wrong { color: var(--again); }
 .upnow { min-height: 30vh; margin: 0; border: 1.5px solid var(--line); border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; font: 700 26px/1.2 var(--display); }
 .upnow.me { background: var(--mark); color: var(--mark-ink); border-color: var(--ink); }
 .upnow b { font: 500 64px/1 var(--mono); }
