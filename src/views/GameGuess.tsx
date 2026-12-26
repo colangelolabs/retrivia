@@ -19,7 +19,7 @@ export function GuessEntry({ unit, points, sent, onGuess }: { unit: string; poin
     return (
       <div className="guess" role="status">
         {sent.value !== null && <p className="line">Your guess<b>{commas(sent.value, unit)}</b></p>}
-        <p className="line"><small>{sent.arrived ? 'It’s in. Nobody sees it until the answer is shown.' : 'Sending it…'}</small></p>
+        <p className="line"><small>{!sent.arrived ? 'Sending it…' : `${sent.value === null ? 'Your guess is' : 'It’s'} in. Nobody sees it until the answer is shown.`}</small></p>
         <button className="btn quiet" type="button" onClick={() => { setTyped(String(sent.value ?? '')); setEditing(true); }}>Change it</button>
       </div>
     );
