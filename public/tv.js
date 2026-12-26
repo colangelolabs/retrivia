@@ -16,6 +16,7 @@
   var line = null; // the connection
   var drawn = '', notice = '', checking = false;
   var stage = null; // what stays on the page through a game: { page, main, list, flood, cards, states, up }
+  var early = null; // the next question's emojis, kept so that they are loaded when it opens
   var audio = null, playing = null, sounds = {}, pictures = {}, played = '';
 
   function meta(name) { var m = document.querySelector('meta[name="' + name + '"]'); return m ? m.getAttribute('content') || '' : ''; }
@@ -231,6 +232,8 @@
   function ranked() { return view.players.slice().sort(function (a, b) { return b.score - a.score; }); }
   // The same words as BUZZER_WORDS in src/lib/game.ts. Each state is also a class on the player's card.
   var STATES = { ready: 'Ready', buzzed: 'Buzzed', first: 'Buzzed first', beaten: 'Too late', right: 'Right', wrong: 'Missed', away: 'Offline', idle: '' };
+  // The same as GUESS_WORDS there, for a closest guess.
+  var GUESS_STATES = { ready: 'Guessing', buzzed: 'Guess is in', right: 'Closest', wrong: '' };
   var COLORS = 12; // k0 to k11 in tv.css, in the order of PLAYER_COLORS in src/views/GamePanel.tsx
   function colorOf(id) { for (var i = 0; i < view.players.length; i++) if (view.players[i].id === id) return 'k' + i % COLORS; return ''; }
 
@@ -260,12 +263,13 @@
       kept[p.id] = card;
       if (card.className !== cls) card.className = cls;
       var text = card.lastChild.children;
-      text[0].textContent = p.name; text[1].textContent = p.score; text[2].textContent = STATES[state] || (p.id === picker ? 'Choosing' : '');
+      text[0].textContent = p.name; text[1].textContent = p.score; text[2].textContent = word(state) || (p.id === picker ? 'Choosing' : '');
       if (stage.list.children[i] !== card) stage.list.insertBefore(card, stage.list.children[i] || null);
     });
     while (stage.list.children.length > view.players.length) stage.list.removeChild(stage.list.lastChild);
     stage.cards = kept;
   }
+  function word(state) { return view.question && view.question.unit && view.phase !== 'over' && GUESS_STATES[state] !== undefined ? GUESS_STATES[state] : STATES[state]; }
   /** Null when the top score is shared. */
   function winner() { var r = ranked(); return r[0] && !(r[1] && r[1].score === r[0].score) ? r[0].id : null; }
   /** Fills the screen with the color of whoever is up, out from their button. */
@@ -301,6 +305,24 @@
     });
     return t;
   }
+  /**
+   * A row of emojis as pictures, because an old TV may have no emojis of its own. Null for any other question.
+   * src/components/Question.tsx has the same test, and public/emoji/ a picture for each emoji in the library.
+   */
+  function emojiRow(text) {
+    var parts = /^(.*:) ((?:(?:[\ud83c-\ud83e][\udc00-\udfff]|[\u2190-\u2bff])\ufe0f?)+)$/.exec(text);
+    if (!parts) return null;
+    var row = el('p', 'emojis');
+    parts[2].match(/(?:[\ud83c-\ud83e][\udc00-\udfff]|[\u2190-\u2bff])\ufe0f?/g).forEach(function (emoji) {
+      var high = emoji.charCodeAt(0), code = high < 0xd800 ? high : (high - 0xd800) * 0x400 + emoji.charCodeAt(1) - 0xdc00 + 0x10000;
+      var img = el('img');
+      img.alt = emoji;
+      img.onerror = function () { if (img.parentNode) img.parentNode.replaceChild(el('span', '', emoji), img); };
+      img.src = '/emoji/' + code.toString(16) + '.webp';
+      add(row, img);
+    });
+    return { clue: parts[1], row: row };
+  }
   function questionBlock(small) {
     var q = view.question, box = el('div', small ? 'small' : '');
     add(box, el('p', 'tag', q.row + ' · ' + q.level * 100));
@@ -312,13 +334,30 @@
       add(box, img);
     }
     // Letters joined by no-break spaces are a word scramble. src/components/Question.tsx has the same test.
-    var scramble = /^(.*:) ([A-Z](?:\u00a0[A-Z])+)$/.exec(q.text);
-    add(box, el('p', 'question' + (small || q.picture ? ' short' : q.text.length > 90 ? ' long' : ''), scramble ? scramble[1] : q.text));
+    var emoji = emojiRow(q.text), scramble = /^(.*:) ([A-Z](?:\u00a0[A-Z])+)$/.exec(q.text);
+    add(box, el('p', 'question' + (small || q.picture ? ' short' : q.text.length > 90 ? ' long' : ''), emoji ? emoji.clue : scramble ? scramble[1] : q.text));
+    if (emoji) add(box, emoji.row);
     if (scramble) {
       var tiles = add(box, el('p', 'tiles')).lastChild;
       scramble[2].split('\u00a0').forEach(function (letter) { add(tiles, el('span', '', letter)); });
     }
     return box;
+  }
+  /** 300000 as "300,000", and what is too long for the line in words, such as "2.92 billion". Years have no comma. */
+  function commas(n) {
+    if (n >= 1e12) return commas(Math.round(n / 1e10) / 100) + ' trillion';
+    if (n >= 1e9) return Math.round(n / 1e7) / 100 + ' billion';
+    return view.question.unit === 'year' && n < 10000 ? String(n) : String(n).replace(/\B(?=(\d{3})+$)/g, ',');
+  }
+  function online() { return view.players.filter(function (p) { return view.buzzers[p.id] !== 'away'; }).length; }
+  /** Everyone's guess, the closest first. */
+  function guesses() {
+    var list = el('ul', 'guesses' + (view.results.length > 6 ? ' many' : ''));
+    view.results.forEach(function (r) {
+      var won = view.marks[r.id] === 'right';
+      add(list, add(el('li', colorOf(r.id) + (won ? ' won' : '')), el('i', 'cap'), el('span', 'name', nameOf(r.id)), el('b', '', commas(r.value)), el('span', 'off', r.off ? 'off by ' + commas(r.off) : 'exactly right'), el('span', 'plus', won ? '+' + view.question.level * 100 : '')));
+    });
+    return view.results.length ? list : el('p', 'big', 'Nobody sent a guess.');
   }
   function answerBlock() {
     var a = view.answer, box = add(el('div'), el('p', 'answer', a.answer));
@@ -347,7 +386,7 @@
     if (!view) return;
     var v = view, waiting = v.phase === 'ask' && hostNow() < v.showAt;
     if (!stage) setStage();
-    var state = JSON.stringify([v.phase, v.players, v.picker, v.board, v.asked, v.up, v.marks, waiting, v.answer && 1, live]);
+    var state = JSON.stringify([v.phase, v.players, v.picker, v.board, v.asked, v.up, v.marks, waiting, v.answer && 1, live, v.question && v.question.unit && [Object.keys(v.guessed).length, online()]]);
     if (state !== drawn) {
       drawn = state;
       var main = el('div', 'main ' + v.phase);
@@ -355,18 +394,22 @@
         add(main, el('p', 'big', 'Join on your phone at ' + location.host), el('p', 'huge', seat.code), el('p', 'muted', v.players.length ? 'In so far:' : 'Nobody is in yet.'));
       } else if (v.phase === 'pick') {
         if (v.answer) add(main, answerBlock());
-        var got = v.players.filter(function (p) { return v.marks[p.id] === 'right'; })[0];
+        var got = v.players.filter(function (p) { return v.marks[p.id] === 'right' && p.id === v.picker; })[0];
         if (v.asked === v.total) add(main, el('p', 'big', 'That was the last question.'));
-        else add(main, el('p', 'big', (got ? got.name + ' got it, and' : nameOf(v.picker)) + (got ? ' chooses next' : ' chooses')), board());
+        else add(main, el('p', 'big', (got ? got.name + (v.question.unit ? ' was closest, and' : ' got it, and') : nameOf(v.picker)) + (got ? ' chooses next' : ' chooses')), board());
       } else if (v.phase === 'ask' && waiting) {
-        add(main, el('p', 'tag', v.question.row + ' · ' + v.question.level * 100), el('p', 'big', v.question.picture ? 'Get ready: a picture' : v.question.sound ? 'Get ready to listen' : 'Get ready'));
+        add(main, el('p', 'tag', v.question.row + ' · ' + v.question.level * 100), el('p', 'big', v.question.picture ? 'Get ready: a picture' : v.question.sound ? 'Get ready to listen' : v.question.unit ? 'Get ready to guess a number' : 'Get ready'));
         // Fetched while everyone waits, so it is there when the question opens.
         if (v.question.sound && audio) loadSound(v.question.sound, function () {});
         if (v.question.picture) loadPicture(v.question.picture, function (address) { new Image().src = address; });
+        early = emojiRow(v.question.text);
       } else if (v.phase === 'ask') {
         add(main, questionBlock(!!v.up));
-        if (v.up) add(main, bigName(nameOf(v.up)), v.dueAt ? add(el('div', 'time'), el('i')) : null, v.dueAt ? el('p', 'clock', '') : null);
+        if (v.question.unit) add(main, el('p', 'rule', 'Type a number on your phone. The closest guess wins ' + v.question.level * 100 + '.'), el('p', 'muted', Object.keys(v.guessed).length + ' of ' + online() + ' guesses are in'));
+        else if (v.up) add(main, bigName(nameOf(v.up)), v.dueAt ? add(el('div', 'time'), el('i')) : null, v.dueAt ? el('p', 'clock', '') : null);
         else add(main, v.question.sound ? el('p', 'tune', soundReady() ? '' : 'The sound is off on this TV') : null, el('p', 'muted', Object.keys(v.marks).length ? 'Buzzers are open again' : 'Buzz when you know it'));
+      } else if (v.phase === 'judge' && v.question.unit) {
+        add(main, questionBlock(true), answerBlock(), guesses());
       } else if (v.phase === 'judge') {
         add(main, questionBlock(true), answerBlock(), el('p', 'big', 'Was ' + nameOf(v.up) + ' right?'));
       } else {
