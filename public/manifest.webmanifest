@@ -4,8 +4,8 @@
   "description": "Remember the trivia you learn, with spaced repetition and shared decks.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#EEF1F6",
-  "theme_color": "#14203A",
+  "background_color": "#0B0A0D",
+  "theme_color": "#0B0A0D",
   "icons": [
     {
       "src": "/icon-192.png",
@@ -20,7 +20,13 @@
       "purpose": "any"
     },
     {
-      "src": "/icon-512.png",
+      "src": "/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

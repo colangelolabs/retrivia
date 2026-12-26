@@ -4,7 +4,7 @@
 .playing {
   color-scheme: dark; isolation: isolate; min-height: 100vh; color: var(--ink); letter-spacing: -0.01em;
   --bg: #0b0a0d; --surface: #1b1a20; --ink: #f6f5f3; --muted: #a5a2ad; --line: #302e37; --mark: #f6f5f3; --mark-ink: #100c0b;
-  --again: #ff9d94; --hard: #ffc93d; --good: #4be08a; --easy: #7cc8ff;
+  --fill: #34323b; --again: #ff9d94; --hard: #ffc93d; --good: #4be08a; --easy: #7cc8ff;
   --display: Geist, "Segoe UI", system-ui, sans-serif; --body: var(--display); --mono: var(--display);
   font-family: var(--body); font-weight: 500;
 }
