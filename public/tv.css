@@ -44,6 +44,7 @@ input { -webkit-align-self: center; align-self: center; width: 34vw; margin: 2vw
 /* The board is lit numbers and no boxes. A question that is gone leaves a small mark. */
 table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 th { width: 46%; padding: 0.35vw 0; text-align: left; font-size: 3.2vw; font-weight: 500; letter-spacing: -0.025em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+th.long { font-size: 2.2vw; }
 td { padding: 0.35vw 0; font-size: 4.2vw; font-weight: 700; letter-spacing: -0.04em; line-height: 1.1; text-align: center; }
 td.none { opacity: 0.13; }
 

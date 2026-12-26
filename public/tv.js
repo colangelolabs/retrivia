@@ -295,7 +295,7 @@
   function board() {
     var t = el('table');
     view.board.forEach(function (r) {
-      var tr = add(el('tr'), el('th', '', r.row));
+      var tr = add(el('tr'), el('th', r.row.length > 24 ? 'long' : '', r.row));
       r.left.forEach(function (n, i) { add(tr, el('td', n ? '' : 'none', (i + 1) * 100)); });
       add(t, tr);
     });
