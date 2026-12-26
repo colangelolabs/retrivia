@@ -115,13 +115,14 @@ const SONGS = [["-tJYN-eG1zk", "We Will Rock You", "Queen", 20],
   ["tollGa3S0o8", "Style", "Taylor Swift", 60]];
 const out = document.getElementById('out'), players = document.getElementById('players');
 const ask = new URLSearchParams(location.search), from = Number(ask.get('from') || 0), to = Math.min(SONGS.length, Number(ask.get('to') || from + 24));
+const t0 = Date.now();
 window.onYouTubeIframeAPIReady = () => {
   SONGS.slice(from, to).forEach(([id, title, , start], k) => {
     const i = from + k, line = out.appendChild(document.createElement('div'));
     players.appendChild(document.createElement('div')).id = `p${i}`;
     const say = (t) => { line.textContent = `${i} ${id} ${title}: ${t} | ${document.getElementById(`p${i}`).title}`; };
     new YT.Player(`p${i}`, { width: 300, height: 200, videoId: id, playerVars: { start, end: start + 10, playsinline: 1, rel: 0 }, events: {
-      onReady: () => { if (!line.dataset.bad) say('ready'); }, onError: (e) => { line.dataset.bad = 1; say(`ERROR ${e.data}`); }, onStateChange: (e) => say(`state ${e.data}`),
+      onReady: (e) => { if (!line.dataset.bad) say('ready'); if (ask.has('play')) { e.target.mute(); e.target.playVideo(); } }, onError: (e) => { line.dataset.bad = 1; say(`ERROR ${e.data}`); }, onStateChange: (e) => { line.dataset.states = `${line.dataset.states || ''} ${e.data}@${((Date.now() - t0) / 1000).toFixed(1)}`; say(`states${line.dataset.states} at ${e.target.getCurrentTime().toFixed(1)}`); },
     } });
     say('loading');
   });

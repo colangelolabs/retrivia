@@ -78,7 +78,7 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
         const mix = Object.fromEntries(Object.entries(s.mix).filter(([id]) => known.has(id)));
         if (Object.keys(mix).length) return { ...s, mix };
         const pack = found.find((x) => x.kind === 'pack');
-        return { ...s, mix: pack ? { [pack.id]: 10, ...(bank.length ? { [REGULAR]: 10 } : {}) } : { [REGULAR]: 20 } };
+        return { ...s, mix: found.length === 1 ? { [TUNES]: 10 } : pack ? { [pack.id]: 10, ...(bank.length ? { [REGULAR]: 10 } : {}) } : { [REGULAR]: 20 } };
       });
     }).catch(report);
   }, [report]);
