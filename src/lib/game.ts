@@ -27,7 +27,7 @@ export type Mark = 'right' | 'wrong' | 'late';
 /** What a player's buzzer is doing. `beaten` pressed after someone else, `idle` has nothing to press for. */
 export type BuzzerState = 'ready' | 'buzzed' | 'first' | 'beaten' | Mark | 'away' | 'idle';
 /** public/tv.js has the same words. */
-export const BUZZER_WORDS: Record<BuzzerState, string> = { ready: 'Ready', buzzed: 'Buzzed', first: 'Buzzed first', beaten: 'Too late', right: 'Right', wrong: 'Missed', late: 'Out of time', away: 'Not connected', idle: '' };
+export const BUZZER_WORDS: Record<BuzzerState, string> = { ready: 'Ready', buzzed: 'Buzzed', first: 'Buzzed first', beaten: 'Too late', right: 'Right', wrong: 'Missed', late: 'Out of time', away: 'Offline', idle: '' };
 export type Phase = 'lobby' | 'pick' | 'ask' | 'judge' | 'over';
 
 /** What is the same on the host's device and in what everyone is sent. */
