@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { backIn, endGo, finish, GAME_NAME, join, judge, newGame, pick, playSound, reveal, setMark, start, tap, type Game, type Question } from '../lib/game';
+import { backIn, endGo, finish, GAME_NAME, join, judge, newGame, pick, playOn, playSound, reveal, setMark, start, tap, type Game, type Question } from '../lib/game';
 import { hostRoom, type HostRoom, type HostState } from '../lib/gameRoom';
 import { games, type Seat } from '../lib/gameServer';
 import type { GameSettings } from '../lib/gameSetup';
@@ -152,6 +152,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
         <div className="row">
           {view.phase === 'pick' && <button className={`btn${view.asked === view.total ? ' primary' : ' quiet'}`} type="button" onClick={() => act(finish)}>Final scores</button>}
           {view.phase === 'over' && <button className="btn primary" type="button" onClick={() => setSetup(true)}>Another round</button>}
+          {view.phase === 'over' && view.asked < view.total && <button className="btn quiet" type="button" onClick={() => act(playOn)}>Back to the board</button>}
           {ending
             ? <><button className="btn danger" type="button" onClick={onEnd}>End it for everyone</button><button className="btn quiet" type="button" onClick={() => setEnding(false)}>Keep playing</button></>
             : <button className="btn quiet" type="button" onClick={() => setEnding(true)}>End the game</button>}
