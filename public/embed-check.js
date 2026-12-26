@@ -1,4 +1,4 @@
-// Trial copy only, not for merging: plays each song muted in YouTube's official player and lists what happened.
+// Trial copy only, not for merging: loads songs in YouTube's official player, without playing them, and lists which it refuses.
 const SONGS = [["-tJYN-eG1zk", "We Will Rock You", "Queen", 20],
   ["fJ9rUzIMcZQ", "Bohemian Rhapsody", "Queen", 55],
   ["HgzGwKwLmgM", "Don't Stop Me Now", "Queen", 50],
@@ -114,27 +114,16 @@ const SONGS = [["-tJYN-eG1zk", "We Will Rock You", "Queen", 20],
   ["QYh6mYIJG2Y", "7 rings", "Ariana Grande", 60],
   ["tollGa3S0o8", "Style", "Taylor Swift", 60]];
 const out = document.getElementById('out'), players = document.getElementById('players');
-const log = (t) => { const p = document.createElement('div'); p.textContent = t; out.append(p); };
-let next = 0, good = 0, done = 0;
-const from = Number(new URLSearchParams(location.search).get('from') || 0), to = Number(new URLSearchParams(location.search).get('to') || SONGS.length);
-function one() {
-  const i = from + next++;
-  if (i >= to) return;
-  const [id, title, , start] = SONGS[i];
-  const box = players.appendChild(document.createElement('div')), at = Date.now();
-  box.appendChild(document.createElement('div')).id = `p${i}`;
-  let over = false, states = [];
-  const end = (r) => { if (over) return; over = true; clearInterval(poll); if (r.startsWith('OK')) good++; done++; log(`${i} ${id} ${title}: ${r} | ${document.getElementById(`p${i}`).title} | states ${states}`); player.destroy(); box.remove(); if (done === Math.min(to, SONGS.length) - from) log(`FINISHED ${good} of ${done}`); one(); };
-  const player = new YT.Player(`p${i}`, { width: 320, height: 200, videoId: id, playerVars: { start, end: start + 8, playsinline: 1, rel: 0 }, events: {
-    onReady: () => { player.mute(); player.playVideo(); },
-    onStateChange: (e) => states.push(`${e.data}@${Date.now() - at}`),
-    onError: (e) => end(`ERROR ${e.data}`),
-  } });
-  const poll = setInterval(() => {
-    const t = player.getCurrentTime ? player.getCurrentTime() : 0;
-    if (t > start + 1.5) end(`OK playing at ${t.toFixed(1)} after ${Date.now() - at} ms, length ${Math.round(player.getDuration())}`);
-    else if (Date.now() - at > 40000) end(`STUCK at ${t}`);
-  }, 200);
-}
-window.onYouTubeIframeAPIReady = () => { for (let k = 0; k < 4; k++) one(); };
+const ask = new URLSearchParams(location.search), from = Number(ask.get('from') || 0), to = Math.min(SONGS.length, Number(ask.get('to') || from + 24));
+window.onYouTubeIframeAPIReady = () => {
+  SONGS.slice(from, to).forEach(([id, title, , start], k) => {
+    const i = from + k, line = out.appendChild(document.createElement('div'));
+    players.appendChild(document.createElement('div')).id = `p${i}`;
+    const say = (t) => { line.textContent = `${i} ${id} ${title}: ${t} | ${document.getElementById(`p${i}`).title}`; };
+    new YT.Player(`p${i}`, { width: 300, height: 200, videoId: id, playerVars: { start, end: start + 10, playsinline: 1, rel: 0 }, events: {
+      onReady: () => { if (!line.dataset.bad) say('ready'); }, onError: (e) => { line.dataset.bad = 1; say(`ERROR ${e.data}`); }, onStateChange: (e) => say(`state ${e.data}`),
+    } });
+    say('loading');
+  });
+};
 document.head.append(Object.assign(document.createElement('script'), { src: 'https://www.youtube.com/iframe_api' }));
