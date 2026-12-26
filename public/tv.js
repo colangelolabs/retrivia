@@ -215,9 +215,11 @@
   function soundButton() { return soundReady() ? null : button('Press OK to turn sound on', 'go sound', function () { unlock(); this.parentNode.removeChild(this); drawn = ''; draw(); }); }
 
   function nameOf(id) { for (var i = 0; i < view.players.length; i++) if (view.players[i].id === id) return view.players[i].name; return ''; }
+  /** The place of the player at i in ranked(). Players with the same score share one. */
+  function placeOf(list, i) { while (i && list[i - 1].score === list[i].score) i--; return i + 1; }
   function ranked() { return view.players.slice().sort(function (a, b) { return b.score - a.score; }); }
   // The same words as BUZZER_WORDS in src/lib/game.ts. Each state is also a class on the player's card.
-  var STATES = { ready: 'Ready', buzzed: 'Buzzed', first: 'Buzzed first', beaten: 'Too late', right: 'Right', wrong: 'Missed', late: 'Out of time', away: 'Offline', idle: '' };
+  var STATES = { ready: 'Ready', buzzed: 'Buzzed', first: 'Buzzed first', beaten: 'Too late', right: 'Right', wrong: 'Missed', away: 'Offline', idle: '' };
   var COLORS = 12; // k0 to k11 in tv.css, in the order of PLAYER_COLORS in src/views/GamePanel.tsx
   function colorOf(id) { for (var i = 0; i < view.players.length; i++) if (view.players[i].id === id) return 'k' + i % COLORS; return ''; }
 
@@ -253,9 +255,11 @@
     while (stage.list.children.length > view.players.length) stage.list.removeChild(stage.list.lastChild);
     stage.cards = kept;
   }
+  /** Null when the top score is shared. */
+  function winner() { var r = ranked(); return r[0] && !(r[1] && r[1].score === r[0].score) ? r[0].id : null; }
   /** Fills the screen with the color of whoever is up, out from their button. */
   function drawFlood() {
-    var up = view.phase === 'over' ? (ranked()[0] || {}).id || null : view.up, f = stage.flood;
+    var up = view.phase === 'over' ? winner() : view.up, f = stage.flood;
     if (up === stage.up) return;
     stage.up = up;
     root.className = up ? 'lit' : '';
@@ -348,9 +352,9 @@
       } else if (v.phase === 'judge') {
         add(main, questionBlock(true), answerBlock(), el('p', 'big', 'Was ' + nameOf(v.up) + ' right?'));
       } else {
-        var ol = el('ol', 'final'), order = ranked();
-        order.slice(1).forEach(function (p, i) { add(ol, el('li', '', i + 2 + '. ' + p.name + ' ' + p.score)); });
-        add(main, el('p', 'big', 'Final scores'), order[0] ? bigName(order[0].name) : null, order[0] ? el('p', 'big', order[0].score) : null, ol);
+        var ol = el('ol', 'final'), order = ranked(), won = winner();
+        order.forEach(function (p, i) { if (p.id !== won) add(ol, el('li', '', placeOf(order, i) + '. ' + p.name + ' ' + p.score)); });
+        add(main, el('p', 'big', 'Final scores'), order[0] ? bigName(won ? order[0].name : 'It’s a tie') : null, won ? el('p', 'big', order[0].score) : null, ol);
       }
       swap('top', head(live ? v.phase === 'lobby' ? v.title : v.title + ' · question ' + v.asked + ' of ' + v.total + ' · code ' + seat.code : 'Waiting for the game master’s phone…'));
       swap('main', main);

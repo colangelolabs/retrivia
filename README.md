@@ -138,7 +138,9 @@ host can play too.
   between its clock and the host's, a question opens on every screen at the same moment, and the
   host waits half a second after the first press arrives before naming anyone (`SETTLE_MS` in
   `src/lib/game.ts`).
-- **After a miss**, or when the time to answer runs out, the buzzers open again for everyone who has
+- **When the time to answer runs out** the screens say so and nothing else happens: only the host
+  decides whether an answer was right.
+- **After a miss** the buzzers open again for everyone who has
   not yet had a go.
 - **Every buzzer's state** (ready, buzzed first, too late, missed, not connected) is worked out on the
   host's device and shown under each name on the TV and the phones.
