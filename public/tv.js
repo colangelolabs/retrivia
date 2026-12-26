@@ -125,9 +125,11 @@
     });
   }
 
-  // Pictures and sounds. "media:<id>" is kept on the server; anything else is a file on this site.
+  // Pictures and sounds. "media:<id>" is kept on the server. The name comes from another device, so anything
+  // else can only mean a picture written out in full or, whatever it says, a file on this site.
   function media(ref, done) {
-    if (ref.indexOf('media:') !== 0) return done(null, ref);
+    if (ref.indexOf('data:image/') === 0) return done(null, 'data:image/' + ref.slice(11));
+    if (ref.indexOf('media:') !== 0) return done(null, '/./' + ref.slice(1));
     call('read_game_media', { p_seat: seat.seat, p_id: ref.slice(6) }, function (err, data) { done(err || (data ? null : 'missing'), data); });
   }
   /** Pictures are kept, because the page is drawn again each time someone buzzes. */
