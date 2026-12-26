@@ -1,8 +1,12 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { BUZZER_WORDS, pointsFor, type View } from '../lib/game';
 import { games, type Seat } from '../lib/gameServer';
 
 const EARLY_MS = 500;
+/** In the order people join. public/tv.css has the same ones as k0 to k11. */
+const PLAYER_COLORS = ['#ff7a5c', '#4fc3ff', '#c3ea5c', '#c99bff', '#ffc93d', '#3fe0ac', '#ff8fc4', '#8fa8ff', '#ff9f3f', '#6fe6ea', '#f2f0ea', '#e0b58a'];
+/** Sets --c to a player's color, for what is drawn in it. */
+const inColor = (view: View, id: string | null) => ({ '--c': PLAYER_COLORS[Math.max(0, view.players.findIndex((p) => p.id === id)) % PLAYER_COLORS.length] }) as CSSProperties;
 
 /** Keeps the screen on while a game is open, where the browser can. */
 export function useScreenOn() {
@@ -43,9 +47,10 @@ export function Scores({ view, me, children }: { view: View; me: string | null; 
   const ranked = [...view.players].sort((a, b) => b.score - a.score);
   return (
     <ol className="board" aria-label="Scores">
-      {ranked.map((p, i) => (
+      {ranked.map((p) => (
         <li key={p.id}>
-          <span className="rank">{i + 1}</span>
+          <span className="rank">{ranked.findIndex((o) => o.score === p.score) + 1}</span>
+          <i className="dot" style={inColor(view, p.id)} />
           <span className="name">{p.name}{p.id === me && ' (you)'}</span>
           <span className={`state ${view.buzzers[p.id]}`}>{BUZZER_WORDS[view.buzzers[p.id]]}</span>
           {children?.(p.id)}
@@ -70,30 +75,44 @@ export default function GamePanel({ view, me, seat, offset, tapped, mayPick, onT
   const q = view.question;
   const shown = q !== null && now >= view.showAt;
   const open = now >= view.openAt;
+  const won = view.players.filter((p) => view.players.every((o) => o.score <= p.score));
   const seconds = view.dueAt === null ? null : Math.max(0, Math.ceil((view.dueAt - now) / 1000));
 
   // On the press itself, not the release. Pressing before the buzzers open costs half a second.
   function press() {
     const at = Date.now();
-    if (tapped || (me && view.heard.includes(me))) return;
     if (at + offset < view.openAt) setLockedUntil(at + EARLY_MS);
     else if (at >= lockedUntil) { onTap(at); navigator.vibrate?.(60); }
   }
   const early = now - offset < lockedUntil;
 
   const buzzer = () => {
-    if (!me) return null;
-    if (view.up) return <p className={`upnow${view.up === me ? ' me' : ''}`} role="status">{view.up === me ? 'Say your answer!' : `${nameOf(view.up)} buzzed first`}{view.beaten.includes(me) && <small>You buzzed too, just after.</small>}{seconds === 0 ? <><b className="timeup">Time’s up</b><small>The game master decides if it was right.</small></> : seconds !== null && <b>{seconds}</b>}</p>;
-    if (view.marks[me]) return <p className="upnow" role="status">You missed this one<small>{view.players.some((p) => !view.marks[p.id]) ? 'The others can still buzz.' : 'Nobody is left to buzz.'}</small></p>;
+    if (!me) return view.up && <p className="line" role="status">{nameOf(view.up)} buzzed first{seconds !== null && (seconds ? `: ${seconds}` : '. Time’s up')}</p>;
     const heard = view.heard.includes(me);
-    const sent = tapped || heard;
-    const [word, why] = sent ? ['Buzzed', heard ? 'Checking who was first' : 'Sending it…'] : early ? ['Too early', 'Press again when this turns red'] : open ? ['Buzz', ''] : ['Wait', 'This turns red when you can buzz'];
+    const canPress = !view.up && !view.marks[me] && !tapped && !heard;
+    const [look, word, line, more] =
+      view.up === me ? seconds === 0 ? ['in', 'Time’s up', 'Did you get it?', 'The game master decides.'] : ['in', seconds ?? 'Go', 'You’re first. Say your answer!']
+      : view.up ? [view.beaten.includes(me) ? 'out' : 'wait', view.beaten.includes(me) ? 'Too late' : 'Wait', seconds === 0 ? `Time’s up for ${nameOf(view.up)}` : `${nameOf(view.up)} buzzed first`, view.beaten.includes(me) ? 'You buzzed too, just after.' : '']
+      : view.marks[me] ? ['out', 'Missed', 'You missed this one', view.players.some((p) => !view.marks[p.id]) ? 'The others can still buzz.' : 'Nobody is left to buzz.']
+      : !canPress ? ['in', 'Buzzed', heard ? 'Checking who was first' : 'Sending it…']
+      : early ? ['out', 'Too early', 'Press again when it lights up']
+      : open ? ['open', 'Buzz', 'Press when you know it']
+      : ['wait', 'Wait', 'It lights up when you can buzz'];
     // A click with no press before it comes from a keyboard or a screen reader.
-    return <button type="button" className={`buzzer${open ? ' open' : ''}${sent ? ' sent' : early ? ' early' : ''}`} aria-disabled={!open || sent} onPointerDown={() => { handled.current = true; press(); }} onClick={() => { if (!handled.current) press(); handled.current = false; }}>{word}{why && <small>{why}</small>}</button>;
+    return (
+      <div className="buzzer">
+        <p className="line" role="status">{line}<small>{more}</small></p>
+        <button type="button" className={`push ${look}`} aria-label={canPress ? 'Buzz' : String(word)} aria-disabled={!open || !canPress}
+          onPointerDown={() => { handled.current = true; if (canPress) press(); }} onClick={() => { if (!handled.current && canPress) press(); handled.current = false; }}>
+          <i className="halo" /><i className="rim" /><i className="led" /><i className="well" /><i className="side" /><i className="cap" /><i className="flash" /><span className={`say${typeof word === 'number' ? ' seconds' : ''}`}>{word}</span>
+        </button>
+      </div>
+    );
   };
 
   return (
-    <section className="qcard game" aria-live="polite">
+    <section className={`qcard game${view.phase === 'ask' && me && view.up === me ? ' mine' : ''}`} style={inColor(view, me)} aria-live="polite">
+      <i className="spill" />
       {view.phase === 'lobby' && <p className="question">{me ? `You are in, ${view.players.find((p) => p.id === me)?.name}. The game starts soon.` : 'Waiting for everyone to join.'}</p>}
 
       {q && view.phase !== 'lobby' && view.phase !== 'over' && (
@@ -127,7 +146,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, mayPick, onT
         </div>
       )}
       {view.phase === 'pick' && view.asked === view.total && <p className="verdict">That was the last question</p>}
-      {view.phase === 'over' && <p className="question">{view.players.length ? `${nameOf([...view.players].sort((a, b) => b.score - a.score)[0].id)} ${[...view.players].sort((a, b) => b.score - a.score)[0].id === me ? 'win' : 'wins'}!` : 'The game is over.'}</p>}
+      {view.phase === 'over' && <p className="question">{won.length === 1 ? `${nameOf(won[0].id)} ${won[0].id === me ? 'win' : 'wins'}!` : won.length ? 'It’s a tie!' : 'The game is over.'}</p>}
     </section>
   );
 }

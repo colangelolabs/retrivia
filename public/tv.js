@@ -15,6 +15,7 @@
   var view = null, newest = 0, heardAt = 0, live = false, offset = 0, samples = [], atLeast = -Infinity;
   var line = null; // the connection
   var drawn = '', notice = '', checking = false;
+  var stage = null; // what stays on the page through a game: { page, main, list, flood, cards, states, up }
   var audio = null, playing = null, sounds = {}, pictures = {}, played = '';
 
   function meta(name) { var m = document.querySelector('meta[name="' + name + '"]'); return m ? m.getAttribute('content') || '' : ''; }
@@ -32,8 +33,12 @@
   }
   function add(parent) { for (var i = 1; i < arguments.length; i++) if (arguments[i]) parent.appendChild(arguments[i]); return parent; }
   function button(text, cls, fn) { var b = el('button', cls, text); b.type = 'button'; b.onclick = fn; return b; }
-  function show() { root.innerHTML = ''; for (var i = 0; i < arguments.length; i++) if (arguments[i]) root.appendChild(arguments[i]); }
-  function brand() { var h = el('h1', '', 'Re'); return add(h, el('span', '', 'trivia')); }
+  function show() {
+    stage = null; root.className = ''; root.innerHTML = '';
+    var page = add(root, el('div', 'page')).lastChild;
+    for (var i = 0; i < arguments.length; i++) if (arguments[i]) page.appendChild(arguments[i]);
+  }
+  function brand() { return el('h1', '', 'Retrivia'); }
   function head(right) { return add(el('div', 'head'), brand(), el('p', 'muted', right)); }
 
   // The server.
@@ -210,17 +215,71 @@
   function soundButton() { return soundReady() ? null : button('Press OK to turn sound on', 'go sound', function () { unlock(); this.parentNode.removeChild(this); drawn = ''; draw(); }); }
 
   function nameOf(id) { for (var i = 0; i < view.players.length; i++) if (view.players[i].id === id) return view.players[i].name; return ''; }
+  /** The place of the player at i in ranked(). Players with the same score share one. */
+  function placeOf(list, i) { while (i && list[i - 1].score === list[i].score) i--; return i + 1; }
   function ranked() { return view.players.slice().sort(function (a, b) { return b.score - a.score; }); }
   // The same words as BUZZER_WORDS in src/lib/game.ts. Each state is also a class on the player's card.
-  var STATES = { ready: 'Ready', buzzed: 'Buzzed', first: 'Buzzed first', beaten: 'Too late', right: 'Right', wrong: 'Missed', away: 'Not connected', idle: '' };
-  /** Everyone's name, score and buzzer. The order only changes with the scores, so a card stays put while they buzz. */
-  function scores(picker) {
-    var ul = el('ul', 'scores' + (view.players.length > 6 ? ' many' : ''));
-    ranked().forEach(function (p) {
-      var state = (view.buzzers || {})[p.id] || 'idle';
-      add(ul, add(el('li', state + (p.id === picker ? ' picker' : '')), el('span', 'name', p.name), el('b', '', p.score), el('span', 'state', STATES[state] || (p.id === picker ? 'Choosing' : ''))));
+  var STATES = { ready: 'Ready', buzzed: 'Buzzed', first: 'Buzzed first', beaten: 'Too late', right: 'Right', wrong: 'Missed', away: 'Offline', idle: '' };
+  var COLORS = 12; // k0 to k11 in tv.css, in the order of PLAYER_COLORS in src/views/GamePanel.tsx
+  function colorOf(id) { for (var i = 0; i < view.players.length; i++) if (view.players[i].id === id) return 'k' + i % COLORS; return ''; }
+
+  /** Lays out what stays put during a game, so that a card or the color can move from one state to the next. */
+  function setStage() {
+    root.className = ''; root.innerHTML = '';
+    stage = { flood: el('div', 'flood'), page: el('div', 'page'), top: el('div', 'head'), main: el('div', 'main'), list: el('ul', 'scores'), cards: {}, states: '', up: null };
+    add(root, stage.flood, add(stage.page, stage.top, stage.main, stage.list));
+  }
+  function swap(name, next) { stage.page.replaceChild(next, stage[name]); stage[name] = next; }
+
+  /** Everyone's name, score and a button that does what theirs does. Cards are kept, and only move when the scores change. */
+  function drawCards() {
+    var picker = view.phase === 'pick' ? view.picker : null;
+    var states = JSON.stringify([view.players, view.buzzers, picker, view.phase === 'over']);
+    if (states === stage.states) return;
+    stage.states = states;
+    var kept = {};
+    stage.list.style.display = view.phase === 'over' ? 'none' : '';
+    stage.list.className = 'scores' + (view.players.length > 6 ? ' many' : '');
+    ranked().forEach(function (p, i) {
+      var card = stage.cards[p.id], state = (view.buzzers || {})[p.id] || 'idle', cls = colorOf(p.id) + ' ' + state + (p.id === picker ? ' picker' : '');
+      if (!card) {
+        card = add(el('li'), el('span', 'lamp'), add(el('span', 'text'), el('span', 'name'), el('b'), el('span', 'state')));
+        ['wave', 'rim', 'well', 'side', 'cap'].forEach(function (part) { add(card.firstChild, el('i', part)); });
+      }
+      kept[p.id] = card;
+      if (card.className !== cls) card.className = cls;
+      var text = card.lastChild.children;
+      text[0].textContent = p.name; text[1].textContent = p.score; text[2].textContent = STATES[state] || (p.id === picker ? 'Choosing' : '');
+      if (stage.list.children[i] !== card) stage.list.insertBefore(card, stage.list.children[i] || null);
     });
-    return ul;
+    while (stage.list.children.length > view.players.length) stage.list.removeChild(stage.list.lastChild);
+    stage.cards = kept;
+  }
+  /** Null when the top score is shared. */
+  function winner() { var r = ranked(); return r[0] && !(r[1] && r[1].score === r[0].score) ? r[0].id : null; }
+  /** Fills the screen with the color of whoever is up, out from their button. */
+  function drawFlood() {
+    var up = view.phase === 'over' ? winner() : view.up, f = stage.flood;
+    if (up === stage.up) return;
+    stage.up = up;
+    root.className = up ? 'lit' : '';
+    if (!up) { f.className = f.className.replace(' on', ' off'); return; }
+    var lamp = stage.cards[up] && view.phase !== 'over' ? stage.cards[up].firstChild.getBoundingClientRect() : { left: window.innerWidth / 2, top: window.innerHeight, width: 0, height: 0 };
+    f.className = 'flood ' + colorOf(up);
+    f.style.left = lamp.left + lamp.width / 2 + 'px';
+    f.style.top = lamp.top + lamp.height / 2 + 'px';
+    f.offsetWidth; // the browser has to see where it starts
+    f.className += ' on';
+  }
+  /** A name whose letters come up one after another. Scripts that join their letters stay whole. */
+  function bigName(name) {
+    var p = el('p', 'who' + (name.length > 9 ? ' long' : name.length > 5 ? ' mid' : ''));
+    (/^[ -\u024f]+$/.test(name) ? name.split('') : [name]).forEach(function (ch, i) {
+      var s = el('span', '', ch === ' ' ? '\u00a0' : ch);
+      s.style.webkitAnimationDelay = s.style.animationDelay = 0.16 + i * 0.04 + 's';
+      add(p, s);
+    });
+    return p;
   }
   function board() {
     var t = el('table');
@@ -247,7 +306,7 @@
     var a = view.answer, box = add(el('div'), el('p', 'answer', a.answer));
     if (a.also.length) add(box, el('p', 'muted', 'Also right: ' + a.also.slice(0, 4).join(', ')));
     if (a.note) add(box, el('p', 'muted', a.note));
-    if (a.credit) { var c = el('p', 'muted', a.credit); c.style.fontSize = '1.3vw'; add(box, c); }
+    if (a.credit) { var c = el('p', 'muted', a.credit); c.style.fontSize = '1.4vw'; add(box, c); }
     return box;
   }
 
@@ -269,11 +328,11 @@
   function draw() {
     if (!view) return;
     var v = view, waiting = v.phase === 'ask' && hostNow() < v.showAt;
-    var timeUp = v.phase === 'ask' && !!v.up && !!v.dueAt && hostNow() >= v.dueAt; // decides nothing
-    var state = JSON.stringify([v.phase, v.players, v.picker, v.board, v.asked, v.up, v.marks, v.buzzers, waiting, timeUp, v.answer && 1, live]);
+    if (!stage) setStage();
+    var state = JSON.stringify([v.phase, v.players, v.picker, v.board, v.asked, v.up, v.marks, waiting, v.answer && 1, live]);
     if (state !== drawn) {
       drawn = state;
-      var main = el('div', 'main'), foot = scores(v.phase === 'pick' ? v.picker : null);
+      var main = el('div', 'main ' + v.phase);
       if (v.phase === 'lobby') {
         add(main, el('p', 'big', 'Join on your phone at ' + location.host), el('p', 'huge', seat.code), el('p', 'muted', v.players.length ? 'In so far:' : 'Nobody is in yet.'));
       } else if (v.phase === 'pick') {
@@ -288,21 +347,33 @@
         if (v.question.picture) loadPicture(v.question.picture, function (address) { new Image().src = address; });
       } else if (v.phase === 'ask') {
         add(main, questionBlock(!!v.up));
-        if (v.up) add(main, add(el('p', 'up', nameOf(v.up)), v.dueAt && !timeUp ? el('span', 'clock', '') : null), timeUp ? el('p', 'timeup', 'Time’s up') : null);
+        if (v.up) add(main, bigName(nameOf(v.up)), v.dueAt ? add(el('div', 'time'), el('i')) : null, v.dueAt ? el('p', 'clock', '') : null);
         else add(main, v.question.sound ? el('p', 'tune', soundReady() ? '' : 'The sound is off on this TV') : null, el('p', 'muted', v.players.every(function (p) { return v.marks[p.id]; }) ? 'Nobody is left to buzz' : Object.keys(v.marks).length ? 'Buzzers are open again' : 'Buzz when you know it'));
       } else if (v.phase === 'judge') {
         add(main, questionBlock(true), answerBlock(), el('p', 'big', 'Was ' + nameOf(v.up) + ' right?'));
       } else {
-        var ol = el('ol', 'final');
-        ranked().forEach(function (p, i) { add(ol, el('li', '', (i ? i + 1 + '. ' : '') + p.name + ' ' + p.score)); });
-        add(main, el('p', 'big', 'Final scores'), ol);
-        foot = null;
+        var ol = el('ol', 'final'), order = ranked(), won = winner();
+        order.forEach(function (p, i) { if (p.id !== won) add(ol, el('li', '', placeOf(order, i) + '. ' + p.name + ' ' + p.score)); });
+        add(main, el('p', 'big', 'Final scores'), order[0] ? bigName(won ? order[0].name : 'It’s a tie') : null, won ? el('p', 'big', order[0].score) : null, ol);
       }
-      show(head(live ? v.phase === 'lobby' ? v.title : v.title + ' · question ' + v.asked + ' of ' + v.total + ' · code ' + seat.code : 'Waiting for the game master’s phone…'), main, foot, soundButton());
+      swap('top', head(live ? v.phase === 'lobby' ? v.title : v.title + ' · question ' + v.asked + ' of ' + v.total + ' · code ' + seat.code : 'Waiting for the game master’s phone…'));
+      swap('main', main);
+      var sound = document.querySelector('.sound');
+      if (sound) sound.parentNode.removeChild(sound);
+      add(stage.page, soundButton());
+      drawCards(); // the middle gets the room that the cards leave
+      drawFlood();
       fit();
     }
+    drawCards();
     var clock = document.querySelector('.clock');
-    if (clock && v.dueAt) clock.textContent = String(Math.max(0, Math.ceil((v.dueAt - hostNow()) / 1000)));
+    if (clock && v.dueAt) {
+      var left = Math.max(0, v.dueAt - hostNow()), bar = document.querySelector('.time i');
+      // Running out of time decides nothing, so the name and the color stay until the game master does.
+      clock.textContent = left ? String(Math.ceil(left / 1000)) : 'Time’s up';
+      clock.className = left ? 'clock' : 'clock ended';
+      bar.style.webkitTransform = bar.style.transform = 'scaleX(' + Math.min(1, left / v.answerMs) + ')';
+    }
 
     // Plays when the question opens and each time the host asks again, and stops when someone buzzes.
     if (v.phase === 'ask' && !v.up && v.question.sound && !waiting) {
@@ -320,7 +391,7 @@
     function result(id, good, text) { done[id].className = good ? 'ok' : 'warn'; done[id].textContent = (good ? '✓ ' : '✗ ') + text; }
     row('page', ''); row('server', 'Reaching the game server'); row('live', 'Live connection to the phones'); row('picture', 'Showing a picture'); row('sound', 'Playing a sound');
     var img = el('img', 'picture');
-    img.alt = 'A yellow and navy Retrivia logo';
+    img.alt = 'The Retrivia logo';
     img.style.maxHeight = '16vh';
     show(head('TV check'), add(el('div', 'main'), list, img, add(el('div'), button('Play the sound again', '', function () { unlock(); play('/tv-test.wav'); }), button('Done', 'go', function () { stopSound(); joinScreen(); }))));
     root.querySelector('button.go').focus();
