@@ -10,7 +10,7 @@ h1, p, ol, ul { margin: 0; padding: 0; }
 ol, ul { list-style: none; }
 .page { position: absolute; z-index: 2; top: 3.5%; right: 4%; bottom: 3.5%; left: 4%; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
 .head { -webkit-flex: none; flex: none; display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; font-size: 1.8vw; }
-h1 { font-size: 2vw; font-weight: 700; letter-spacing: -0.02em; }
+h1 svg { display: block; width: 14.4vw; height: 3.4vw; margin: -0.5vw 0 -0.7vw; }
 .muted { opacity: 0.66; }
 .main { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0; overflow: hidden; padding: 1vw 0 1.6vw; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-justify-content: center; justify-content: center; text-align: center; }
 .big { font-size: 4vw; font-weight: 700; letter-spacing: -0.03em; }
@@ -110,7 +110,7 @@ td.none { opacity: 0.13; }
 .over .who { padding-top: 0; }
 .final { padding-top: 1vw; }
 .final li { display: inline-block; padding: 0.3vw 1.6vw; font-size: 2.8vw; }
-.sound { position: absolute; left: 14vw; top: 0; width: 32vw; margin: 0; padding: 0.4vw 0; font-size: 1.7vw; }
+.sound { position: absolute; left: 17vw; top: 0; width: 32vw; margin: 0; padding: 0.4vw 0; font-size: 1.7vw; }
 
 /* The players' colors, in the order they joined. */
 .k0 .cap, .k0 .side, .flood.k0 { background-color: #ff7a5c; } .k0 .wave { border-color: #ff7a5c; }
