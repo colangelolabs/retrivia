@@ -7,13 +7,14 @@ import { store } from '../lib/store';
 import { DIFFICULTIES, SUBJECTS, subjectName } from '../lib/subjects';
 import type { BankCount } from '../lib/types';
 
-const SETTINGS_KEY = 'retrivia.game.settings';
+const SETTINGS_KEY = 'retrivia.game.settings.trial3';
 const STEP = 5;
 const MOST = 60;
 const ANSWER_SECONDS = [5, 10, 15, 0];
 
 function savedSettings(): GameSettings | null {
-  try { const raw = localStorage.getItem(SETTINGS_KEY); return raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : null; } catch { return null; }
+  // For the trial copy only: the first time, the new kinds of question are in the mix.
+  try { const raw = localStorage.getItem(SETTINGS_KEY), old = localStorage.getItem('retrivia.game.settings'); return raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : old ? { ...DEFAULT_SETTINGS, ...JSON.parse(old), mix: {} } : null; } catch { return null; }
 }
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
@@ -48,7 +49,7 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
         const mix = Object.fromEntries(Object.entries(s.mix).filter(([id]) => known.has(id)));
         if (Object.keys(mix).length) return { ...s, mix };
         const pack = found.find((x) => x.kind === 'pack');
-        return { ...s, mix: pack ? { [pack.id]: 10, ...(bank.length ? { [REGULAR]: 10 } : {}) } : { [REGULAR]: 20 } };
+        return { ...s, mix: pack ? { [pack.id]: 20, [CLOSEST]: 5 } : { [REGULAR]: 20 } };
       });
     }).catch(report);
   }, [report]);
@@ -110,7 +111,7 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
     <form className="panel" onSubmit={submit}>
       <h2>{again ? 'Another round' : 'Start a game'}</h2>
       {/* For the trial copy only. */}
-      <p><b>Trial copy, updated Saturday 6:40 PM.</b> A right guess counts by itself now, and a miss brings the board back when nobody else can buzz.</p>
+      <p><b>Trial copy 3, Saturday evening.</b> New: word scrambles, emoji puzzles and closest guess. A right answer counts by itself, and after a miss the board comes back when nobody else can buzz.</p>
       <p>Everyone joins on their own phone. Show the board on a TV or laptop if you have one.</p>
       {!again && (
         <div className="pair">

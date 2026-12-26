@@ -128,7 +128,8 @@ export function localGames(): GameServer {
     async lock() {},
     async end() {},
     async sources() {
-      const { SAMPLE_QUESTIONS } = await import('./samplePack');
+      // For the trial copy only: without the food questions there is a row for every kind.
+      const SAMPLE_QUESTIONS = (await import('./samplePack')).SAMPLE_QUESTIONS.filter((q) => q.row !== 'Food');
       return [{ id: 'sample', kind: 'pack', title: 'Sample pack', description: 'A few easy questions to try a game with.', size: SAMPLE_QUESTIONS.length, load: async () => SAMPLE_QUESTIONS }];
     },
     async media(_, ref) { return ref; },
