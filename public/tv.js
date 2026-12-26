@@ -162,6 +162,8 @@
       });
     });
   }
+  /** Under a question with a sound, the screen says what became of it. */
+  function say(text) { var e = document.querySelector('.tune'); if (e) e.textContent = text; }
   function stopSound() { if (playing) { try { playing.stop(); } catch (e) { /* already over */ } playing = null; } }
   function play(ref, after) {
     if (!audio) return;
@@ -171,6 +173,7 @@
       playing = audio.createBufferSource();
       playing.buffer = decoded;
       playing.connect(audio.destination);
+      playing.onended = function () { if (this === playing) say(''); };
       playing.start(0);
       if (after) after(null);
     });
@@ -260,7 +263,7 @@
       } else if (v.phase === 'ask') {
         add(main, questionBlock(!!v.up));
         if (v.up) add(main, add(el('p', 'up', nameOf(v.up)), v.dueAt ? el('span', 'clock', '') : null));
-        else add(main, el('p', 'muted', Object.keys(v.marks).length ? 'Buzzers are open again' : 'Buzz when you know it'));
+        else add(main, v.question.sound ? el('p', 'tune', soundReady() ? '' : 'The sound is off on this TV') : null, el('p', 'muted', Object.keys(v.marks).length ? 'Buzzers are open again' : 'Buzz when you know it'));
       } else if (v.phase === 'judge') {
         add(main, questionBlock(true), answerBlock(), el('p', 'big', 'Was ' + nameOf(v.up) + ' right?'));
       } else {
@@ -277,7 +280,7 @@
     // Plays when the question opens and each time the host asks again, and stops when someone buzzes.
     if (v.phase === 'ask' && !v.up && v.question.sound && !waiting) {
       var key = v.asked + ':' + v.plays;
-      if (played !== key && soundReady()) { played = key; play(v.question.sound); }
+      if (played !== key && soundReady()) { played = key; play(v.question.sound, function (err) { say(err ? 'The sound did not play. The game master can press Play it again.' : 'Now playing'); }); }
     } else stopSound();
   }
 
