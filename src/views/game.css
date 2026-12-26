@@ -125,5 +125,7 @@ main:has(.gmbar) .push { --d: min(66vw, 32vh, 280px); }
 .mixrow input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .mixrow .link:focus-within { outline: 3px solid var(--easy); }
 .panel summary { cursor: pointer; font-weight: 700; }
+.panel summary ~ .row { margin-top: 8px; }
+.panel summary ~ .row .grow { min-width: 0; overflow-wrap: anywhere; }
 .panel details .stack { padding-top: 12px; }
 @media (pointer: coarse) { .wrap:has(.game) { padding-bottom: 56px; } }
