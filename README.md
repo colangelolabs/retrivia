@@ -147,13 +147,19 @@ host can play too.
   (`src/lib/heard.ts`), and what is typed stays on the host's device.
 - **After a miss** the buzzers open again for everyone who has
   not yet had a go.
+- **A closest guess** has no buzzers: everyone types a whole number, and the closest wins the points,
+  whether it is above or below. A tie pays everyone in it, and no guess costs points. The host's device
+  sends the guesses to the screens only once the answer is shown. The host closes the question, and can
+  give the points to someone else. A pack's question is one of these when it has
+  `"closest": {"number": 1250, "unit": "feet"}`, with `"year"` as the unit for a year. The setup screen
+  lists them apart from the pack they come in.
 - **Every buzzer's state** (ready, buzzed first, too late, missed, not connected) is worked out on the
   host's device and shown under each name on the TV and the phones.
 - **Getting in.** The database checks the code and hands out a Realtime channel name nobody can
   guess. A code works until the host ends the game or for 12 hours, 20 wrong codes from one network
   stop it for ten minutes, and the host can lock the game. Removing a player moves the game to a new
   channel. Someone already in the game could still send false messages to it, such as a buzz in
-  another player's name: the protection is against people who are not in it.
+  another player's name, or read the guesses other phones send: the protection is against people who are not in it.
 - **Where the questions come from.** A host mixes regular questions, library decks and packs made for
   games. Those packs are rows in `game_packs`, with pictures and sounds in `game_media`, which can be
   read only from inside a game. A pack with a `host_id` is kept to that account, which fills it from a

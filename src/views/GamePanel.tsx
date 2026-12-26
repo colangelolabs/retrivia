@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { QuestionWords } from '../components/Question';
-import { BUZZER_WORDS, pointsFor, type View } from '../lib/game';
+import { pointsFor, wordFor, type View } from '../lib/game';
 import { games, type Seat } from '../lib/gameServer';
+import { Guesses, GuessEntry, type Sent } from './GameGuess';
 
 const EARLY_MS = 500;
 /** In the order people join. public/tv.css has the same ones as k0 to k11. */
@@ -53,7 +54,7 @@ export function Scores({ view, me, children }: { view: View; me: string | null; 
           <span className="rank">{ranked.findIndex((o) => o.score === p.score) + 1}</span>
           <i className="dot" style={inColor(view, p.id)} />
           <span className="name">{p.name}{p.id === me && ' (you)'}</span>
-          <span className={`state ${view.buzzers[p.id]}`}>{BUZZER_WORDS[view.buzzers[p.id]]}</span>
+          <span className={`state ${view.buzzers[p.id]}`}>{wordFor(view, p.id)}</span>
           {children?.(p.id)}
           <span className="n">{p.score}</span>
         </li>
@@ -64,10 +65,11 @@ export function Scores({ view, me, children }: { view: View; me: string | null; 
 
 /**
  * What a player sees and can do, on the host's phone as well as everyone else's. `me` is null for a
- * host who is not playing, who may still choose for the others (`mayPick`).
+ * host who is not playing, who may still choose for the others (`mayPick`). `guess` is for
+ * the question that is up.
  */
-export default function GamePanel({ view, me, seat, offset, tapped, mayPick, onTap, onPick }: {
-  view: View; me: string | null; seat: Seat; offset: number; tapped: boolean; mayPick: boolean; onTap: (at: number) => void; onPick: (row: string, level: number) => void;
+export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPick, onTap, onGuess, onPick }: {
+  view: View; me: string | null; seat: Seat; offset: number; tapped: boolean; guess: Sent | null; mayPick: boolean; onTap: (at: number) => void; onGuess: (value: number) => void; onPick: (row: string, level: number) => void;
 }) {
   const now = useHostNow(offset, view.phase === 'ask');
   const [lockedUntil, setLockedUntil] = useState(0);
@@ -119,19 +121,20 @@ export default function GamePanel({ view, me, seat, offset, tapped, mayPick, onT
       {q && view.phase !== 'lobby' && view.phase !== 'over' && (
         <>
           <div className="chiprow"><span className="chip">{q.row}</span><span className="chip plain">{pointsFor(q.level)}</span><span className="count">{view.asked} / {view.total}</span></div>
-          {!shown && <p className="question">{q.picture ? 'Get ready: a picture' : q.sound ? 'Get ready to listen' : 'Get ready'}</p>}
+          {!shown && <p className="question">{q.picture ? 'Get ready: a picture' : q.sound ? 'Get ready to listen' : q.unit ? 'Get ready to guess a number' : 'Get ready'}</p>}
           {/* Loaded while everyone waits, so it is there when the question opens. */}
           {q.picture && <div hidden={!shown}><Picture key={view.asked} seat={seat} picture={q.picture} alt={q.pictureAlt} /></div>}
           {shown && <p className={`question${q.text.length > 90 ? ' long' : ''}`}><QuestionWords text={q.text} /></p>}
         </>
       )}
-      {view.phase === 'ask' && buzzer()}
+      {view.phase === 'ask' && (!q?.unit ? buzzer() : me && open && <GuessEntry key={view.turn} unit={q.unit} points={pointsFor(q.level)} sent={guess} onGuess={onGuess} />)}
       {view.answer && view.phase !== 'over' && (
         <div className="answer">
           <p className="a">{view.answer.answer}</p>
           {view.answer.also.length > 0 && <p className="hook">Also right: {view.answer.also.join(', ')}</p>}
           {view.answer.note && <p className="hook">{view.answer.note}</p>}
           {view.answer.credit && <p className="credit">{view.answer.credit}</p>}
+          {view.phase === 'judge' && <Guesses view={view} nameOf={nameOf} />}
         </div>
       )}
 

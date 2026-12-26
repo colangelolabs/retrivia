@@ -32,4 +32,10 @@ export const SAMPLE_QUESTIONS: Question[] = [
   q('Look and listen', 1, 'Which nursery rhyme is this?', 'Twinkle, Twinkle, Little Star', { sound: '/tv-test.wav', also: ['Baa, Baa, Black Sheep', 'The alphabet song'], note: 'All three share the tune.' }),
   q('Look and listen', 2, 'Which country has this flag?', 'Brazil', { picture: resolveImage('flag:br'), pictureAlt: 'A flag' }),
   q('Look and listen', 3, 'Which country has this flag, the only one that is not a rectangle?', 'Nepal', { picture: resolveImage('flag:np'), pictureAlt: 'A flag' }),
+  q('Closest guess', 1, 'How many people live in Iceland?', 'About 398,000', { note: 'Statistics Iceland, September 2026.', closest: { number: 397700, unit: 'people' } }),
+  q('Closest guess', 1, 'In what year did the Titanic sink?', '1912', { closest: { number: 1912, unit: 'year' } }),
+  q('Closest guess', 2, 'How many people live in Japan?', 'About 123 million', { note: 'The 2025 census.', closest: { number: 123050000, unit: 'people' } }),
+  q('Closest guess', 2, 'How big is Central Park in New York, in acres?', '843', { closest: { number: 843, unit: 'acres' } }),
+  q('Closest guess', 3, 'In what year did the Berlin Wall open?', '1989', { closest: { number: 1989, unit: 'year' } }),
+  q('Closest guess', 3, 'How many rooms are in the White House residence?', '132', { closest: { number: 132, unit: 'rooms' } }),
 ];

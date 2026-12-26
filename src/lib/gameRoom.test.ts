@@ -125,6 +125,27 @@ describe('twelve phones with different clocks and connections', () => {
   });
 });
 
+describe('a closest guess on lossy connections', () => {
+  it('arrives, and so does a change to it', async () => {
+    openHost(newGame('Test', [{ ...q('a', 1), closest: { number: 100, unit: 'feet' } }], RULES));
+    for (let i = 0; i < 6; i++) addPhone(i, i * 1000, { delay: () => 40, loss: 0.3 });
+    await run(12_000);
+    host.act((g) => start(g, () => 0));
+    await run(BEAT_MS * 3);
+    choose();
+    await run(LEAD_MS + BEAT_MS * 2);
+    phones.forEach((p, i) => p.room.guess(200 + i));
+    await run(300);
+    phones[5].room.guess(101);
+    await run(6000);
+    expect(Object.values(hostNow.game.guesses).map((x) => x.value)).toEqual([200, 201, 202, 203, 204, 101]);
+    expect(JSON.stringify(phones.map((p) => p.state!.view))).not.toMatch(/"value"|SECRET/);
+    host.act(reveal);
+    await run(6000);
+    expect(phones.every((p) => p.state!.view!.results![0].id === 'p5')).toBe(true);
+  });
+});
+
 describe('a phone that comes and goes', () => {
   beforeEach(async () => {
     openHost(newGame('Test', [q('a', 1)], RULES));

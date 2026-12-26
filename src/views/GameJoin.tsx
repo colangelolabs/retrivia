@@ -56,13 +56,16 @@ function Playing({ saved, onLeave }: { saved: Saved; onLeave: (why: string) => v
   }, [seat, name, onLeave]);
 
   const view = state?.view;
+  const sent = state?.guess?.turn === view?.turn ? state?.guess : null;
+  const known = view?.guessed[seat.player];
+  const guess = sent ? { value: sent.value, arrived: known === sent.n } : known === undefined ? null : { value: null, arrived: true };
   const inGame = view?.players.some((p) => p.id === seat.player);
   return (
     <main className="stack">
       {(!state?.live || !view || !inGame) && <p className="notice" role="status">{view && !inGame ? 'Letting you in…' : 'Waiting for the game master’s phone. Is its screen on?'}</p>}
       {view && inGame && (
         <>
-          <GamePanel view={view} me={seat.player} seat={seat} offset={state.offset} tapped={state.tapped === view.turn} mayPick={false} onTap={(at) => room.current?.tap(at)} onPick={(row, level) => room.current?.pick(row, level)} />
+          <GamePanel view={view} me={seat.player} seat={seat} offset={state.offset} tapped={state.tapped === view.turn} guess={guess} mayPick={false} onTap={(at) => room.current?.tap(at)} onGuess={(value) => room.current?.guess(value)} onPick={(row, level) => room.current?.pick(row, level)} />
           <section className="panel"><Scores view={view} me={seat.player} /></section>
         </>
       )}

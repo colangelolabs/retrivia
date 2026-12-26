@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { endGo, join, judge, LEAD_MS, MAX_PLAYERS, newGame, pick, remove, REOPEN_MS, reveal, setMark, SETTLE_MS, start, tap, tick, viewOf, type Game, type Question } from './game';
-import { allowed, deal } from './gameSetup';
+import { endGo, goOn, guess, join, judge, LEAD_MS, MAX_PLAYERS, newGame, pick, remove, REOPEN_MS, reveal, setMark, SETTLE_MS, start, tap, tick, viewOf, wordFor, type Game, type Question } from './game';
+import { allowed, CLOSEST, deal, splitClosest } from './gameSetup';
 
 const q = (id: string, row = 'History', level = 1, more: Partial<Question> = {}): Question => ({
   id, row, level, text: `Question ${id}`, answer: `SECRET-${id}`, also: [`ALSO-${id}`], note: `NOTE-${id}`, picture: null, pictureAlt: '', sound: null, credit: `CREDIT-${id}`, ...more,
@@ -140,6 +140,70 @@ describe('marking', () => {
     const g = remove(shown(), 'ann', SETTLED);
     expect(g).toMatchObject({ phase: 'pick', up: null, picker: 'ben' });
     expect(['ben', 'cat', 'dan'].reduce((x, id) => remove(x, id, SETTLED), g).picker).toBeNull();
+  });
+});
+
+describe('a closest guess', () => {
+  /** Cat is off by 10, Ben by 20 and Ann by 500. Dan sends nothing. */
+  const up = (rules = RULES, number = 1000) => {
+    const g = { ...started(rules), board: [q('n', 'Music', 3, { closest: { number, unit: 'people' } })] };
+    return pick(g, 'Music', 3, T);
+  };
+  const type = (g: Game, id: string, value: number, n = 1) => guess(g, id, 1, value, n, OPEN + n);
+  const all = (rules = RULES) => type(type(type(up(rules), 'ann', 500), 'ben', 1020), 'cat', 990);
+
+  it('pays only the closest, above or below, and gives them the choice', () => {
+    const g = goOn(reveal(all()));
+    expect(scores(g)).toEqual({ Ann: 0, Ben: 0, Cat: 300, Dan: 0 });
+    expect(g).toMatchObject({ phase: 'pick', picker: 'cat' });
+  });
+  it('never costs points', () => {
+    expect(scores(reveal(all({ ...RULES, losePoints: true })))).toEqual({ Ann: 0, Ben: 0, Cat: 300, Dan: 0 });
+  });
+  it('pays everyone who is just as close', () => {
+    expect(scores(reveal(type(type(all(), 'dan', 1010), 'ann', 990, 2)))).toEqual({ Ann: 300, Ben: 0, Cat: 300, Dan: 300 });
+  });
+  it('pays nobody when nobody guesses, and passes the choice on', () => {
+    expect(goOn(reveal(up()))).toMatchObject({ phase: 'pick', picker: 'ben', marks: {} });
+  });
+  it('keeps the last guess a player sent, whatever order they arrive in', () => {
+    expect(type(type(up(), 'ann', 7, 3), 'ann', 5, 2).guesses).toEqual({ ann: { value: 7, n: 3 } });
+  });
+  it('ignores a guess that is not a whole number, comes too early or late, or is from a stranger', () => {
+    const g = up();
+    for (const value of [-1, 1.5, NaN, Infinity, 1e15]) expect(type(g, 'ann', value)).toBe(g);
+    expect(guess(g, 'ann', 1, 5, 1, OPEN - 1)).toBe(g);
+    expect(guess(g, 'ann', 0, 5, 1, OPEN)).toBe(g);
+    expect(type(g, 'zed', 5)).toBe(g);
+    const shown = reveal(g);
+    expect(type(shown, 'ann', 1000)).toBe(shown);
+    expect(guess(asked(), 'ann', 1, 5, 1, OPEN).guesses).toEqual({});
+  });
+  it('has no buzzer', () => {
+    const g = up();
+    expect(tap(g, 'ann', 1, OPEN, OPEN + 1)).toBe(g);
+  });
+  it('shows who has guessed, and neither the guesses nor the answer until it is shown', () => {
+    const before = viewOf(all());
+    expect(before).toMatchObject({ results: null, answer: null, guessed: { ann: 1, ben: 1, cat: 1 }, question: { unit: 'people' } });
+    expect(JSON.stringify(before)).not.toMatch(/1000|990|1020|SECRET|"value"/);
+    expect(['ann', 'dan'].map((id) => wordFor(before, id))).toEqual(['Guess is in', 'Guessing']);
+    const after = viewOf(reveal(all()));
+    expect(after.results).toEqual([{ id: 'cat', value: 990, off: 10 }, { id: 'ben', value: 1020, off: 20 }, { id: 'ann', value: 500, off: 500 }]);
+    expect(wordFor(after, 'cat')).toBe('Closest');
+  });
+  it('lets the host give the points to someone else', () => {
+    const g = setMark(setMark(reveal(all()), 'cat', 'wrong'), 'dan', 'right');
+    expect(scores(g)).toEqual({ Ann: 0, Ben: 0, Cat: 0, Dan: 300 });
+    expect(goOn(g).picker).toBe('dan');
+  });
+  it('forgets the guess of a player who is removed', () => {
+    expect(viewOf(reveal(remove(all(), 'cat', OPEN))).results!.map((r) => r.id)).toEqual(['ben', 'ann']);
+  });
+  it('is a source of its own, taken out of the packs', () => {
+    const packs = splitClosest({ xmas: [q('1'), q('2', 'Numbers', 1, { closest: { number: 5, unit: 'feet' } })] });
+    expect(packs.xmas.map((x) => x.id)).toEqual(['1']);
+    expect(packs[CLOSEST].map((x) => x.id)).toEqual(['2']);
   });
 });
 
