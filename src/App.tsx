@@ -123,7 +123,7 @@ export default function App() {
   return (
     <div className="wrap">
       <header className="top">
-        <h1 className="brand">Retrivia</h1>
+        <h1 className="brand"><Logo /></h1>
         {!signedOut && (
           <nav aria-label="Sections">
             {VIEWS.map((v) => (
