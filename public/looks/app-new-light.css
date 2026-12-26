@@ -47,7 +47,7 @@ nav a[aria-current="page"] { color: var(--mark-ink); background: var(--mark); }
 
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 0 4px; }
 .stat { min-width: 0; }
-.stat b { display: block; font: 700 34px/1.05 var(--display); letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
+.stat b { display: block; font: 700 34px/1.05 var(--display); letter-spacing: -0.045em; }
 .stat small { color: var(--muted); font-size: 13px; display: block; line-height: 1.3; }
 .stat.due b { color: var(--accent-text); }
 .stat.due.zero b { color: var(--good); }
@@ -62,7 +62,7 @@ nav a[aria-current="page"] { color: var(--mark-ink); background: var(--mark); }
 .chiprow { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; min-height: 24px; }
 .chip { font-size: 15px; font-weight: 700; line-height: 1.3; }
 .chip.plain { color: var(--muted); font-weight: 500; }
-.count { margin-left: auto; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; text-align: right; }
+.count { margin-left: auto; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; text-align: right; }
 /* The question area has one height, so the answer box sits at the same place on every card. */
 .qbody { display: flex; flex-direction: column; justify-content: center; gap: 12px; min-height: 150px; }
 .question { font: 700 clamp(23px, 6vw, 32px) / 1.12 var(--display); letter-spacing: -0.035em; margin: 0; text-wrap: balance; overflow-wrap: anywhere; }
@@ -82,7 +82,7 @@ nav a[aria-current="page"] { color: var(--mark-ink); background: var(--mark); }
 .grades.three { grid-template-columns: repeat(3, 1fr); }
 .grade { border: 0; background: var(--fill); background: color-mix(in srgb, currentColor 13%, var(--surface)); border-radius: 18px; padding: 13px 4px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-weight: 700; min-width: 0; transition: transform 0.12s; }
 .grade:active { transform: scale(0.96); }
-.grade small { font-size: 13px; font-weight: 500; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.grade small { font-size: 13px; font-weight: 500; line-height: 1.2; }
 .grade.g0 { color: var(--again); } .grade.g1 { color: var(--hard); } .grade.g2 { color: var(--good); } .grade.g3 { color: var(--easy); }
 .hint { font-size: 13px; color: var(--muted); margin: 0; text-align: center; }
 .done { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
@@ -114,7 +114,7 @@ input.onpage { background: var(--surface); }
 .item .a { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
 .item .a.correct { color: var(--ink); font-weight: 700; }
 .item .a s, .typed s { text-decoration-color: var(--again); }
-.meta { display: flex; gap: 6px 14px; flex-wrap: wrap; align-items: center; font-size: 14px; line-height: 1.3; color: var(--muted); font-variant-numeric: tabular-nums; }
+.meta { display: flex; gap: 6px 14px; flex-wrap: wrap; align-items: center; font-size: 14px; line-height: 1.3; color: var(--muted); }
 .meta .duenow { color: var(--accent-text); }
 .thumb { width: 72px; height: auto; border-radius: 6px; box-shadow: 0 0 0 1px var(--line); }
 .board { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
@@ -140,7 +140,7 @@ input.onpage { background: var(--surface); }
 .picks legend { font-weight: 700; font-size: 14px; padding: 0; margin-bottom: 8px; }
 .picks .msg { flex-basis: 100%; margin: 0; }
 .pick { background: var(--fill); border: 0; border-radius: 999px; padding: 9px 15px; font-size: 15px; display: inline-flex; gap: 6px; align-items: baseline; }
-.pick small { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pick small { font-size: 13px; color: var(--muted); }
 .pick[aria-pressed="true"] { background: var(--mark); color: var(--mark-ink); font-weight: 700; }
 .pick[aria-pressed="true"] small { color: inherit; opacity: 0.75; }
 .choices { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
