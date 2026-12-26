@@ -37,7 +37,7 @@ export async function bench(n: number) {
   const channel = `trial-bench-${Math.random()}`;
   let h: HostState | null = null;
   const now = () => h as HostState;
-  const host = hostRoom(connection(), channel, newGame('Bench', SAMPLE_QUESTIONS, { losePoints: false, answerMs: 5000 }), (s) => { h = s; });
+  const host = hostRoom(connection(), channel, newGame('Bench', SAMPLE_QUESTIONS, { losePoints: false, answerMs: 5000 }), null, (s) => { h = s; });
   const all = bots(channel, n);
   const t0 = Date.now();
   while (now().game.players.length < n && Date.now() - t0 < 20_000) await wait(50);
