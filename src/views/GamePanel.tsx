@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { QuestionWords } from '../components/Question';
 import { BUZZER_WORDS, pointsFor, type View } from '../lib/game';
 import { games, type Seat } from '../lib/gameServer';
 
@@ -121,7 +122,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, mayPick, onT
           {!shown && <p className="question">{q.picture ? 'Get ready: a picture' : q.sound ? 'Get ready to listen' : 'Get ready'}</p>}
           {/* Loaded while everyone waits, so it is there when the question opens. */}
           {q.picture && <div hidden={!shown}><Picture key={view.asked} seat={seat} picture={q.picture} alt={q.pictureAlt} /></div>}
-          {shown && <p className={`question${q.text.length > 90 ? ' long' : ''}`}>{q.text}</p>}
+          {shown && <p className={`question${q.text.length > 90 ? ' long' : ''}`}><QuestionWords text={q.text} /></p>}
         </>
       )}
       {view.phase === 'ask' && buzzer()}

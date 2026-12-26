@@ -311,7 +311,14 @@
       loadPicture(q.picture, function (address) { img.src = address; });
       add(box, img);
     }
-    return add(box, el('p', 'question' + (small || q.picture ? ' short' : q.text.length > 90 ? ' long' : ''), q.text));
+    // Letters joined by no-break spaces are a word scramble. src/components/Question.tsx has the same test.
+    var scramble = /^(.*:) ([A-Z](?:\u00a0[A-Z])+)$/.exec(q.text);
+    add(box, el('p', 'question' + (small || q.picture ? ' short' : q.text.length > 90 ? ' long' : ''), scramble ? scramble[1] : q.text));
+    if (scramble) {
+      var tiles = add(box, el('p', 'tiles')).lastChild;
+      scramble[2].split('\u00a0').forEach(function (letter) { add(tiles, el('span', '', letter)); });
+    }
+    return box;
   }
   function answerBlock() {
     var a = view.answer, box = add(el('div'), el('p', 'answer', a.answer));
