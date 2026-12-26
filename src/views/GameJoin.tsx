@@ -1,0 +1,72 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { guestRoom, type GuestRoom, type GuestState } from '../lib/gameRoom';
+import { cleanCode, games, type Seat } from '../lib/gameServer';
+import GamePanel, { Scores, useScreenOn } from './GamePanel';
+
+const SEAT_KEY = 'retrivia.game.seat';
+interface Saved { seat: Seat; name: string }
+const read = (): Saved | null => { try { return JSON.parse(localStorage.getItem(SEAT_KEY) ?? 'null'); } catch { return null; } };
+const write = (s: Saved | null) => { try { if (s) localStorage.setItem(SEAT_KEY, JSON.stringify(s)); else localStorage.removeItem(SEAT_KEY); } catch { /* only a reload is affected */ } };
+
+/** Joining a game with its code and a name. No account is needed. */
+export default function GameJoin({ code: given }: { code: string }) {
+  const [saved, setSaved] = useState<Saved | null>(() => { const s = read(); return s && (!given || s.seat.code === given) ? s : null; });
+  const [code, setCode] = useState(given);
+  const [name, setName] = useState(() => read()?.name ?? '');
+  const [problem, setProblem] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const leave = useCallback((why: string) => { write(null); setSaved(null); setProblem(why); }, []);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true); setProblem('');
+    try {
+      const next = { seat: await games.join(cleanCode(code)), name: name.trim() };
+      write(next); setSaved(next);
+    } catch (err) { setProblem(err instanceof Error ? err.message : 'Something went wrong. Try again.'); } finally { setBusy(false); }
+  }
+
+  if (saved) return <Playing key={saved.seat.seat} saved={saved} onLeave={leave} />;
+  return (
+    <form className="panel" onSubmit={submit}>
+      <h2>Join a game</h2>
+      <label htmlFor="join-code">Code<input type="text" id="join-code" required autoComplete="off" autoCapitalize="characters" maxLength={16} value={code} onChange={(e) => setCode(e.target.value)} /></label>
+      <label htmlFor="join-name">Your name<input type="text" id="join-name" required autoComplete="nickname" maxLength={16} value={name} onChange={(e) => setName(e.target.value)} /></label>
+      <div className="row"><button className="btn primary" type="submit" disabled={busy || !cleanCode(code) || !name.trim()}>Join</button></div>
+      {problem && <p className="msg err" role="alert">{problem}</p>}
+      <p>On a TV or laptop that everyone can see, open <a href="/tv.html">the TV screen</a> instead.</p>
+    </form>
+  );
+}
+
+function Playing({ saved, onLeave }: { saved: Saved; onLeave: (why: string) => void }) {
+  const [state, setState] = useState<GuestState | null>(null);
+  const room = useRef<GuestRoom | null>(null);
+  const { seat, name } = saved;
+  useScreenOn();
+
+  useEffect(() => {
+    const r = guestRoom(games.open, seat.channel, { id: seat.player, name }, () => games.channel(seat), (s) => { if (s) setState(s); else onLeave('That game is over, or the game master removed you.'); });
+    room.current = r;
+    const wake = () => { if (document.visibilityState === 'visible') r.wake(); else r.sleep(); };
+    document.addEventListener('visibilitychange', wake);
+    window.addEventListener('online', wake);
+    return () => { document.removeEventListener('visibilitychange', wake); window.removeEventListener('online', wake); r.close(); };
+  }, [seat, name, onLeave]);
+
+  const view = state?.view;
+  const inGame = view?.players.some((p) => p.id === seat.player);
+  return (
+    <main className="stack">
+      {(!state?.live || !view || !inGame) && <p className="notice" role="status">{view && !inGame ? 'Letting you in…' : 'Waiting for the game master’s phone. Is its screen on?'}</p>}
+      {view && inGame && (
+        <>
+          <GamePanel view={view} me={seat.player} seat={seat} offset={state.offset} tapped={state.tapped === view.turn} mayPick={false} onTap={(at) => room.current?.tap(at)} onPick={(row, level) => room.current?.pick(row, level)} />
+          <section className="panel"><Scores view={view} me={seat.player} /></section>
+        </>
+      )}
+      <button className="link" type="button" onClick={() => onLeave('')}>Leave this game</button>
+    </main>
+  );
+}

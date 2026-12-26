@@ -195,6 +195,9 @@ export default function Play({ data }: { data: AppData }) {
   if (!round) {
     return (
       <main className="panel">
+        <h2>Play together</h2>
+        <p>One person runs a buzzer game and everyone joins from their phone.</p>
+        <div className="row"><a className="btn primary" href="#game">Start a game</a><a className="btn quiet" href="#join">Join a game</a></div>
         <h2>Play a round</h2>
         <p>Random questions from every public deck. Choose what you want to be asked, or leave everything unselected for a mix.</p>
         <fieldset className="picks">

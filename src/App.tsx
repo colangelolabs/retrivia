@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Logo } from './Logo';
 import { buildQueue, streakOf } from './lib/srs';
 import { store } from './lib/store';
 import type { Card, Deck, Progress, User } from './lib/types';
 import Add from './views/Add';
 import Community from './views/Community';
 import Decks from './views/Decks';
+import GameHost from './views/GameHost';
+import GameJoin from './views/GameJoin';
 import Play from './views/Play';
 import Privacy from './views/Privacy';
 import Review from './views/Review';
@@ -21,6 +24,12 @@ type Page = (typeof PAGES)[number];
 function currentPage(): Page | null {
   const h = window.location.hash.slice(1);
   return PAGES.find((p) => p === h) ?? null;
+}
+
+/** A hosted game has its own screens: "#game" runs one, "#join" or "#join-<code>" joins one. */
+function currentGame(): { hosting: boolean; code: string } | null {
+  const m = /^#(game|join)(?:-([A-Za-z0-9]+))?$/.exec(window.location.hash);
+  return m && { hosting: m[1] === 'game', code: (m[2] ?? '').toUpperCase() };
 }
 
 function currentView(): View {
@@ -45,6 +54,7 @@ export interface AppData {
 export default function App() {
   const [view, setView] = useState<View>(currentView);
   const [page, setPage] = useState(currentPage);
+  const [game, setGame] = useState(currentGame);
   const [user, setUser] = useState<User | null>(null);
   const [decks, setDecks] = useState<Deck[]>([]);
   const [cards, setCards] = useState<Card[]>([]);
@@ -84,7 +94,7 @@ export default function App() {
   }, [reload]);
 
   useEffect(() => {
-    const onHash = () => { setView(currentView()); setPage(currentPage()); };
+    const onHash = () => { setView(currentView()); setPage(currentPage()); setGame(currentGame()); };
     window.addEventListener('hashchange', onHash);
     const tick = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => { window.removeEventListener('hashchange', onHash); window.clearInterval(tick); };
@@ -99,6 +109,16 @@ export default function App() {
   const { queue, waitingNew } = useMemo(() => buildQueue(cards, progress, now), [cards, progress, now]);
   const longTerm = cards.filter((c) => (progress[c.id]?.interval ?? 0) >= 30).length;
   const signedOut = store.mode === 'cloud' && loaded && !user;
+
+  if (game) {
+    return (
+      <div className="wrap playing">
+        <header className="top"><h1 className="brand"><Logo /></h1><a href="#play">Back to the app</a></header>
+        {error && <p className="notice warn" role="alert">{error}</p>}
+        {!game.hosting ? <GameJoin key={game.code} code={game.code} /> : !loaded ? <p className="empty">Loading…</p> : signedOut ? <SignIn report={report} /> : <GameHost report={report} />}
+      </div>
+    );
+  }
 
   return (
     <div className="wrap">
@@ -120,7 +140,10 @@ export default function App() {
       ) : !loaded ? (
         <p className="empty">Loading your cards…</p>
       ) : signedOut ? (
-        <SignIn report={report} />
+        <>
+          <p className="notice">Have a code for a game? <a href="#join">Join it</a>, no account needed.</p>
+          <SignIn report={report} />
+        </>
       ) : (
         <>
           <section className="stats" aria-label="Your deck">

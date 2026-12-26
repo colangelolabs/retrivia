@@ -57,6 +57,11 @@ The privacy page names retrivia.app, Cloudflare and Supabase. If you run a copy 
 | `src/lib/localStore.ts` | `Store` backed by localStorage, for running without a backend. |
 | `src/views/` | One file per tab: Review, Play, Add, Decks, Community, You. `Privacy.tsx` is the privacy notice, linked from every screen's footer. |
 | `src/lib/subjects.ts` | The subject list and difficulty levels. |
+| `src/lib/game.ts` | The rules of a hosted buzzer game. Pure functions, covered by `npm test`, as are the next two. |
+| `src/lib/gameSetup.ts` | The settings a host chooses, and the dealing of a board from them. |
+| `src/lib/gameRoom.ts` | Keeps the host's device and the players' phones in step. |
+| `src/lib/gameServer.ts` | Getting into a game with its code, and the connection between devices. |
+| `tv.html`, `public/tv.js` | The TV screen of a hosted game, kept apart from the app so that an old TV browser can run it. |
 | `src/lib/images.ts` | Turns a card's picture key (such as `flag:fr`) into an image. |
 | `supabase/seed/` | SQL that loads the built-in library: Open Trivia Database and flags. |
 | `supabase/schema.sql` | Tables, row-level security policies and the database functions. |
@@ -93,6 +98,8 @@ listed in `src/lib/subjects.ts`), a difficulty from 1 to 3, a source and a licen
   subject (video games) does not crowd out the rest.
 - **Pictures.** A card can carry a picture key in `image`. Only `flag:<country code>` exists so
   far, drawn from the `flag-icons` package. Users cannot set it yet.
+- **Word scrambles.** A question that ends in a colon, a space and capitals joined by no-break
+  spaces (U+00A0) shows those letters as tiles.
 
 Open Trivia Database questions are licensed CC BY-SA 4.0. That allows commercial use, but it
 requires credit (given on the credits page, linked from every screen's footer) and requires that those
@@ -119,6 +126,43 @@ this feeds the leaderboard.
 
 Only Play is recorded. Reviews keep each card's current schedule and a daily count, not a
 history of every review.
+
+### Hosted games
+
+One person signs in, starts a game from the Play tab and chooses its code. Everyone else joins from
+their phone at `#join` with that code and a name, and a TV or laptop shows the board at `/tv`. The
+host can play too.
+
+- **The host's device runs the game.** It holds the questions and answers, and sends the others only
+  what they may see: the answer goes out when the host shows it. The game is kept in the host's
+  browser, so a reload carries on where it was.
+- **Who buzzed first** goes by when the buzzer was pressed. Each phone works out the difference
+  between its clock and the host's, a question opens on every screen at the same moment, and the
+  host waits half a second after the first press arrives before naming anyone (`SETTLE_MS` in
+  `src/lib/game.ts`).
+- **When the time to answer runs out** the screens say so and nothing else happens: only the host
+  decides whether an answer was right.
+- **Checking an answer.** The host can type what the player said, and the phone says right, close or no
+  match without showing the answer, because the host may be playing. It is only advice
+  (`src/lib/heard.ts`), and what is typed stays on the host's device.
+- **After a miss** the buzzers open again for everyone who has
+  not yet had a go.
+- **Every buzzer's state** (ready, buzzed first, too late, missed, not connected) is worked out on the
+  host's device and shown under each name on the TV and the phones.
+- **Getting in.** The database checks the code and hands out a Realtime channel name nobody can
+  guess. A code works until the host ends the game or for 12 hours, 20 wrong codes from one network
+  stop it for ten minutes, and the host can lock the game. Removing a player moves the game to a new
+  channel. Someone already in the game could still send false messages to it, such as a buzz in
+  another player's name: the protection is against people who are not in it.
+- **Where the questions come from.** A host mixes regular questions, library decks and packs made for
+  games. Those packs are rows in `game_packs`, with pictures and sounds in `game_media`, which can be
+  read only from inside a game. A pack with a `host_id` is kept to that account, which fills it from a
+  file on the setup screen; adding the row itself is done in the database.
+- `supabase/tests/games.sql` checks all of these access rules and rolls itself back.
+- With no Supabase project a game runs between the tabs of one browser, with a few sample questions.
+
+`public/tv.js` is served as written, in ES5 with no libraries: many TVs have a browser that is years
+behind. Its opening screen can check whether the TV shows pictures, plays sound and reaches the server.
 
 ### Typed answers
 
@@ -187,7 +231,7 @@ remain.
 - Following people; the leaderboard is global.
 - Drafting cards from pasted notes with an AI model (needs a server-side API key).
 - Copying a public deck to edit your own version.
-- Playing against other people, remotely or in the same room.
+- Playing against other people without a host.
 - Map questions (find a country) and typeset maths. Numeric answers already work.
 - Letting users attach their own pictures, which needs image storage and moderation.
 - A server-side duplicate check. Today the check runs in the app, so it guides honest users
