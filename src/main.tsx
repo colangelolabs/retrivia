@@ -4,7 +4,9 @@ import App from './App';
 import './styles.css';
 import './views/game.css';
 
-createRoot(document.getElementById('root')!).render(
+const crowd = /^#(bots|bench)-?([A-Z0-9]*)-?(\d*)$/.exec(window.location.hash);
+if (crowd) void import('./trialCrowd').then((c) => (crowd[1] === 'bots' ? c.joinBots(crowd[2], Number(crowd[3])) : c.bench(Number(crowd[2]) || 12)));
+else createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
   </StrictMode>,

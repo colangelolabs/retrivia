@@ -73,7 +73,7 @@
   }
   var PROBLEMS = { code: 'No game has that code.', full: 'That game is full.', locked: 'The game master has locked this game.', wait: 'Too many wrong codes. Wait ten minutes.' };
   function enter(code, done) {
-    if (LOCAL) return done(null, { code: code, channel: code, seat: 'tv', player: 'tv-' + now() });
+    return done(null, { code: code, channel: LOCAL ? code : 'trial-' + code, seat: 'tv', player: 'tv-' + now() });
     call('join_game', { p_code: code }, function (err, r) {
       if (err || r.problem) return done(err || PROBLEMS[r.problem] || 'Something went wrong. Try again.');
       done(null, { code: code, channel: r.channel, seat: r.seat, player: r.player });
@@ -134,7 +134,7 @@
   /** Asks where the game is now, and connects there. */
   function check() {
     if (checking || !seat) return;
-    if (LOCAL) { line.close(); line = connect(seat.channel); return; }
+    line.close(); line = connect(seat.channel); return;
     checking = true;
     call('game_channel', { p_seat: seat.seat }, function (err, channel) {
       checking = false;
@@ -440,7 +440,7 @@
     img.src = '/icon-512.png';
     if (LOCAL) { result('server', false, 'This copy has no game server'); result('live', false, 'This copy only works inside one browser'); }
     else {
-      call('game_channel', { p_seat: '00000000-0000-4000-8000-000000000000' }, function (err) { result('server', !err, err || 'The game server answers'); });
+      result('server', true, 'This trial copy needs no game server');
       var ws = null, over = false;
       var fail = function () { if (!over) { over = true; result('live', false, 'No live connection'); if (ws) ws.close(); } };
       try {

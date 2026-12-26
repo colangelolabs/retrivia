@@ -141,9 +141,10 @@ export function localGames(): GameServer {
   };
 }
 
-const socketTo = (p: { url: string; key: string }) => () => new RealtimeClient(`${p.url.replace(/^http/, 'ws')}/realtime/v1`, { params: { apikey: p.key }, heartbeatIntervalMs: 10_000 });
+export const socketTo = (p: { url: string; key: string }) => () => new RealtimeClient(`${p.url.replace(/^http/, 'ws')}/realtime/v1`, { params: { apikey: p.key }, heartbeatIntervalMs: 10_000 });
 
 /** Signed in, it acts as that user, which starting a game needs. Its own sign-in handling stays off. */
 export const games: GameServer = project
-  ? supabaseGames(createClient(project.url, project.key, { accessToken: () => store.accessToken() }), socketTo(project))
+  // The trial copy does not check codes, because the database does not know about games yet. Not for merging.
+  ? { ...localGames(), open: supabaseGames(createClient(project.url, project.key, { accessToken: () => store.accessToken() }), socketTo(project)).open, start: async (code) => ({ code, channel: `trial-${code}`, seat: crypto.randomUUID(), player: crypto.randomUUID() }), join: async (code) => ({ code, channel: `trial-${code}`, seat: crypto.randomUUID(), player: crypto.randomUUID() }) }
   : localGames();

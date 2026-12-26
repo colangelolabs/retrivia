@@ -7,7 +7,10 @@ const q = (row: string, level: number, text: string, answer: string, more: Parti
   id: `sample-${made++}`, row, level, text, answer, also: [], note: '', picture: null, pictureAlt: '', sound: null, credit: '', ...more,
 });
 
+// Trial copy only: just the emoji samples and one drawn picture.
 export const SAMPLE_QUESTIONS: Question[] = [
+  q('Rebus puzzles', 1, 'What common phrase does this picture show?', 'Sample over picture', { picture: '/sample-words.webp', pictureAlt: 'A word puzzle' }),
+  q('Rebus puzzles', 2, 'What common phrase does this picture show?', 'Sample over picture', { picture: '/sample-words.webp', pictureAlt: 'A word puzzle' }),
   q('Animals', 1, 'What is a baby cat called?', 'A kitten'),
   q('Animals', 1, 'Which animal is known for its black and white stripes and looks like a horse?', 'A zebra'),
   q('Animals', 2, 'How many legs does a spider have?', 'Eight'),
@@ -34,4 +37,4 @@ export const SAMPLE_QUESTIONS: Question[] = [
   q('Look and listen', 1, 'Which nursery rhyme is this?', 'Twinkle, Twinkle, Little Star', { sound: '/tv-test.wav', also: ['Baa, Baa, Black Sheep', 'The alphabet song'], note: 'All three share the tune.' }),
   q('Look and listen', 2, 'Which country has this flag?', 'Brazil', { picture: resolveImage('flag:br'), pictureAlt: 'A flag' }),
   q('Look and listen', 3, 'Which country has this flag, the only one that is not a rectangle?', 'Nepal', { picture: resolveImage('flag:np'), pictureAlt: 'A flag' }),
-];
+].filter((x) => x.row === 'Emoji puzzles' || x.row === 'Rebus puzzles');
