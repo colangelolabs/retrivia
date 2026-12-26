@@ -295,7 +295,7 @@
   function board() {
     var t = el('table');
     view.board.forEach(function (r) {
-      var tr = add(el('tr'), el('th', '', r.row));
+      var tr = add(el('tr'), el('th', r.row.length > 24 ? 'long' : '', r.row));
       r.left.forEach(function (n, i) { add(tr, el('td', n ? '' : 'none', (i + 1) * 100)); });
       add(t, tr);
     });
@@ -311,7 +311,14 @@
       loadPicture(q.picture, function (address) { img.src = address; });
       add(box, img);
     }
-    return add(box, el('p', 'question' + (small || q.picture ? ' short' : q.text.length > 90 ? ' long' : ''), q.text));
+    // Letters joined by no-break spaces are a word scramble. src/components/Question.tsx has the same test.
+    var scramble = /^(.*:) ([A-Z](?:\u00a0[A-Z])+)$/.exec(q.text);
+    add(box, el('p', 'question' + (small || q.picture ? ' short' : q.text.length > 90 ? ' long' : ''), scramble ? scramble[1] : q.text));
+    if (scramble) {
+      var tiles = add(box, el('p', 'tiles')).lastChild;
+      scramble[2].split('\u00a0').forEach(function (letter) { add(tiles, el('span', '', letter)); });
+    }
+    return box;
   }
   function answerBlock() {
     var a = view.answer, box = add(el('div'), el('p', 'answer', a.answer));
