@@ -28,6 +28,8 @@ export function joinBots(code: string, n: number) {
     const v = all[0].state?.view;
     if (!v || v.phase !== 'ask' || v.turn === turn || v.up) return;
     turn = v.turn;
+    const unit = v.question?.unit;
+    if (unit) { for (const b of all) setTimeout(() => b.room.guess(unit === 'year' ? 1800 + Math.floor(Math.random() * 226) : Math.floor(10 ** (1 + Math.random() * 7))), Math.max(0, v.openAt - Date.now()) + 1500 + Math.random() * 5000); return; }
     for (const b of all) if (Math.random() < 0.34) setTimeout(() => b.room.tap(Date.now()), Math.max(0, v.openAt - Date.now()) + 2500 + Math.random() * 1500);
   }, 50);
 }
@@ -37,7 +39,7 @@ export async function bench(n: number) {
   const channel = `trial-bench-${Math.random()}`;
   let h: HostState | null = null;
   const now = () => h as HostState;
-  const host = hostRoom(connection(), channel, newGame('Bench', SAMPLE_QUESTIONS, { losePoints: false, answerMs: 5000 }), null, (s) => { h = s; });
+  const host = hostRoom(connection(), channel, newGame('Bench', SAMPLE_QUESTIONS.filter((q) => !q.closest), { losePoints: false, answerMs: 5000 }), null, (s) => { h = s; });
   const all = bots(channel, n);
   const t0 = Date.now();
   while (now().game.players.length < n && Date.now() - t0 < 20_000) await wait(50);
