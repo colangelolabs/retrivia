@@ -39,7 +39,7 @@ function addPhone(i: number, skew: number, wire: Phone['wire'], channel = 'c1', 
   return phone;
 }
 const hostWire = { delay: () => 20 + random() * 20, cut: false };
-function openHost(game: Game) { host = hostRoom(network(hostWire), 'c1', game, (s) => { hostNow = s; }); }
+function openHost(game: Game) { host = hostRoom(network(hostWire), 'c1', game, null, (s) => { hostNow = s; }); }
 /** Whoever's turn it is chooses. */
 const choose = () => phones.find((p) => p.id === hostNow.game.picker)!.room.pick('Row', 1);
 const run = async (ms: number) => { for (let t = 0; t < ms; t += 5) { vi.advanceTimersByTime(5); await Promise.resolve(); } };
@@ -146,11 +146,21 @@ describe('a phone that comes and goes', () => {
     await run(AWAY_MS + BEAT_MS);
     expect(shown()).toEqual({ p1: 'ready', p2: 'away' });
   });
+  it('is shown as not connected when it left before the host reloaded', async () => {
+    const saved = JSON.parse(JSON.stringify(hostNow.game)) as Game;
+    host.close();
+    phones[1].wire.cut = true;
+    openHost(saved);
+    await run(3000);
+    expect(shown()).toEqual({ p1: 'ready', p2: 'ready' });
+    await run(AWAY_MS + BEAT_MS);
+    expect(shown()).toEqual({ p1: 'ready', p2: 'away' });
+  });
   it('still buzzes when no clock reading ever came back', async () => {
     host.close();
     const pongless: OpenLink = (channel, onMessage, onUp) => { const l = network(hostWire)(channel, onMessage, onUp); return { ...l, send: (m) => { if (m.t !== 'pong') l.send(m); } }; };
     wires = []; phones.forEach((p) => p.room.close()); phones = [];
-    host = hostRoom(pongless, 'c1', newGame('Test', [q('a', 1)], RULES), (s) => { hostNow = s; });
+    host = hostRoom(pongless, 'c1', newGame('Test', [q('a', 1)], RULES), null, (s) => { hostNow = s; });
     addPhone(3, -3_600_000, { delay: () => 30 });
     await run(3000);
     host.act((g) => start(g, () => 0));
