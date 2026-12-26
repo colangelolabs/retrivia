@@ -122,5 +122,6 @@ export function localGames(): GameServer {
 
 /** Signed in, it acts as that user, which starting a game needs. Its own sign-in handling stays off. */
 export const games: GameServer = project
-  ? supabaseGames(createClient(project.url, project.key, { accessToken: () => store.accessToken() }))
+  // The trial copy does not check codes, because the database does not know about games yet. Not for merging.
+  ? { ...localGames(), open: supabaseGames(createClient(project.url, project.key, { accessToken: () => store.accessToken() })).open, start: async (code) => ({ code, channel: `trial-${code}`, seat: crypto.randomUUID(), player: crypto.randomUUID() }), join: async (code) => ({ code, channel: `trial-${code}`, seat: crypto.randomUUID(), player: crypto.randomUUID() }) }
   : localGames();
