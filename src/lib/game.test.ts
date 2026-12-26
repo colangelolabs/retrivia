@@ -135,6 +135,12 @@ describe('marking', () => {
     expect(changed.picker).toBe('ben');
     expect(setMark(changed, 'ann', 'right')).toEqual(g);
   });
+  it('gives half the points for half an answer, and the next choice', () => {
+    const g = judge(shown({ ...RULES, losePoints: true }), 'half');
+    expect(scores(g).Ann).toBe(150);
+    expect(g).toMatchObject({ phase: 'pick', picker: 'ann' });
+    expect(scores(setMark(g, 'ann', 'right')).Ann).toBe(300);
+  });
   it('carries on when the player who is up, or being marked, is removed', () => {
     expect(remove(buzzed(['ann']), 'ann', SETTLED)).toMatchObject({ phase: 'ask', up: null, turn: 2, marks: {} });
     const g = remove(shown(), 'ann', SETTLED);
@@ -148,8 +154,8 @@ describe('what players are sent', () => {
     for (const g of [started(), asked(), buzzed(['ann']), endGo(buzzed(['ann']), SETTLED)]) expect(JSON.stringify(viewOf(g))).not.toMatch(/SECRET|ALSO|NOTE|CREDIT/);
   });
   it('never holds which video a tune comes from', () => {
-    const g = pick(start(join(newGame('Test', [q('a', 'Songs', 1, { clip: { video: 'SECRET-video', start: 0 } })], RULES), 'ann', 'Ann'), () => 0), 'Songs', 1, T);
-    for (const x of [g, reveal(g)]) expect(JSON.stringify(viewOf(x))).not.toContain('SECRET-video');
+    const g = pick(start(join(newGame('Test', [q('a', 'Songs', 1, { artist: 'SECRET-artist', clip: { video: 'SECRET-video', start: 0 } })], RULES), 'ann', 'Ann'), () => 0), 'Songs', 1, T);
+    for (const x of [g, reveal(g)]) expect(JSON.stringify(viewOf(x))).not.toMatch(/SECRET-(video|artist)/);
   });
   it('holds only the current answer afterwards', () => {
     const sent = JSON.stringify(viewOf(reveal(asked())));

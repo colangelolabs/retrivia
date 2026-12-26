@@ -230,7 +230,7 @@
   function placeOf(list, i) { while (i && list[i - 1].score === list[i].score) i--; return i + 1; }
   function ranked() { return view.players.slice().sort(function (a, b) { return b.score - a.score; }); }
   // The same words as BUZZER_WORDS in src/lib/game.ts. Each state is also a class on the player's card.
-  var STATES = { ready: 'Ready', buzzed: 'Buzzed', first: 'Buzzed first', beaten: 'Too late', right: 'Right', wrong: 'Missed', away: 'Offline', idle: '' };
+  var STATES = { ready: 'Ready', buzzed: 'Buzzed', first: 'Buzzed first', beaten: 'Too late', right: 'Right', half: 'Half right', wrong: 'Missed', away: 'Offline', idle: '' };
   var COLORS = 12; // k0 to k11 in tv.css, in the order of PLAYER_COLORS in src/views/GamePanel.tsx
   function colorOf(id) { for (var i = 0; i < view.players.length; i++) if (view.players[i].id === id) return 'k' + i % COLORS; return ''; }
 
@@ -348,9 +348,9 @@
         add(main, el('p', 'big', 'Join on your phone at ' + location.host), el('p', 'huge', seat.code), el('p', 'muted', v.players.length ? 'In so far:' : 'Nobody is in yet.'));
       } else if (v.phase === 'pick') {
         if (v.answer) add(main, answerBlock());
-        var got = v.players.filter(function (p) { return v.marks[p.id] === 'right'; })[0];
+        var got = v.players.filter(function (p) { return v.marks[p.id] === 'right' || v.marks[p.id] === 'half'; })[0];
         if (v.asked === v.total) add(main, el('p', 'big', 'That was the last question.'));
-        else add(main, el('p', 'big', (got ? got.name + ' got it, and' : nameOf(v.picker)) + (got ? ' chooses next' : ' chooses')), board());
+        else add(main, el('p', 'big', (got ? got.name + (v.marks[got.id] === 'half' ? ' got half, and' : ' got it, and') : nameOf(v.picker)) + (got ? ' chooses next' : ' chooses')), board());
       } else if (v.phase === 'ask' && waiting) {
         add(main, el('p', 'tag', v.question.row + ' · ' + v.question.level * 100), el('p', 'big', v.question.picture ? 'Get ready: a picture' : v.question.sound ? 'Get ready to listen' : 'Get ready'));
         // Fetched while everyone waits, so it is there when the question opens.

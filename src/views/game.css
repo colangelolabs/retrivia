@@ -32,7 +32,7 @@ body:has(.playing) { background: #0b0a0d; overflow-x: hidden; } /* the light aro
 .gmbar .wide { flex-basis: 100%; }
 .gmbar .heard { margin: 0; font-weight: 700; }
 .heard.right { color: var(--good); }
-.heard.close { color: var(--hard); }
+.heard.close, .heard.half { color: var(--hard); }
 .heard.wrong { color: var(--again); }
 
 .playing .qcard { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 6px 4px; }
@@ -54,6 +54,7 @@ body:has(.playing) { background: #0b0a0d; overflow-x: hidden; } /* the light aro
 .state { font-size: 14px; color: var(--muted); text-align: right; }
 .state.ready, .state.right { color: var(--good); }
 .state.buzzed, .state.first { color: var(--ink); font-weight: 700; }
+.state.half { color: var(--hard); }
 .state.wrong { color: var(--again); }
 
 /* The buzzer: a lit push button in a metal rim. wait, open, in and out are what it can look like. */
