@@ -1,12 +1,14 @@
 /* Hosted games, on the players' and the host's phones. The TV has its own page and styles (public/tv.css). */
 .game { touch-action: manipulation; }
+.panel h2 { overflow-wrap: anywhere; }
 .gamecode { font: 500 44px/1.1 var(--mono) !important; letter-spacing: 0.08em; color: var(--ink) !important; overflow-wrap: anywhere; }
-.gamepicture { display: block; width: auto; max-width: 100%; max-height: 38vh; margin: 0 auto; border: 1.5px solid var(--line); border-radius: 6px; background: #fff; }
-.buzzer { min-height: 34vh; border: 1.5px solid var(--line); border-radius: 20px; background: var(--bg); color: var(--muted); font: 700 44px/1 var(--display); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.gamepicture { display: block; width: auto; max-width: 100%; max-height: 28vh; margin: 0 auto; border: 1.5px solid var(--line); border-radius: 6px; background: #fff; }
+.gmbar { position: sticky; bottom: 8px; border-color: var(--ink); box-shadow: 0 0 0 8px var(--bg); }
+.buzzer { min-height: 30vh; border: 1.5px solid var(--line); border-radius: 20px; background: var(--bg); color: var(--muted); font: 700 44px/1 var(--display); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .buzzer.open { background: var(--again); border-color: var(--ink); color: #fff; }
 .buzzer.open:active { transform: translateY(3px); }
 .buzzer.sent { background: var(--mark); color: var(--mark-ink); }
-.upnow { min-height: 34vh; margin: 0; border: 1.5px solid var(--line); border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; font: 700 26px/1.2 var(--display); }
+.upnow { min-height: 30vh; margin: 0; border: 1.5px solid var(--line); border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; font: 700 26px/1.2 var(--display); }
 .upnow.me { background: var(--mark); color: var(--mark-ink); border-color: var(--ink); }
 .upnow b { font: 500 64px/1 var(--mono); }
 .pickrow { display: grid; grid-template-columns: 1fr repeat(3, 62px); gap: 6px; align-items: center; }
@@ -19,6 +21,9 @@
 .mixrow small { display: block; color: var(--muted); }
 .mixrow .btn { padding: 8px 0; text-align: center; }
 .mixrow output { text-align: center; font: 500 18px/1 var(--mono); }
+.mixrow .link { grid-column: 1 / -1; justify-self: start; }
+.mixrow input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.mixrow .link:focus-within { outline: 3px solid var(--easy); }
 .panel summary { cursor: pointer; font-weight: 600; }
 .panel details .stack { padding-top: 12px; }
 @media (pointer: coarse) { .wrap:has(.game) { padding-bottom: 56px; } }

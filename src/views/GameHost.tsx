@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { endGo, finish, GAME_NAME, join, judge, newGame, pick, playSound, reveal, setMark, start, tap, type Game, type Question } from '../lib/game';
+import { backIn, endGo, finish, GAME_NAME, join, judge, newGame, pick, playSound, reveal, setMark, start, tap, type Game, type Question } from '../lib/game';
 import { hostRoom, type HostRoom, type HostState } from '../lib/gameRoom';
 import { games, type Seat } from '../lib/gameServer';
 import type { GameSettings } from '../lib/gameSetup';
@@ -91,6 +91,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
     return <GameSetup again used={used} report={report} onReady={async (_, settings, questions) => { act((g) => newGame(GAME_NAME, questions, rulesOf(settings), g.players)); setSetup(false); }} />;
   }
 
+  const late = view.phase === 'ask' && !view.up && view.players.find((p) => view.marks[p.id] === 'late');
   const triedLast = view.phase === 'pick' ? view.players.filter((p) => view.marks[p.id]) : [];
   return (
     <main className="stack">
@@ -112,7 +113,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
       )}
 
       {(view.phase === 'ask' || view.phase === 'judge') && (
-        <section className="panel" aria-label="Game master">
+        <section className="panel gmbar" aria-label="Game master">
           {view.phase === 'judge' ? (
             <>
               <h2>{view.up === me ? 'Were you right? Ask the room.' : `Was ${nameOf(view.up)} right?`}</h2>
@@ -125,6 +126,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
             <div className="row">
               <button className="btn primary" type="button" onClick={() => act(reveal)}>Show the answer</button>
               {view.up && <button className="btn" type="button" onClick={() => act((g, now) => endGo(g, 'wrong', now))}>Wrong, others can buzz</button>}
+              {late && <button className="btn" type="button" onClick={() => act((g) => backIn(g, late.id))}>{late.id === me ? 'You' : late.name} answered in time</button>}
               {view.question?.sound && <button className="btn quiet" type="button" onClick={() => act(playSound)}>Play it again</button>}
             </div>
           )}

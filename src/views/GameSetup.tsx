@@ -36,6 +36,7 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
   const [code, setCode] = useState(suggestCode);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
+  const [filling, setFilling] = useState('');
   const set = (change: Partial<GameSettings>) => setSettings((s) => ({ ...s, ...change }));
 
   useEffect(() => {
@@ -66,6 +67,16 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
     return out;
   }, [counts, loaded, settings, used]);
 
+  async function fill(source: QuestionSource, file: File) {
+    setProblem(''); setFilling('Reading the file…');
+    try {
+      await source.fill!(JSON.parse(await file.text()), (done, of) => setFilling(`${source.title}: ${done} of ${of} pictures and sounds`));
+      setLoaded(({ [source.id]: _, ...rest }) => rest);
+      setSources(await games.sources());
+      setFilling('');
+    } catch (err) { setFilling(''); setProblem(`${source.title} did not load. ${err instanceof Error ? err.message : ''}`); }
+  }
+
   const take = (id: string) => Math.min(settings.mix[id] ?? 0, left[id] ?? settings.mix[id] ?? 0);
   const total = chosen.reduce((n, id) => n + take(id), 0);
   const titleOf = (id: string) => (id === REGULAR ? 'Regular questions' : sources?.find((s) => s.id === id)?.title ?? '');
@@ -74,6 +85,7 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
     const { [id]: _, ...rest } = settings.mix;
     set({ mix: next ? { ...settings.mix, [id]: next } : rest });
   };
+  const fillable = (id: string) => sources?.find((s) => s.id === id && s.fill);
   const offered = [...(sources ?? []).filter((s) => s.kind === 'pack').map((s) => s.id), REGULAR];
   const rows = [...new Set([...offered, ...chosen])];
   const more = (sources ?? []).filter((s) => !rows.includes(s.id));
@@ -112,8 +124,10 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
             <button type="button" className="btn quiet" aria-label={`Fewer from ${titleOf(id)}`} disabled={!settings.mix[id]} onClick={() => change(id, -STEP)}>−</button>
             <output>{take(id)}</output>
             <button type="button" className="btn quiet" aria-label={`More from ${titleOf(id)}`} disabled={total >= MOST || left[id] === 0 || (!settings.mix[id] && chosen.length >= MAX_SOURCES)} onClick={() => change(id, STEP)}>+</button>
+            {fillable(id) && <label className="link">{fillable(id)!.size ? 'Replace its questions from a file' : 'Load its questions from a file'}<input type="file" accept=".json,application/json" disabled={filling !== ''} onChange={(e) => { const f = e.target.files?.[0]; if (f) void fill(fillable(id)!, f); e.target.value = ''; }} /></label>}
           </div>
         ))}
+        {filling && <p role="status">{filling}</p>}
         {more.length > 0 && chosen.length < MAX_SOURCES && (
           <select aria-label="Add a pack" value="" onChange={(e) => change(e.target.value, STEP)}>
             <option value="">Add a pack…</option>

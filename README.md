@@ -147,7 +147,8 @@ host can play too.
   another player's name: the protection is against people who are not in it.
 - **Where the questions come from.** A host mixes regular questions, library decks and packs made for
   games. Those packs are rows in `game_packs`, with pictures and sounds in `game_media`, which can be
-  read only from inside a game. A pack can be kept to one account with `host_id`.
+  read only from inside a game. A pack with a `host_id` is kept to that account, which fills it from a
+  file on the setup screen; adding the row itself is done in the database.
 - `supabase/tests/games.sql` checks all of these access rules and rolls itself back.
 - With no Supabase project a game runs between the tabs of one browser, with a few sample questions.
 

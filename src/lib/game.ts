@@ -176,6 +176,13 @@ export function endGo(g: Game, mark: 'wrong' | 'late', now: number): Game {
   return g.phase === 'ask' ? { ...next, up: null, dueAt: null, turn: g.turn + 1, openAt: now + REOPEN_MS } : { ...next, phase: 'pick', up: null };
 }
 
+/** Puts a player who ran out of time back up, for an answer the host heard in time. They are not timed again. */
+export function backIn(g: Game, id: string): Game {
+  if (g.phase !== 'ask' || g.up || g.marks[id] !== 'late') return g;
+  const { [id]: _, ...marks } = g.marks;
+  return { ...g, marks, players: g.players.map((p) => (p.id === id ? { ...p, score: p.score - worth(g, 'late') } : p)), up: id, taps: [], settleAt: null };
+}
+
 /** Shows the answer. With nobody up there is nothing to mark, so the board comes back. */
 export function reveal(g: Game): Game {
   if (g.phase !== 'ask') return g;
