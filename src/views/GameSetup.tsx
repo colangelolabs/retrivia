@@ -42,7 +42,7 @@ function OwnSongs({ songs, onChange }: { songs: OwnSong[]; onChange: (songs: Own
       <div className="stack">
         <label htmlFor="song-link">Link from YouTube or YouTube Music <input type="url" id="song-link" autoComplete="off" value={link} onChange={(e) => setLink(e.target.value)} /></label>
         {link.trim() && !clip && <p className="msg err">That is not a link to a song on YouTube.</p>}
-        <div className="pair">
+        <div className="pair songpair">
           <label htmlFor="song-title">Title of the song <input type="text" id="song-title" autoComplete="off" maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
           <label htmlFor="song-start">Start at second <input type="number" id="song-start" min={0} inputMode="numeric" placeholder={String(clip?.start ?? 0)} value={start} onChange={(e) => setStart(e.target.value)} /></label>
         </div>

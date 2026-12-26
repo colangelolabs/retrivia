@@ -113,5 +113,7 @@ main:has(.tune) .push { --d: min(62vw, 26vh, 250px); }
 .mixrow .link:focus-within { outline: 3px solid var(--easy); }
 .panel summary { cursor: pointer; font-weight: 700; }
 .picks .wide { flex-basis: 100%; }
+.songpair { grid-template-columns: 1fr 120px; }
+.songpair input { width: 100%; }
 .panel details .stack { padding-top: 12px; }
 @media (pointer: coarse) { .wrap:has(.game) { padding-bottom: 56px; } }
