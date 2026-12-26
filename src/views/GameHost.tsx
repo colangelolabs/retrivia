@@ -86,7 +86,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   useScreenOn();
 
   useEffect(() => {
-    const r = hostRoom(games.open, seat.current.channel, load<Saved>(HOST_KEY, first).game, (s) => {
+    const r = hostRoom(games.open, seat.current.channel, load<Saved>(HOST_KEY, first).game, first.seat.player, (s) => {
       setState(s);
       keep(HOST_KEY, { seat: seat.current, playing: plays.current, game: s.game });
     });
