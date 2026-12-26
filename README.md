@@ -144,7 +144,7 @@ host can play too.
   decides whether an answer was right.
 - **Checking an answer.** The host can type what the player said, and the phone says right, close or no
   match without showing the answer, because the host may be playing. It is only advice
-  (`src/lib/heard.ts`), and what is typed stays on the host's device.
+  (`src/lib/heard.ts`), and what is typed stays on the host's device. A right answer counts at once; the mark can still be changed on the board.
 - **After a miss** the buzzers open again for everyone who has
   not yet had a go.
 - **Every buzzer's state** (ready, buzzed first, too late, missed, not connected) is worked out on the

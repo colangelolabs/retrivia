@@ -37,6 +37,7 @@ body:has(.playing) { background: #0b0a0d; overflow-x: hidden; } /* the light aro
 .playing .question { font-size: clamp(21px, 6vw, 28px); line-height: 1.12; letter-spacing: -0.035em; }
 .playing .question.long { font-size: clamp(18px, 4.8vw, 23px); letter-spacing: -0.02em; }
 .playing .answer { border: 0; }
+.playing .answer .result { margin: 0; font-size: 18px; font-weight: 700; }
 .playing .answer .a { font-size: 30px; font-weight: 700; line-height: 1.1; letter-spacing: -0.04em; }
 .pickrow { display: grid; grid-template-columns: 1fr repeat(3, 66px); gap: 8px; align-items: center; }
 .pickrow span { font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
