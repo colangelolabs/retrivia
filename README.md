@@ -60,6 +60,24 @@ The privacy page names retrivia.app, Cloudflare and Supabase. If you run a copy 
 | `src/lib/images.ts` | Turns a card's picture key (such as `flag:fr`) into an image. |
 | `supabase/seed/` | SQL that loads the built-in library: Open Trivia Database and flags. |
 | `supabase/schema.sql` | Tables, row-level security policies and the database functions. |
+| `src/quizzes/` | The public quiz pages: one content file each, and the code that turns them into HTML. |
+| `scripts/quizPages.ts` | The Vite plugin that writes those pages and the sitemap into the build. |
+
+### Public quiz pages
+
+Everything in the app needs an account, so search engines see only its first screen. The pages under
+`/quizzes` are for people without one. They are plain HTML written at build time by
+`scripts/quizPages.ts`, with every question and answer in the page itself; `public/quizzes/quiz.js`
+adds the scoring, the second go at missed questions and the printed answer key. Nothing a visitor
+does there is stored or sent.
+
+- **To add a quiz**, copy a content file in `src/quizzes/` and list it in `index.ts`. The address, link
+  preview, structured data and sitemap entry follow from it, and `npm test` checks them.
+- **Every question records the pages it was checked against**, and each quiz the day of the last
+  check, shown at the foot of the page. Facts that change, such as capitals, need checking again.
+- **The questions are written for these pages.** Open Trivia Database questions are CC BY-SA and would
+  bring that license with them.
+- Titles stay within 60 characters and descriptions within 160, which is about what search results show.
 
 ### Data model
 

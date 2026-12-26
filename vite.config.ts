@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
+import { quizPages } from './scripts/quizPages.ts';
 import { buildEnvProblem } from './src/lib/buildEnv.ts';
 
 // assetsInlineLimit 0 keeps flag images as separate files instead of baking them into the script.
@@ -9,5 +10,5 @@ export default defineConfig(({ command, mode }) => {
     const problem = buildEnvProblem(loadEnv(mode, '.'));
     if (problem) throw new Error(problem);
   }
-  return { plugins: [react()], build: { assetsInlineLimit: 0 } };
+  return { plugins: [react(), quizPages()], build: { assetsInlineLimit: 0 } };
 });

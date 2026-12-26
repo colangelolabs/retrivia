@@ -1,0 +1,69 @@
+
+/* The public quiz pages. They are built from the app's stylesheet above with these rules after it. */
+a.brand { color: inherit; text-decoration: none; }
+.intro { display: flex; flex-direction: column; gap: 10px; }
+.intro h1 { font: 700 clamp(30px, 8vw, 42px) / 1.05 var(--display); letter-spacing: -0.02em; margin: 6px 0 0; text-wrap: balance; }
+.intro p { margin: 0; }
+main h2 { font: 700 22px/1.2 var(--display); margin: 14px 0 0; }
+.panel h2 { margin: 0; }
+.panel p { color: var(--ink); font-size: 16px; }
+.panel a, .sources a { color: var(--easy); }
+table { border-collapse: collapse; }
+th, td { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1.5px solid var(--line); }
+th { font-size: 14px; color: var(--muted); }
+td:last-child { font: 500 15px/1.4 var(--mono); white-space: nowrap; }
+
+.tools { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--bg); padding: 10px 0; border-bottom: 1.5px solid var(--line); }
+.tools[hidden], .finish[hidden], .qcard[hidden] { display: none; }
+.tools .btn { padding: 7px 12px; font-size: 14px; }
+.score { margin: 0; flex: 1 1 100%; font: 500 14px/1.4 var(--mono); font-variant-numeric: tabular-nums; }
+.cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 22px; }
+.cards .qcard { box-shadow: none; border-color: var(--line); gap: 12px; position: relative; scroll-margin-top: 110px; }
+.cards .qcard:focus-within { border-color: var(--ink); }
+.cards .count { margin: 0; text-align: left; }
+.cards .question { font-size: clamp(20px, 5.4vw, 25px); }
+.cards .question.long { font-size: clamp(17px, 4.6vw, 20px); text-wrap: pretty; }
+.cards .choices { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.cards .choices .btn { text-align: left; }
+.cards .choices.flags { grid-template-columns: repeat(2, 1fr); }
+.btn.flag { display: flex; flex-direction: column; gap: 6px; align-items: center; padding: 10px; }
+.btn.flag img { width: 100%; height: auto; border: 1px solid var(--line); }
+.btn.right { border-color: var(--good); box-shadow: inset 0 0 0 1.5px var(--good); }
+.btn.wrong { border-color: var(--again); box-shadow: inset 0 0 0 1.5px var(--again); }
+.choices .btn:disabled { opacity: 1; }
+.choices .btn:disabled:not(.right):not(.wrong) { opacity: 0.55; }
+.cards .verdict { font-size: 18px; }
+.cards .verdict:empty { display: none; }
+summary { cursor: pointer; font-weight: 600; color: var(--easy); }
+.cards .answer { margin-top: 12px; }
+.cards .answer p { margin: 0; }
+.tip b { background: linear-gradient(transparent 58%, var(--mark-under) 58%); }
+.finish { border-color: var(--ink); box-shadow: 5px 5px 0 var(--mark); }
+.finish .btn { align-self: flex-start; }
+
+.more { display: flex; flex-direction: column; gap: 10px; }
+.quizlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.quizlist a { text-decoration: none; color: inherit; }
+.quizlist .q { font: 700 19px/1.25 var(--display); }
+.quizlist a:hover { border-color: var(--ink); }
+.sources { font-size: 14px; color: var(--muted); }
+.sources ul { columns: 2 220px; padding-left: 18px; }
+.key { display: none; }
+
+@media print {
+  :root { color-scheme: light; --bg: #fff; --surface: #fff; --ink: #000; --muted: #444; --line: #bbb; }
+  .top nav, .tools, .cards details, .cards .verdict, .finish, .more, .foot, .sources, main > .panel { display: none; }
+  .wrap { max-width: none; padding: 0; }
+  .intro p { display: none; }
+  main h2[hidden] { display: block; }
+  .cards { gap: 14px; }
+  .cards .qcard, .qcard[hidden] { display: block; border: 0; padding: 0; break-inside: avoid; }
+  .cards .count { float: left; width: 2.2em; font-size: 15px; color: inherit; }
+  .cards .question, .cards .question.long { font: 600 15px/1.35 var(--body); }
+  .cards .choices { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 4px 0 0 2.2em; }
+  .choices .btn, .choices .btn:disabled:not(.right):not(.wrong) { border: 0; padding: 0; box-shadow: none; font-weight: 400; opacity: 1; }
+  .choices .btn:not(.flag)::before { content: "\25CB\00A0"; }
+  .btn.flag img { width: 96px; }
+  .key { display: block; break-before: page; }
+  .key ol { columns: 2; }
+}
