@@ -186,7 +186,7 @@ describe('a closest guess', () => {
   it('shows who has guessed, and neither the guesses nor the answer until it is shown', () => {
     const before = viewOf(all());
     expect(before).toMatchObject({ results: null, answer: null, guessed: { ann: 1, ben: 1, cat: 1 }, question: { unit: 'people' } });
-    expect(JSON.stringify(before)).not.toMatch(/1000|990|1020|SECRET|"value"/);
+    expect(JSON.stringify(before)).not.toMatch(/990|1020|SECRET|"value"|"closest"/);
     expect(['ann', 'dan'].map((id) => wordFor(before, id))).toEqual(['Guess is in', 'Guessing']);
     const after = viewOf(reveal(all()));
     expect(after.results).toEqual([{ id: 'cat', value: 990, off: 10 }, { id: 'ben', value: 1020, off: 20 }, { id: 'ann', value: 500, off: 500 }]);

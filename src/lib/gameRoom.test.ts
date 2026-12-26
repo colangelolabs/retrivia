@@ -138,7 +138,7 @@ describe('a closest guess on lossy connections', () => {
     await run(300);
     phones[5].room.guess(101);
     await run(6000);
-    expect(Object.values(hostNow.game.guesses).map((x) => x.value)).toEqual([200, 201, 202, 203, 204, 101]);
+    expect(phones.map((p) => hostNow.game.guesses[p.id].value)).toEqual([200, 201, 202, 203, 204, 101]);
     expect(JSON.stringify(phones.map((p) => p.state!.view))).not.toMatch(/"value"|SECRET/);
     host.act(reveal);
     await run(6000);
