@@ -4,6 +4,7 @@ import { hostRoom, type HostRoom, type HostState } from '../lib/gameRoom';
 import { games, type Seat } from '../lib/gameServer';
 import type { GameSettings } from '../lib/gameSetup';
 import { soundPlayer } from '../lib/gameSound';
+import { hear, type Heard } from '../lib/heard';
 import GamePanel, { Scores, useScreenOn } from './GamePanel';
 import GameSetup from './GameSetup';
 
@@ -33,6 +34,39 @@ export default function GameHost({ report }: { report: (e: unknown) => void }) {
 
   if (!saved) return <GameSetup again={false} used={usedSet} onReady={open} report={report} />;
   return <Running key={saved.seat.seat} first={saved} used={usedSet} onAsked={asked} onEnd={end} report={report} />;
+}
+
+const HEARD: Record<Heard, string> = { right: 'That is right.', close: 'That is close. You decide.', wrong: 'No match. You can still count it.' };
+
+/**
+ * For the host while a player is up: marks them, with or without checking what they said first. The host may
+ * be playing, so a check never shows the answer, and what is typed stays on this phone.
+ */
+function Verdict({ question, name, onRight, onWrong, onReveal }: { question: Question; name: string | null; onRight: () => void; onWrong: () => void; onReveal: () => void }) {
+  const [said, setSaid] = useState('');
+  const [heard, setHeard] = useState<Heard | null>(null);
+  const field = useRef<HTMLInputElement>(null);
+  function check(e: FormEvent) {
+    e.preventDefault();
+    if (!said.trim()) return;
+    setHeard(hear(said, question));
+    // Puts the keyboard away, so the buttons are in sight.
+    field.current?.blur();
+  }
+  return (
+    <>
+      <form className="row" onSubmit={check}>
+        <input ref={field} type="text" className="grow" aria-label={name ? `What ${name} said` : 'What you said'} placeholder={name ? `What did ${name} say?` : 'What did you say?'} autoFocus autoComplete="off" autoCapitalize="none" spellCheck={false} enterKeyHint="go" maxLength={80} value={said} onChange={(e) => { setSaid(e.target.value); setHeard(null); }} />
+        <button className="btn" type="submit" disabled={!said.trim()}>Check</button>
+      </form>
+      {heard && <p className={`heard ${heard}`} role="status">{HEARD[heard]}</p>}
+      <div className="row">
+        <button className={`btn${heard === 'right' ? ' primary' : ''}`} type="button" onClick={onRight}>Right</button>
+        <button className={`btn${heard === 'wrong' ? ' primary' : ''}`} type="button" onClick={onWrong}>Wrong</button>
+        <button className="btn quiet" type="button" onClick={onReveal}>Show the answer</button>
+      </div>
+    </>
+  );
 }
 
 const rulesOf = (s: GameSettings) => ({ losePoints: s.losePoints, answerMs: s.answerSeconds * 1000 });
@@ -135,12 +169,12 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
                 <button className="btn" type="button" onClick={() => act((g) => judge(g, 'wrong'))}>Wrong</button>
               </div>
             </>
+          ) : view.up && state.game.question ? (
+            <Verdict key={view.turn} question={state.game.question} name={view.up === me ? null : nameOf(view.up)} onRight={() => act((g) => judge(reveal(g), 'right'))} onWrong={() => act((g, now) => endGo(g, now))} onReveal={() => act(reveal)} />
           ) : (
             <div className="row">
               {nobodyLeft && <h2 className="wide">Nobody is left to buzz</h2>}
               <button className="btn primary" type="button" onClick={() => act(reveal)}>Show the answer</button>
-              {view.up && <button className="btn" type="button" onClick={() => act((g) => judge(reveal(g), 'right'))}>Right</button>}
-              {view.up && <button className="btn" type="button" onClick={() => act((g, now) => endGo(g, now))}>Wrong, others can buzz</button>}
               {view.question?.sound && <button className="btn quiet" type="button" onClick={() => act(playSound)}>Play it again</button>}
             </div>
           )}
