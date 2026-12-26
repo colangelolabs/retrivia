@@ -214,6 +214,8 @@ export function setMark(g: Game, id: string, mark: Mark): Game {
 export const playSound = (g: Game): Game => (g.question?.sound ? { ...g, plays: g.plays + 1 } : g);
 
 export const finish = (g: Game): Game => ({ ...g, phase: 'over', up: null });
+/** The final scores were shown too soon. */
+export const playOn = (g: Game): Game => ({ ...g, phase: 'pick' });
 
 /** What everyone else may see now. The answer is in it only once it has been shown. */
 export function viewOf(g: Game): View {
