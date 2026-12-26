@@ -16,6 +16,7 @@
   var line = null; // the connection
   var drawn = '', notice = '', checking = false;
   var stage = null; // what stays on the page through a game: { page, main, list, flood, cards, states, up }
+  var early = null; // the next question's emojis, kept so that they are loaded when it opens
   var audio = null, playing = null, sounds = {}, pictures = {}, played = '';
 
   function meta(name) { var m = document.querySelector('meta[name="' + name + '"]'); return m ? m.getAttribute('content') || '' : ''; }
@@ -301,6 +302,24 @@
     });
     return t;
   }
+  /**
+   * A row of emojis as pictures, because an old TV may have no emojis of its own. Null for any other question.
+   * src/components/Question.tsx has the same test, and public/emoji/ a picture for each emoji in the library.
+   */
+  function emojiRow(text) {
+    var parts = /^(.*:) ((?:(?:[\ud83c-\ud83e][\udc00-\udfff]|[\u2190-\u2bff])\ufe0f?)+)$/.exec(text);
+    if (!parts) return null;
+    var row = el('p', 'emojis');
+    parts[2].match(/(?:[\ud83c-\ud83e][\udc00-\udfff]|[\u2190-\u2bff])\ufe0f?/g).forEach(function (emoji) {
+      var high = emoji.charCodeAt(0), code = high < 0xd800 ? high : (high - 0xd800) * 0x400 + emoji.charCodeAt(1) - 0xdc00 + 0x10000;
+      var img = el('img');
+      img.alt = emoji;
+      img.onerror = function () { if (img.parentNode) img.parentNode.replaceChild(el('span', '', emoji), img); };
+      img.src = '/emoji/' + code.toString(16) + '.webp';
+      add(row, img);
+    });
+    return { clue: parts[1], row: row };
+  }
   function questionBlock(small) {
     var q = view.question, box = el('div', small ? 'small' : '');
     add(box, el('p', 'tag', q.row + ' · ' + q.level * 100));
@@ -312,8 +331,9 @@
       add(box, img);
     }
     // Letters joined by no-break spaces are a word scramble. src/components/Question.tsx has the same test.
-    var scramble = /^(.*:) ([A-Z](?:\u00a0[A-Z])+)$/.exec(q.text);
-    add(box, el('p', 'question' + (small || q.picture ? ' short' : q.text.length > 90 ? ' long' : ''), scramble ? scramble[1] : q.text));
+    var emoji = emojiRow(q.text), scramble = /^(.*:) ([A-Z](?:\u00a0[A-Z])+)$/.exec(q.text);
+    add(box, el('p', 'question' + (small || q.picture ? ' short' : q.text.length > 90 ? ' long' : ''), emoji ? emoji.clue : scramble ? scramble[1] : q.text));
+    if (emoji) add(box, emoji.row);
     if (scramble) {
       var tiles = add(box, el('p', 'tiles')).lastChild;
       scramble[2].split('\u00a0').forEach(function (letter) { add(tiles, el('span', '', letter)); });
@@ -363,6 +383,7 @@
         // Fetched while everyone waits, so it is there when the question opens.
         if (v.question.sound && audio) loadSound(v.question.sound, function () {});
         if (v.question.picture) loadPicture(v.question.picture, function (address) { new Image().src = address; });
+        early = emojiRow(v.question.text);
       } else if (v.phase === 'ask') {
         add(main, questionBlock(!!v.up));
         if (v.up) add(main, bigName(nameOf(v.up)), v.dueAt ? add(el('div', 'time'), el('i')) : null, v.dueAt ? el('p', 'clock', '') : null);
