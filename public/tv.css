@@ -1,0 +1,44 @@
+/* The TV screen of a hosted game. Written for browsers from about 2016: no grid, no gap, no variables. */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #0f1626; color: #e8ecf5; font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 2.2vw; line-height: 1.25; overflow: hidden; }
+#tv { position: absolute; top: 4%; right: 4%; bottom: 4%; left: 4%; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
+h1, h2, p, ol, ul { margin: 0; padding: 0; }
+ol, ul { list-style: none; }
+h1 { font-size: 3vw; }
+h1 span { background: #806600; padding: 0 0.3vw; }
+.muted { color: #97a3bc; }
+.big { font-size: 4vw; font-weight: bold; }
+.huge { font-size: 9vw; font-weight: bold; letter-spacing: 0.6vw; line-height: 1.1; }
+.head { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; -webkit-align-items: baseline; align-items: baseline; margin-bottom: 1.5vw; -webkit-flex: none; flex: none; }
+.main { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-justify-content: center; justify-content: center; text-align: center; }
+.main > * { margin-bottom: 1.6vw; }
+
+button, input { font: inherit; color: inherit; border-radius: 1vw; border: 0.25vw solid #97a3bc; background: #182238; padding: 1vw 2vw; margin: 0 0.8vw 0.8vw 0; }
+button.go { background: #ffd23f; color: #14203a; border-color: #ffd23f; font-weight: bold; }
+button:focus, input:focus { outline: 0.6vw solid #8fb2ff; outline-offset: 0.3vw; }
+input { width: 34vw; font-size: 4vw; letter-spacing: 0.4vw; text-align: center; }
+.warn { color: #ff8a80; }
+.ok { color: #6fd3a0; }
+
+.question { font-size: 4.6vw; font-weight: bold; }
+.question.long { font-size: 3.6vw; }
+.question.short { font-size: 3.2vw; }
+.picture { display: block; margin: 0 auto 1.2vw; max-width: 100%; max-height: 38vh; background: #fff; border-radius: 0.6vw; }
+.tag { display: inline-block; background: #ffd23f; color: #14203a; font-weight: bold; padding: 0.4vw 1.2vw; border-radius: 0.5vw; }
+.up { font-size: 7vw; font-weight: bold; color: #ffd23f; line-height: 1.1; }
+.clock { font-size: 7vw; font-weight: bold; line-height: 1; }
+.answer { font-size: 5vw; font-weight: bold; color: #6fd3a0; }
+
+table { width: 100%; border-collapse: separate; border-spacing: 0.7vw; table-layout: fixed; }
+th { text-align: left; font-size: 2.4vw; width: 46%; padding: 0.6vw 1vw; }
+td { text-align: center; background: #24345c; font-weight: bold; font-size: 3vw; padding: 0.7vw; border-radius: 0.8vw; color: #ffd23f; }
+td.none { background: #141d31; color: #141d31; }
+
+.scores { -webkit-flex: none; flex: none; display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; -webkit-justify-content: center; justify-content: center; margin-top: 1vw; }
+.scores li { background: #182238; border: 0.25vw solid #2a3654; border-radius: 0.8vw; padding: 0.5vw 1.4vw; margin: 0.4vw; font-size: 2.1vw; }
+.scores li b { margin-left: 0.8vw; }
+.scores li.on { border-color: #ffd23f; }
+.scores li.out { opacity: 0.5; }
+.final li { font-size: 3.4vw; margin-bottom: 0.6vw; }
+.final li:first-child { font-size: 6vw; font-weight: bold; color: #ffd23f; }
+.sound { position: absolute; right: 0; bottom: 0; margin: 0; }

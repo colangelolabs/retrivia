@@ -34,10 +34,8 @@ that record and need weeks of data before they mean anything.
 - **Set lists.** A quiz as an ordered, curated list of questions, each
   marked as buzzer, typed, or closest-number. Replaying a past round's
   question set already exists and is most of the storage this needs.
-- **Hosted games.** The host reads questions and sees who buzzed first;
-  each player has a buzzer on their own phone; picture and closest-number
-  questions are answered silently. Uses Supabase Realtime. Open question:
-  whether guests join with only a code and a nickname or need an account.
+- **More for hosted games.** Questions everyone answers silently, such as
+  closest-number; a time limit for buzzing; teams; a QR code to join.
 - **Comparing scores with others** on the same question set. Depends on
   set lists, and on the anti-cheating work, because a browser-reported
   score cannot be ranked.

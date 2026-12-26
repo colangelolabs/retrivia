@@ -306,6 +306,150 @@ language sql stable security invoker set search_path = public, extensions as $$
   order by score desc limit 5;
 $$;
 
+-- Hosted buzzer games. The host's device runs the game and talks to the players over a Realtime
+-- channel. The database holds who may enter: a code the host chose, and a channel name nobody can
+-- guess, handed out only for the right code. Nobody can read these tables directly.
+create table public.games (
+  id uuid primary key default gen_random_uuid(),
+  -- One game at a time for each host.
+  host_id uuid not null unique references auth.users on delete cascade,
+  code text not null unique check (code ~ '^[A-Z0-9]{4,12}$'),
+  channel uuid not null default gen_random_uuid(),
+  locked boolean not null default false,
+  expires_at timestamptz not null default now() + interval '12 hours'
+);
+
+-- A device let into a game. `seat` is its secret; `player` is the id the others know it by.
+create table public.game_seats (
+  seat uuid primary key default gen_random_uuid(),
+  player uuid not null default gen_random_uuid(),
+  game_id uuid not null references public.games on delete cascade
+);
+create index game_seats_game_idx on public.game_seats (game_id);
+
+-- Codes tried in the last ten minutes, to stop guessing. `source` is a hash of a network address, or a user.
+create table public.game_code_tries (
+  source text not null,
+  at timestamptz not null default now()
+);
+create index game_code_tries_idx on public.game_code_tries (at, source);
+
+-- Sets of questions made for hosted games, which may have pictures and sounds. `questions` is an array of
+-- objects with id, row, level, text, answer, also, note, picture, pictureAlt, sound and credit.
+create table public.game_packs (
+  id text primary key check (id ~ '^[a-z0-9-]{1,40}$'),
+  title text not null check (char_length(title) between 1 and 40),
+  description text not null default '' check (char_length(description) <= 300),
+  -- The one account that may use the pack, or null for everyone signed in.
+  host_id uuid references auth.users on delete cascade,
+  questions jsonb not null check (jsonb_typeof(questions) = 'array')
+);
+
+-- A pack's pictures and sounds, base64. Read one at a time through read_game_media(), from inside a game.
+create table public.game_media (
+  id uuid primary key default gen_random_uuid(),
+  pack_id text not null references public.game_packs on delete cascade,
+  mime text not null check (mime in ('image/webp', 'image/jpeg', 'image/png', 'audio/mpeg')),
+  data text not null check (char_length(data) <= 700000)
+);
+create index game_media_pack_idx on public.game_media (pack_id);
+
+-- Counts a try at a code and says whether another is allowed: 20 in ten minutes from one source, and 300
+-- wrong codes from everywhere. The lock makes parallel requests count one after the other.
+create function public.game_code_allowed(p_source text) returns boolean
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform pg_advisory_xact_lock(hashtext('game codes'));
+  delete from public.game_code_tries where at < now() - interval '10 minutes';
+  return (select count(*) from public.game_code_tries where source = p_source) < 20
+    and (p_source like 'user:%' or (select count(*) from public.game_code_tries where source not like 'user:%') < 300);
+end $$;
+
+-- The network a signed-out request came from, hashed. A home's IPv6 addresses count as one.
+create function public.game_caller() returns text
+language plpgsql stable set search_path = '' as $$
+declare h json := nullif(current_setting('request.headers', true), '')::json; ip inet;
+begin
+  ip := trim(coalesce(h ->> 'cf-connecting-ip', split_part(h ->> 'x-forwarded-for', ',', 1)))::inet;
+  if family(ip) = 6 then ip := network(set_masklen(ip, 64)); end if;
+  return coalesce(encode(sha256(convert_to(ip::text, 'UTF8')), 'hex'), 'unknown');
+exception when others then return 'unknown';
+end $$;
+
+-- Starts a game with the host's own code, ending any game they had. A code in use is not told apart by
+-- an error, because every try is counted: a host could otherwise look for other people's codes.
+create function public.start_game(p_code text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid(); g public.games; s public.game_seats;
+begin
+  if me is null then raise exception 'Sign in to start a game.'; end if;
+  if p_code !~ '^[A-Z0-9]{4,12}$' or p_code is null then return '{"problem": "code"}'; end if;
+  if not public.game_code_allowed('user:' || me) then return '{"problem": "wait"}'; end if;
+  insert into public.game_code_tries (source) values ('user:' || me);
+  delete from public.games where expires_at < now() or host_id = me;
+  insert into public.games (host_id, code) values (me, p_code) on conflict (code) do nothing returning * into g;
+  if g.id is null then return '{"problem": "taken"}'; end if;
+  insert into public.game_seats (game_id) values (g.id) returning * into s;
+  return jsonb_build_object('channel', g.channel, 'seat', s.seat, 'player', s.player);
+end $$;
+
+-- Lets a device in for the right code. Open to signed-out visitors, so it says nothing else about any game.
+create function public.join_game(p_code text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare caller text := public.game_caller(); g public.games; s public.game_seats;
+begin
+  if not public.game_code_allowed(caller) then return '{"problem": "wait"}'; end if;
+  select * into g from public.games where code = p_code and expires_at > now();
+  if g.id is null or g.locked then
+    insert into public.game_code_tries (source) values (caller);
+    return case when g.id is null then '{"problem": "code"}' else '{"problem": "locked"}' end::jsonb;
+  end if;
+  if (select count(*) from public.game_seats where game_id = g.id) >= 40 then return '{"problem": "full"}'; end if;
+  insert into public.game_seats (game_id) values (g.id) returning * into s;
+  return jsonb_build_object('channel', g.channel, 'seat', s.seat, 'player', s.player);
+end $$;
+
+-- The channel a seat is good for, or null once the player is removed or the game is over.
+create function public.game_channel(p_seat uuid) returns uuid
+language sql stable security definer set search_path = '' as $$
+  select g.channel from public.game_seats s join public.games g on g.id = s.game_id where s.seat = p_seat and g.expires_at > now();
+$$;
+
+-- The rest act only on the caller's own game.
+
+-- Takes a player's seat away and moves the game to a new channel, which the removed device never learns.
+create function public.remove_from_game(p_player uuid) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare to_channel uuid;
+begin
+  delete from public.game_seats s using public.games g where g.id = s.game_id and g.host_id = auth.uid() and s.player = p_player;
+  update public.games set channel = gen_random_uuid() where host_id = auth.uid() returning channel into to_channel;
+  return to_channel;
+end $$;
+
+create function public.lock_game(p_locked boolean) returns void
+language sql security definer set search_path = '' as $$
+  update public.games set locked = p_locked where host_id = auth.uid();
+$$;
+
+create function public.end_game() returns void
+language sql security definer set search_path = '' as $$
+  delete from public.games where host_id = auth.uid();
+$$;
+
+-- One picture or sound as a data address, for a device with a seat in a game that is running.
+create function public.read_game_media(p_seat uuid, p_id uuid) returns text
+language sql stable security definer set search_path = '' as $$
+  select 'data:' || m.mime || ';base64,' || m.data from public.game_media m where m.id = p_id and public.game_channel(p_seat) is not null;
+$$;
+
+alter table public.games enable row level security;
+alter table public.game_seats enable row level security;
+alter table public.game_code_tries enable row level security;
+alter table public.game_packs enable row level security;
+alter table public.game_media enable row level security;
+create policy "read packs for everyone or oneself" on public.game_packs for select to authenticated using (host_id is null or host_id = auth.uid());
+
 -- Row-level security: who may see or change which rows.
 create policy "own picks" on public.card_picks for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 alter table public.profiles enable row level security;
@@ -355,7 +499,7 @@ create policy "insert answers in own rounds" on public.play_answers for insert t
   with check (user_id = auth.uid() and exists (select 1 from public.play_rounds r where r.id = round_id and r.user_id = auth.uid() and position < cardinality(r.card_ids) and r.card_ids[position + 1] = card_id));
 
 -- Privileges. New Supabase projects give the API roles nothing by default. Signed-out visitors
--- get nothing; signed-in users get only the columns the app writes, narrowed by the policies above.
+-- can call the three functions that let them into a hosted game, and get nothing else; signed-in users get only the columns the app writes, narrowed by the policies above.
 revoke all on all tables in schema public from anon, authenticated;
 grant select on public.profiles, public.review_days to authenticated;
 grant update (username) on public.profiles to authenticated;
@@ -370,5 +514,9 @@ grant select, insert (round_id, position, card_id, result, given, helped, timed_
 
 revoke execute on all functions in schema public from public, anon, authenticated;
 grant execute on function public.bank_counts(), public.delete_account(), public.play_history(integer), public.play_stats(), public.record_review(date), public.sample_cards(text[], smallint[], integer), public.similar_cards(text), public.weekly_leaderboard() to authenticated;
+grant select (id, title, description, questions) on public.game_packs to authenticated;
+grant execute on function public.start_game(text), public.remove_from_game(uuid), public.lock_game(boolean), public.end_game() to authenticated;
+-- The only functions a signed-out visitor may call.
+grant execute on function public.join_game(text), public.game_channel(uuid), public.read_game_media(uuid, uuid) to anon, authenticated;
 
 -- To add the built-in library, run supabase/seed/library.sql, then opentdb.sql, flags.sql and wikidata.sql.
