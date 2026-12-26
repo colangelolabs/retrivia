@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { QuestionWords } from '../components/Question';
 import { BUZZER_WORDS, pointsFor, type View } from '../lib/game';
 import { games, type Seat } from '../lib/gameServer';
 
@@ -76,6 +77,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, mayPick, onT
   const shown = q !== null && now >= view.showAt;
   const open = now >= view.openAt;
   const won = view.players.filter((p) => view.players.every((o) => o.score <= p.score));
+  const got = view.players.filter((p) => view.marks[p.id] === 'right');
   const seconds = view.dueAt === null ? null : Math.max(0, Math.ceil((view.dueAt - now) / 1000));
 
   // On the press itself, not the release. Pressing before the buzzers open costs half a second.
@@ -86,14 +88,17 @@ export default function GamePanel({ view, me, seat, offset, tapped, mayPick, onT
   }
   const early = now - offset < lockedUntil;
 
+  // A new question or the board is read from the top, wherever the last one was scrolled to.
+  useEffect(() => { window.scrollTo(0, 0); }, [view.phase, view.asked]);
+
   const buzzer = () => {
     if (!me) return view.up && <p className="line" role="status">{nameOf(view.up)} buzzed first{seconds !== null && (seconds ? `: ${seconds}` : '. Time’s up')}</p>;
     const heard = view.heard.includes(me);
     const canPress = !view.up && !view.marks[me] && !tapped && !heard;
     const [look, word, line, more] =
-      view.up === me ? seconds === 0 ? ['in', 'Time’s up', 'Did you get it?', 'The game master decides.'] : ['in', seconds ?? 'Go', 'You’re first. Say your answer!']
+      view.up === me ? seconds === 0 ? ['in', 'Time’s up', 'Did you get it?', mayPick ? 'Mark it below to go on.' : 'The game master decides.'] : ['in', seconds ?? 'Go', 'You’re first. Say your answer!']
       : view.up ? [view.beaten.includes(me) ? 'out' : 'wait', view.beaten.includes(me) ? 'Too late' : 'Wait', seconds === 0 ? `Time’s up for ${nameOf(view.up)}` : `${nameOf(view.up)} buzzed first`, view.beaten.includes(me) ? 'You buzzed too, just after.' : '']
-      : view.marks[me] ? ['out', 'Missed', 'You missed this one', view.players.some((p) => !view.marks[p.id]) ? 'The others can still buzz.' : 'Nobody is left to buzz.']
+      : view.marks[me] ? ['out', 'Missed', 'You missed this one', 'The others can still buzz.']
       : !canPress ? ['in', 'Buzzed', heard ? 'Checking who was first' : 'Sending it…']
       : early ? ['out', 'Too early', 'Press again when it lights up']
       : open ? ['open', 'Buzz', 'Press when you know it']
@@ -121,12 +126,13 @@ export default function GamePanel({ view, me, seat, offset, tapped, mayPick, onT
           {!shown && <p className="question">{q.picture ? 'Get ready: a picture' : q.sound ? 'Get ready to listen' : 'Get ready'}</p>}
           {/* Loaded while everyone waits, so it is there when the question opens. */}
           {q.picture && <div hidden={!shown}><Picture key={view.asked} seat={seat} picture={q.picture} alt={q.pictureAlt} /></div>}
-          {shown && <p className={`question${q.text.length > 90 ? ' long' : ''}`}>{q.text}</p>}
+          {shown && <p className={`question${q.text.length > 90 ? ' long' : ''}`}><QuestionWords text={q.text} /></p>}
         </>
       )}
       {view.phase === 'ask' && buzzer()}
       {view.answer && view.phase !== 'over' && (
         <div className="answer">
+          {view.phase === 'pick' && Object.keys(view.marks).length > 0 && <p className="result" role="status">{got.length ? `${got.map((p) => nameOf(p.id)).join(' and ')} got it: ${pointsFor(q?.level ?? 0)} points` : 'Nobody got it'}</p>}
           <p className="a">{view.answer.answer}</p>
           {view.answer.also.length > 0 && <p className="hook">Also right: {view.answer.also.join(', ')}</p>}
           {view.answer.note && <p className="hook">{view.answer.note}</p>}

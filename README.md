@@ -98,6 +98,8 @@ listed in `src/lib/subjects.ts`), a difficulty from 1 to 3, a source and a licen
   subject (video games) does not crowd out the rest.
 - **Pictures.** A card can carry a picture key in `image`. Only `flag:<country code>` exists so
   far, drawn from the `flag-icons` package. Users cannot set it yet.
+- **Word scrambles.** A question that ends in a colon, a space and capitals joined by no-break
+  spaces (U+00A0) shows those letters as tiles.
 
 Open Trivia Database questions are licensed CC BY-SA 4.0. That allows commercial use, but it
 requires credit (given on the credits page, linked from every screen's footer) and requires that those
@@ -141,8 +143,9 @@ host can play too.
 - **When the time to answer runs out** the screens say so and nothing else happens: only the host
   decides whether an answer was right.
 - **Checking an answer.** The host can type what the player said, and the phone says right, close or no
-  match without showing the answer, because the host may be playing. It is only advice
-  (`src/lib/heard.ts`), and what is typed stays on the host's device.
+  match without showing the answer, because the host may be playing. A right answer
+  counts at once, and the mark can be changed on the board; for the rest the host decides
+  (`src/lib/heard.ts`). What is typed stays on the host's device.
 - **After a miss** the buzzers open again for everyone who has
   not yet had a go.
 - **Every buzzer's state** (ready, buzzed first, too late, missed, not connected) is worked out on the

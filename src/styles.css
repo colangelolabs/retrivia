@@ -158,6 +158,8 @@ input.onpage { background: var(--surface); }
 .clock b { font-size: 15px; line-height: 1; font-variant-numeric: tabular-nums; min-width: 2ch; text-align: right; }
 .clock.low .bar span { background: var(--accent); }
 .clock.low b { color: var(--accent-text); }
+.tiles { display: flex; justify-content: center; gap: 4px; margin-top: 12px; }
+.tiles i { flex: 0 1 44px; min-width: 0; padding: 6px 0; border-radius: 8px; background: #f6f5f3; color: #100c0b; font-style: normal; text-align: center; letter-spacing: 0; box-shadow: inset 0 -3px rgba(0, 0, 0, 0.16), inset 0 0 0 1px rgba(0, 0, 0, 0.14); }
 
 @media (max-width: 520px) {
   /* Keep the answer box in the top half of a phone screen, above the keyboard. */

@@ -237,7 +237,7 @@
   /** Lays out what stays put during a game, so that a card or the color can move from one state to the next. */
   function setStage() {
     root.className = ''; root.innerHTML = '';
-    stage = { flood: el('div', 'flood'), page: el('div', 'page'), top: el('div', 'head'), main: el('div', 'main'), list: el('ul', 'scores'), cards: {}, states: '', up: null };
+    stage = { flood: el('div', 'flood'), page: el('div', 'page'), top: el('div', 'head'), main: el('div', 'main'), list: el('ul', 'scores'), cards: Object.create(null), states: '', up: null };
     add(root, stage.flood, add(stage.page, stage.top, stage.main, stage.list));
   }
   function swap(name, next) { stage.page.replaceChild(next, stage[name]); stage[name] = next; }
@@ -248,7 +248,7 @@
     var states = JSON.stringify([view.players, view.buzzers, picker, view.phase === 'over']);
     if (states === stage.states) return;
     stage.states = states;
-    var kept = {};
+    var kept = Object.create(null); // player ids come from outside, so no inherited names
     stage.list.style.display = view.phase === 'over' ? 'none' : '';
     stage.list.className = 'scores' + (view.players.length > 6 ? ' many' : '');
     ranked().forEach(function (p, i) {
@@ -295,7 +295,7 @@
   function board() {
     var t = el('table');
     view.board.forEach(function (r) {
-      var tr = add(el('tr'), el('th', '', r.row));
+      var tr = add(el('tr'), el('th', r.row.length > 24 ? 'long' : '', r.row));
       r.left.forEach(function (n, i) { add(tr, el('td', n ? '' : 'none', (i + 1) * 100)); });
       add(t, tr);
     });
@@ -311,7 +311,14 @@
       loadPicture(q.picture, function (address) { img.src = address; });
       add(box, img);
     }
-    return add(box, el('p', 'question' + (small || q.picture ? ' short' : q.text.length > 90 ? ' long' : ''), q.text));
+    // Letters joined by no-break spaces are a word scramble. src/components/Question.tsx has the same test.
+    var scramble = /^(.*:) ([A-Z](?:\u00a0[A-Z])+)$/.exec(q.text);
+    add(box, el('p', 'question' + (small || q.picture ? ' short' : q.text.length > 90 ? ' long' : ''), scramble ? scramble[1] : q.text));
+    if (scramble) {
+      var tiles = add(box, el('p', 'tiles')).lastChild;
+      scramble[2].split('\u00a0').forEach(function (letter) { add(tiles, el('span', '', letter)); });
+    }
+    return box;
   }
   function answerBlock() {
     var a = view.answer, box = add(el('div'), el('p', 'answer', a.answer));
@@ -359,7 +366,7 @@
       } else if (v.phase === 'ask') {
         add(main, questionBlock(!!v.up));
         if (v.up) add(main, bigName(nameOf(v.up)), v.dueAt ? add(el('div', 'time'), el('i')) : null, v.dueAt ? el('p', 'clock', '') : null);
-        else add(main, v.question.sound ? el('p', 'tune', soundReady() ? '' : 'The sound is off on this TV') : null, el('p', 'muted', v.players.every(function (p) { return v.marks[p.id]; }) ? 'Nobody is left to buzz' : Object.keys(v.marks).length ? 'Buzzers are open again' : 'Buzz when you know it'));
+        else add(main, v.question.sound ? el('p', 'tune', soundReady() ? '' : 'The sound is off on this TV') : null, el('p', 'muted', Object.keys(v.marks).length ? 'Buzzers are open again' : 'Buzz when you know it'));
       } else if (v.phase === 'judge') {
         add(main, questionBlock(true), answerBlock(), el('p', 'big', 'Was ' + nameOf(v.up) + ' right?'));
       } else {

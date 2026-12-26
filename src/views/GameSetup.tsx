@@ -128,12 +128,12 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
           </div>
         ))}
         {filling && <p role="status">{filling}</p>}
-        {more.length > 0 && chosen.length < MAX_SOURCES && (
-          <select aria-label="Add a pack" value="" onChange={(e) => change(e.target.value, STEP)}>
-            <option value="">Add a pack…</option>
+        {more.length > 0 && (chosen.length >= MAX_SOURCES ? <p className="msg plain">{MAX_SOURCES} is the most for one game. Take one down to 0 to add another.</p> : (
+          <select aria-label="Add a category" value="" onChange={(e) => change(e.target.value, STEP)}>
+            <option value="">Add a category…</option>
             {more.map((s) => <option key={s.id} value={s.id}>{s.title} ({s.size})</option>)}
           </select>
-        )}
+        ))}
       </fieldset>
       <fieldset className="picks">
         <legend>Difficulty</legend>

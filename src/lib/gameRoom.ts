@@ -60,14 +60,14 @@ export interface HostRoom {
   close(): void;
 }
 
-/** `now` and `onChange` are the device's clock and what to redraw with. */
-export function hostRoom(open: OpenLink, channel: string, first: Game, onChange: (s: HostState) => void, now: () => number = Date.now): HostRoom {
+/** `own` is the player on the host's own device. `now` and `onChange` are the device's clock and what to redraw with. */
+export function hostRoom(open: OpenLink, channel: string, first: Game, own: string | null, onChange: (s: HostState) => void, now: () => number = Date.now): HostRoom {
   let game = first;
   let up = false;
   let upSince = now();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let repeat: typeof timer;
-  const seen = new Map<string, number>();
+  const seen = new Map(first.players.map((p) => [p.id, now()]));
   const tvs = new Map<string, number>();
   let link = connect(channel);
 
@@ -77,8 +77,8 @@ export function hostRoom(open: OpenLink, channel: string, first: Game, onChange:
     return open(to, (m) => { if (to === channel) receive(m); }, (isUp) => { if (to !== channel) return; if (isUp !== up) upSince = now(); up = isUp; publish(); });
   }
   const recent = (m: Map<string, number>, id: string) => now() - (m.get(id) ?? 0) < AWAY_MS;
-  /** The host's own player is never heard from here, so only a player who has been counts. */
-  const isAway = (id: string) => seen.has(id) && !recent(seen, id);
+  /** The host's own player is never heard from here. */
+  const isAway = (id: string) => id !== own && !recent(seen, id);
   function publish() {
     const view = viewOf(game, game.players.map((p) => p.id).filter(isAway));
     if (up) link.send({ t: 'view', n: now(), view });
@@ -120,7 +120,12 @@ export function hostRoom(open: OpenLink, channel: string, first: Game, onChange:
     if (m.t === 'pick' && game.picker === m.id) act((g, t) => pick(g, m.row, m.level, t));
   }
 
-  function wake() { link.close(); up = false; link = connect(channel); publish(); }
+  function wake() {
+    link.close(); up = false; link = connect(channel);
+    // This device heard nobody while it slept, which says nothing about them.
+    seen.forEach((at, id) => { if (at) seen.set(id, now()); });
+    publish();
+  }
 
   const beat = setInterval(() => {
     if (!up && now() - upSince > STALE_MS) wake(); else publish();

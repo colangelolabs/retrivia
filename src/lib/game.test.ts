@@ -95,6 +95,18 @@ describe('after a miss', () => {
   it('keeps out whoever missed', () => {
     expect(tap(missed, 'ann', 2, reopened + 5, reopened + 10)).toBe(missed);
   });
+  it('shows the answer once everyone here has missed, and lets a mark be changed after', () => {
+    const alone = endGo(tick(tap(pick(start(join(newGame('', [q('a')], RULES), 'ann', 'Ann'), () => 0), 'History', 1, T), 'ann', 1, OPEN, OPEN), SETTLED), SETTLED);
+    expect(viewOf(alone)).toMatchObject({ phase: 'pick', up: null, picker: 'ann', marks: { ann: 'wrong' }, answer: { answer: 'SECRET-a' } });
+    expect(scores(setMark(alone, 'ann', 'right')).Ann).toBe(100);
+    expect(endGo(buzzed(['ann']), SETTLED, ['ben', 'cat']).phase).toBe('ask');
+    expect(endGo(buzzed(['ann']), SETTLED, ['ben', 'cat', 'dan']).phase).toBe('pick');
+  });
+  it('does not wait for the last player left once they are removed', () => {
+    const g = remove(remove(missed, 'ben', SETTLED), 'cat', SETTLED);
+    expect(g.phase).toBe('ask');
+    expect(remove(g, 'dan', SETTLED).phase).toBe('pick');
+  });
 });
 
 describe('the time to answer', () => {
