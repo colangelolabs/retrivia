@@ -110,7 +110,7 @@ td.none { opacity: 0.13; }
 .over .who { padding-top: 0; }
 .final { padding-top: 1vw; }
 .final li { display: inline-block; padding: 0.3vw 1.6vw; font-size: 2.8vw; }
-.sound { position: absolute; left: 14vw; top: 0; width: 32vw; margin: 0; padding: 0.4vw 0; font-size: 1.7vw; }
+.sound { position: absolute; left: 17vw; top: 0; width: 32vw; margin: 0; padding: 0.4vw 0; font-size: 1.7vw; }
 
 /* The players' colors, in the order they joined. */
 .k0 .cap, .k0 .side, .flood.k0 { background-color: #ff7a5c; } .k0 .wave { border-color: #ff7a5c; }
