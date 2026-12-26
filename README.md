@@ -143,8 +143,9 @@ host can play too.
 - **When the time to answer runs out** the screens say so and nothing else happens: only the host
   decides whether an answer was right.
 - **Checking an answer.** The host can type what the player said, and the phone says right, close or no
-  match without showing the answer, because the host may be playing. It is only advice
-  (`src/lib/heard.ts`), and what is typed stays on the host's device.
+  match without showing the answer, because the host may be playing. A right answer
+  counts at once, and the mark can be changed on the board; for the rest the host decides
+  (`src/lib/heard.ts`). What is typed stays on the host's device.
 - **After a miss** the buzzers open again for everyone who has
   not yet had a go.
 - **A closest guess** has no buzzers: everyone types a whole number, and the closest wins the points,

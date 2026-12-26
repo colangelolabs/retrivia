@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { endGo, goOn, guess, join, judge, LEAD_MS, MAX_PLAYERS, newGame, pick, remove, REOPEN_MS, reveal, setMark, SETTLE_MS, start, tap, tick, viewOf, wordFor, type Game, type Question } from './game';
+import { endGo, guess, join, judge, LEAD_MS, MAX_PLAYERS, newGame, pick, remove, REOPEN_MS, reveal, setMark, SETTLE_MS, start, tap, tick, toBoard, viewOf, wordFor, type Game, type Question } from './game';
 import { allowed, CLOSEST, deal, splitClosest } from './gameSetup';
 
 const q = (id: string, row = 'History', level = 1, more: Partial<Question> = {}): Question => ({
@@ -95,6 +95,18 @@ describe('after a miss', () => {
   it('keeps out whoever missed', () => {
     expect(tap(missed, 'ann', 2, reopened + 5, reopened + 10)).toBe(missed);
   });
+  it('shows the answer once everyone here has missed, and lets a mark be changed after', () => {
+    const alone = endGo(tick(tap(pick(start(join(newGame('', [q('a')], RULES), 'ann', 'Ann'), () => 0), 'History', 1, T), 'ann', 1, OPEN, OPEN), SETTLED), SETTLED);
+    expect(viewOf(alone)).toMatchObject({ phase: 'pick', up: null, picker: 'ann', marks: { ann: 'wrong' }, answer: { answer: 'SECRET-a' } });
+    expect(scores(setMark(alone, 'ann', 'right')).Ann).toBe(100);
+    expect(endGo(buzzed(['ann']), SETTLED, ['ben', 'cat']).phase).toBe('ask');
+    expect(endGo(buzzed(['ann']), SETTLED, ['ben', 'cat', 'dan']).phase).toBe('pick');
+  });
+  it('does not wait for the last player left once they are removed', () => {
+    const g = remove(remove(missed, 'ben', SETTLED), 'cat', SETTLED);
+    expect(g.phase).toBe('ask');
+    expect(remove(g, 'dan', SETTLED).phase).toBe('pick');
+  });
 });
 
 describe('the time to answer', () => {
@@ -153,7 +165,7 @@ describe('a closest guess', () => {
   const all = (rules = RULES) => type(type(type(up(rules), 'ann', 500), 'ben', 1020), 'cat', 990);
 
   it('pays only the closest, above or below, and gives them the choice', () => {
-    const g = goOn(reveal(all()));
+    const g = toBoard(reveal(all()));
     expect(scores(g)).toEqual({ Ann: 0, Ben: 0, Cat: 300, Dan: 0 });
     expect(g).toMatchObject({ phase: 'pick', picker: 'cat' });
   });
@@ -164,7 +176,7 @@ describe('a closest guess', () => {
     expect(scores(reveal(type(type(all(), 'dan', 1010), 'ann', 990, 2)))).toEqual({ Ann: 300, Ben: 0, Cat: 300, Dan: 300 });
   });
   it('pays nobody when nobody guesses, and passes the choice on', () => {
-    expect(goOn(reveal(up()))).toMatchObject({ phase: 'pick', picker: 'ben', marks: {} });
+    expect(toBoard(reveal(up()))).toMatchObject({ phase: 'pick', picker: 'ben', marks: {} });
   });
   it('keeps the last guess a player sent, whatever order they arrive in', () => {
     expect(type(type(up(), 'ann', 7, 3), 'ann', 5, 2).guesses).toEqual({ ann: { value: 7, n: 3 } });
@@ -195,7 +207,7 @@ describe('a closest guess', () => {
   it('lets the host give the points to someone else', () => {
     const g = setMark(setMark(reveal(all()), 'cat', 'wrong'), 'dan', 'right');
     expect(scores(g)).toEqual({ Ann: 0, Ben: 0, Cat: 0, Dan: 300 });
-    expect(goOn(g).picker).toBe('dan');
+    expect(toBoard(g).picker).toBe('dan');
   });
   it('forgets the guess of a player who is removed', () => {
     expect(viewOf(reveal(remove(all(), 'cat', OPEN))).results!.map((r) => r.id)).toEqual(['ben', 'ann']);
