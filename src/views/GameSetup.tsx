@@ -108,6 +108,8 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
   return (
     <form className="panel" onSubmit={submit}>
       <h2>{again ? 'Another round' : 'Start a game'}</h2>
+      {/* For the trial copy only. */}
+      <p><b>Trial copy, updated Saturday 6:40 PM.</b> A right guess counts by itself now, and a miss brings the board back when nobody else can buzz.</p>
       <p>Everyone joins on their own phone. Show the board on a TV or laptop if you have one.</p>
       {!again && (
         <div className="pair">

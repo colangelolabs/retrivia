@@ -9,15 +9,18 @@ import GamePanel, { Scores, useScreenOn } from './GamePanel';
 import GameSetup from './GameSetup';
 
 const HOST_KEY = 'retrivia.game.hosting';
-const USED_KEY = 'retrivia.game.used';
-/** The game lives here, answers included, so a reload carries on where it was. */
-interface Saved { seat: Seat; playing: boolean; game: Game }
+const USED_KEY = 'retrivia.game.used.trial2';
+/** The game lives here, answers included, so a reload carries on where it was. `at` is when it last changed. */
+interface Saved { seat: Seat; playing: boolean; game: Game; at: number }
+/** A game left open for longer than this is over, so that a new evening does not start in the last one. */
+const OLD_MS = 6 * 60 * 60 * 1000;
+const lastGame = () => { const s = load<Saved | null>(HOST_KEY, null); return s && Date.now() - s.at < OLD_MS ? s : null; };
 function load<T>(key: string, fallback: T): T { try { return JSON.parse(localStorage.getItem(key) ?? 'null') ?? fallback; } catch { return fallback; } }
 function keep(key: string, value: unknown) { try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(value)); } catch { /* only a reload is affected */ } }
 
 /** Starting and running a game. The host may play too, so the answer stays hidden here until everyone sees it. */
 export default function GameHost({ report }: { report: (e: unknown) => void }) {
-  const [saved, setSaved] = useState<Saved | null>(() => load<Saved | null>(HOST_KEY, null));
+  const [saved, setSaved] = useState<Saved | null>(lastGame);
   const [used, setUsed] = useState<string[]>(() => load<string[]>(USED_KEY, []));
   const usedSet = useMemo(() => new Set(used), [used]);
 
@@ -25,7 +28,7 @@ export default function GameHost({ report }: { report: (e: unknown) => void }) {
     const seat = await games.start(code);
     const game = newGame(GAME_NAME, questions, rulesOf(settings));
     const playing = settings.hostName.trim() !== '';
-    const next = { seat, playing, game: playing ? join(game, seat.player, settings.hostName) : game };
+    const next = { seat, playing, game: playing ? join(game, seat.player, settings.hostName) : game, at: Date.now() };
     keep(HOST_KEY, next);
     setSaved(next);
   }, []);
@@ -36,20 +39,23 @@ export default function GameHost({ report }: { report: (e: unknown) => void }) {
   return <Running key={saved.seat.seat} first={saved} used={usedSet} onAsked={asked} onEnd={end} report={report} />;
 }
 
-const HEARD: Record<Heard, string> = { right: 'That is right.', close: 'That is close. You decide.', wrong: 'No match. You can still count it.' };
+const HEARD: Record<Exclude<Heard, 'right'>, string> = { close: 'That is close. Tap Right or Wrong to go on.', wrong: 'No match. Tap Wrong to go on, or Right to count it anyway.' };
 
 /**
- * For the host while a player is up: marks them, with or without checking what they said first. The host may
- * be playing, so a check never shows the answer, and what is typed stays on this phone.
+ * For the host while a player is up: marks them, with or without checking what they said first. A right answer
+ * counts at once, and the mark can be changed on the board. The host may be playing, so any other check never
+ * shows the answer, and what is typed stays on this phone.
  */
 function Verdict({ question, name, onRight, onWrong, onReveal }: { question: Question; name: string | null; onRight: () => void; onWrong: () => void; onReveal: () => void }) {
   const [said, setSaid] = useState('');
-  const [heard, setHeard] = useState<Heard | null>(null);
+  const [heard, setHeard] = useState<Exclude<Heard, 'right'> | null>(null);
   const field = useRef<HTMLInputElement>(null);
   function check(e: FormEvent) {
     e.preventDefault();
     if (!said.trim()) return;
-    setHeard(hear(said, question));
+    const result = hear(said, question);
+    if (result === 'right') { onRight(); return; }
+    setHeard(result);
     // Puts the keyboard away, so the buttons are in sight.
     field.current?.blur();
   }
@@ -61,8 +67,8 @@ function Verdict({ question, name, onRight, onWrong, onReveal }: { question: Que
       </form>
       {heard && <p className={`heard ${heard}`} role="status">{HEARD[heard]}</p>}
       <div className="row">
-        <button className={`btn${heard === 'right' ? ' primary' : ''}`} type="button" onClick={onRight}>Right</button>
-        <button className={`btn${heard === 'wrong' ? ' primary' : ''}`} type="button" onClick={onWrong}>Wrong</button>
+        <button className={`btn${heard === 'close' ? ' primary' : ''}`} type="button" onClick={onRight}>Right</button>
+        <button className={`btn${heard ? ' primary' : ''}`} type="button" onClick={onWrong}>Wrong</button>
         <button className="btn quiet" type="button" onClick={onReveal}>Show the answer</button>
       </div>
     </>
@@ -88,7 +94,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   useEffect(() => {
     const r = hostRoom(games.open, seat.current.channel, load<Saved>(HOST_KEY, first).game, first.seat.player, (s) => {
       setState(s);
-      keep(HOST_KEY, { seat: seat.current, playing: plays.current, game: s.game });
+      keep(HOST_KEY, { seat: seat.current, playing: plays.current, game: s.game, at: Date.now() });
     });
     room.current = r;
     let hiddenAt = 0;
@@ -138,7 +144,6 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
     return <GameSetup again used={used} report={report} onReady={async (_, settings, questions) => { act((g) => newGame(GAME_NAME, questions, rulesOf(settings), g.players, g.turn)); setSetup(false); }} />;
   }
 
-  const nobodyLeft = view.phase === 'ask' && !view.up && view.players.every((p) => view.marks[p.id]);
   const triedLast = view.phase === 'pick' ? view.players.filter((p) => view.marks[p.id]) : [];
   return (
     <main className="stack">
@@ -170,10 +175,10 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
               </div>
             </>
           ) : view.up && state.game.question ? (
-            <Verdict key={view.turn} question={state.game.question} name={view.up === me ? null : nameOf(view.up)} onRight={() => act((g) => judge(reveal(g), 'right'))} onWrong={() => act((g, now) => endGo(g, now))} onReveal={() => act(reveal)} />
+            <Verdict key={view.turn} question={state.game.question} name={view.up === me ? null : nameOf(view.up)} onRight={() => act((g) => judge(reveal(g), 'right'))} onWrong={() => act((g, now) => endGo(g, now, view.players.filter((p) => view.buzzers[p.id] === 'away').map((p) => p.id)))} onReveal={() => act(reveal)} />
           ) : (
             <div className="row">
-              {nobodyLeft && <h2 className="wide">Nobody is left to buzz</h2>}
+              {Object.keys(view.marks).length > 0 && <h2 className="wide">Wait for another buzz, or show the answer to go on</h2>}
               <button className="btn primary" type="button" onClick={() => act(reveal)}>Show the answer</button>
               {view.question?.sound && <button className="btn quiet" type="button" onClick={() => act(playSound)}>Play it again</button>}
             </div>

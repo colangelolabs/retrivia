@@ -366,7 +366,7 @@
       } else if (v.phase === 'ask') {
         add(main, questionBlock(!!v.up));
         if (v.up) add(main, bigName(nameOf(v.up)), v.dueAt ? add(el('div', 'time'), el('i')) : null, v.dueAt ? el('p', 'clock', '') : null);
-        else add(main, v.question.sound ? el('p', 'tune', soundReady() ? '' : 'The sound is off on this TV') : null, el('p', 'muted', v.players.every(function (p) { return v.marks[p.id]; }) ? 'Nobody is left to buzz' : Object.keys(v.marks).length ? 'Buzzers are open again' : 'Buzz when you know it'));
+        else add(main, v.question.sound ? el('p', 'tune', soundReady() ? '' : 'The sound is off on this TV') : null, el('p', 'muted', Object.keys(v.marks).length ? 'Buzzers are open again' : 'Buzz when you know it'));
       } else if (v.phase === 'judge') {
         add(main, questionBlock(true), answerBlock(), el('p', 'big', 'Was ' + nameOf(v.up) + ' right?'));
       } else {

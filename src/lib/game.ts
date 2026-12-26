@@ -136,10 +136,10 @@ export function remove(g: Game, id: string, now: number): Game {
   const base = g.up === id ? endGo(g, now) : g;
   const { [id]: _, ...marks } = base.marks;
   const taps = base.taps.filter((t) => t.id !== id);
-  return {
+  return goOn({
     ...base, marks, taps, beaten: base.beaten.filter((p) => p !== id), settleAt: taps.length ? base.settleAt : null, players: g.players.filter((p) => p.id !== id),
     picker: base.picker !== id ? base.picker : next === id ? null : next,
-  };
+  });
 }
 
 export function start(g: Game, random: () => number = Math.random): Game {
@@ -177,11 +177,17 @@ export function tick(g: Game, now: number): Game {
 /** When tick has something to do next. */
 export const deadline = (g: Game) => (g.phase === 'ask' ? g.settleAt : null);
 
+/** Shows the answer once everyone here has missed, so that the game never waits for a press that cannot come. */
+function goOn(g: Game, away: string[] = []): Game {
+  const stuck = g.phase === 'ask' && !g.up && !g.taps.length && Object.keys(g.marks).length > 0 && g.players.every((p) => g.marks[p.id] || away.includes(p.id));
+  return stuck ? reveal(g) : g;
+}
+
 /** Marks whoever is up wrong before the answer is shown, and opens the buzzers again for everyone still in. */
-export function endGo(g: Game, now: number): Game {
+export function endGo(g: Game, now: number, away: string[] = []): Game {
   if (!g.up) return g;
   const next = setMark(g, g.up, 'wrong');
-  return g.phase === 'ask' ? { ...next, up: null, dueAt: null, beaten: [], turn: g.turn + 1, openAt: now + REOPEN_MS } : { ...next, phase: 'pick', up: null };
+  return g.phase === 'ask' ? goOn({ ...next, up: null, dueAt: null, beaten: [], turn: g.turn + 1, openAt: now + REOPEN_MS }, away) : { ...next, phase: 'pick', up: null };
 }
 
 /** Shows the answer. With nobody up there is nothing to mark, so the board comes back. */
