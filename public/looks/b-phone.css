@@ -34,7 +34,7 @@ body { font: 500 16px/1.3 "Instrument Sans", system-ui, sans-serif; color: #1214
 .board li:first-child { border-top: 0; }
 .board .n { font-weight: 700; }
 .board small { color: #565c6b; font-size: 14.5px; text-align: right; }
-.me .name { font-weight: 700; }
+li.me .name { font-weight: 700; }
 .missed small { color: #b3261e; } .first small { color: #2a35ff; font-weight: 700; }
 .missed .name, .away .name, .late .name { color: #565c6b; }
 .ready small::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #13a35b; margin-right: 7px; }

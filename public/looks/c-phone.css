@@ -22,8 +22,8 @@ body { font: 500 19px/1.2 "Barlow Condensed", "Arial Narrow", sans-serif; color:
 .chiprow { color: #a9cfc5; display: flex; gap: 12px; padding: 14px 18px 0; font-size: 20px; }
 .question { font-size: 35px; font-weight: 700; line-height: 1; margin: 4px 18px 20px; }
 .buzzer, .upnow { width: 100%; background: #ff7a62; color: #0a2422; font-size: 118px; font-weight: 700; line-height: 1; }
-.buzzer { text-transform: uppercase; box-shadow: inset 0 -10px 0 #d9543d; padding-bottom: 14px; }
-.buzzer.open:active { box-shadow: inset 0 4px 0 #d9543d; padding-bottom: 0; }
+.buzzer { text-transform: uppercase; transition: background 90ms; }
+.buzzer.open:active { background: #fff; }
 .upnow { background: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 26px 0 18px; }
 .upnow b { order: 2; font-size: 210px; line-height: 0.8; color: #c2341c; }
 .upnow span { font-size: 46px; line-height: 0.95; max-width: 4.4em; }
@@ -32,7 +32,7 @@ body { font: 500 19px/1.2 "Barlow Condensed", "Arial Narrow", sans-serif; color:
 .board li:first-child { border-top: 0; }
 .board .n { font-weight: 700; font-size: 23px; }
 .board small { color: #a9cfc5; text-align: right; font-size: 18px; }
-.me .name { font-weight: 700; color: #ff8d78; }
+li.me .name { font-weight: 700; color: #ff8d78; }
 .missed small { color: #ff9c8a; } .first small { color: #ff8d78; }
 .missed .name, .away .name, .late .name { color: #a9cfc5; }
 .ready small { color: #7ff0c0; }
