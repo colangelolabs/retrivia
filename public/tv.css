@@ -10,7 +10,7 @@ h1, p, ol, ul { margin: 0; padding: 0; }
 ol, ul { list-style: none; }
 .page { position: absolute; z-index: 2; top: 3.5%; right: 4%; bottom: 3.5%; left: 4%; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
 .head { -webkit-flex: none; flex: none; display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; font-size: 1.8vw; }
-h1 { font-size: 2vw; font-weight: 700; letter-spacing: -0.02em; }
+h1 svg { display: block; width: 14.4vw; height: 3.4vw; margin: -0.5vw 0 -0.7vw; }
 .muted { opacity: 0.66; }
 .main { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0; overflow: hidden; padding: 1vw 0 1.6vw; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-justify-content: center; justify-content: center; text-align: center; }
 .big { font-size: 4vw; font-weight: 700; letter-spacing: -0.03em; }
