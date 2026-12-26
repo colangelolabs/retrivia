@@ -14,11 +14,12 @@
 .state { font-size: 13px; font-weight: 600; color: var(--muted); text-align: right; }
 .state.ready, .state.right { color: var(--good); }
 .state.first { background: var(--mark); color: var(--mark-ink); padding: 2px 8px; border-radius: 999px; }
-.state.wrong, .state.late { color: var(--again); }
+.state.wrong { color: var(--again); }
 .gmbar .wide { flex-basis: 100%; }
 .upnow { min-height: 30vh; margin: 0; border: 1.5px solid var(--line); border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; font: 700 26px/1.2 var(--display); }
 .upnow.me { background: var(--mark); color: var(--mark-ink); border-color: var(--ink); }
 .upnow b { font: 500 64px/1 var(--mono); }
+.upnow b.timeup { font: 700 40px/1 var(--display); }
 .pickrow { display: grid; grid-template-columns: 1fr repeat(3, 62px); gap: 6px; align-items: center; }
 .pickrow span { font-weight: 600; overflow-wrap: anywhere; }
 .pickrow .btn { padding: 10px 0; text-align: center; font-family: var(--mono); }

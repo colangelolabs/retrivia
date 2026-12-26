@@ -212,7 +212,7 @@
   function nameOf(id) { for (var i = 0; i < view.players.length; i++) if (view.players[i].id === id) return view.players[i].name; return ''; }
   function ranked() { return view.players.slice().sort(function (a, b) { return b.score - a.score; }); }
   // The same words as BUZZER_WORDS in src/lib/game.ts. Each state is also a class on the player's card.
-  var STATES = { ready: 'Ready', buzzed: 'Buzzed', first: 'Buzzed first', beaten: 'Too late', right: 'Right', wrong: 'Missed', late: 'Out of time', away: 'Not connected', idle: '' };
+  var STATES = { ready: 'Ready', buzzed: 'Buzzed', first: 'Buzzed first', beaten: 'Too late', right: 'Right', wrong: 'Missed', away: 'Not connected', idle: '' };
   /** Everyone's name, score and buzzer. The order only changes with the scores, so a card stays put while they buzz. */
   function scores(picker) {
     var ul = el('ul', 'scores' + (view.players.length > 6 ? ' many' : ''));
@@ -269,7 +269,8 @@
   function draw() {
     if (!view) return;
     var v = view, waiting = v.phase === 'ask' && hostNow() < v.showAt;
-    var state = JSON.stringify([v.phase, v.players, v.picker, v.board, v.asked, v.up, v.marks, v.buzzers, waiting, v.answer && 1, live]);
+    var timeUp = v.phase === 'ask' && !!v.up && !!v.dueAt && hostNow() >= v.dueAt; // decides nothing
+    var state = JSON.stringify([v.phase, v.players, v.picker, v.board, v.asked, v.up, v.marks, v.buzzers, waiting, timeUp, v.answer && 1, live]);
     if (state !== drawn) {
       drawn = state;
       var main = el('div', 'main'), foot = scores(v.phase === 'pick' ? v.picker : null);
@@ -287,7 +288,7 @@
         if (v.question.picture) loadPicture(v.question.picture, function (address) { new Image().src = address; });
       } else if (v.phase === 'ask') {
         add(main, questionBlock(!!v.up));
-        if (v.up) add(main, add(el('p', 'up', nameOf(v.up)), v.dueAt ? el('span', 'clock', '') : null));
+        if (v.up) add(main, add(el('p', 'up', nameOf(v.up)), v.dueAt && !timeUp ? el('span', 'clock', '') : null), timeUp ? el('p', 'timeup', 'Time’s up') : null);
         else add(main, v.question.sound ? el('p', 'tune', soundReady() ? '' : 'The sound is off on this TV') : null, el('p', 'muted', v.players.every(function (p) { return v.marks[p.id]; }) ? 'Nobody is left to buzz' : Object.keys(v.marks).length ? 'Buzzers are open again' : 'Buzz when you know it'));
       } else if (v.phase === 'judge') {
         add(main, questionBlock(true), answerBlock(), el('p', 'big', 'Was ' + nameOf(v.up) + ' right?'));

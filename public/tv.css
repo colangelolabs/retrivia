@@ -28,6 +28,7 @@ input { -webkit-align-self: center; align-self: center; width: 34vw; font-size: 
 .tag { -webkit-align-self: center; align-self: center; display: inline-block; background: #ffd23f; color: #14203a; font-weight: bold; padding: 0.4vw 1.2vw; border-radius: 0.5vw; }
 .up { font-size: 7vw; font-weight: bold; color: #ffd23f; line-height: 1.1; }
 .clock { color: #e8ecf5; margin-left: 3vw; }
+.timeup { font-size: 5vw; font-weight: bold; line-height: 1.1; }
 .answer { font-size: 5vw; font-weight: bold; color: #6fd3a0; }
 
 table { width: 100%; border-collapse: separate; border-spacing: 0.7vw; table-layout: fixed; }
@@ -52,7 +53,7 @@ td.none { background: #141d31; color: #141d31; }
 .scores .first { background: #ffd23f; border-color: #ffd23f; color: #14203a; }
 .scores .beaten { border-color: #97a3bc; background: #2a3654; }
 .scores .right { background: #1f7a4d; border-color: #6fd3a0; }
-.scores .wrong, .scores .late { border-color: #a33b33; background: #3a1a1c; color: #ffb4ad; }
+.scores .wrong { border-color: #a33b33; background: #3a1a1c; color: #ffb4ad; }
 .scores .away { border-style: dashed; border-color: #97a3bc; background: none; color: #97a3bc; }
 .scores .picker { border-color: #ffd23f; }
 .final li { font-size: 3.4vw; margin-bottom: 0.6vw; }
