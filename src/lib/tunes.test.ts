@@ -37,6 +37,6 @@ describe('a pasted link', () => {
   });
   it('cannot change the player’s address', () => {
     expect(playerAddress({ video: '../evil?x=1', start: 0 })).toBeNull();
-    expect(playerAddress({ video: 'abcdefghijk', start: '9&autoplay=1' as unknown as number })).toBe('https://www.youtube.com/embed/abcdefghijk?start=0&end=10&playsinline=1&rel=0');
+    expect(playerAddress({ video: 'abcdefghijk', start: '9&autoplay=1' as unknown as number })).toBe('https://www.youtube.com/embed/abcdefghijk?start=0&end=10&autoplay=1&playsinline=1&rel=0');
   });
 });
