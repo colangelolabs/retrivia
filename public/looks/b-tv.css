@@ -1,5 +1,5 @@
-@font-face { font-family: "Instrument Sans"; font-weight: 500; src: url(/looks/fonts/inst-500.woff) format("woff"); }
-@font-face { font-family: "Instrument Sans"; font-weight: 700; src: url(/looks/fonts/inst-700.woff) format("woff"); }
+@font-face { font-family: "Instrument Sans"; font-weight: 500; src: url(fonts/inst-500.woff) format("woff"); }
+@font-face { font-family: "Instrument Sans"; font-weight: 700; src: url(fonts/inst-700.woff) format("woff"); }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; line-height: 1.2; font-size: 2.2vw; }
 h1, p, ul { margin: 0; padding: 0; }

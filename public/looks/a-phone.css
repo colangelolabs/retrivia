@@ -1,5 +1,5 @@
-@font-face { font-family: Geist; font-weight: 500; src: url(/looks/fonts/geist-500.woff) format("woff"); }
-@font-face { font-family: Geist; font-weight: 700; src: url(/looks/fonts/geist-700.woff) format("woff"); }
+@font-face { font-family: Geist; font-weight: 500; src: url(fonts/geist-500.woff) format("woff"); }
+@font-face { font-family: Geist; font-weight: 700; src: url(fonts/geist-700.woff) format("woff"); }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 h1, p, ol { margin: 0; padding: 0; } ol { list-style: none; }
