@@ -1,19 +1,20 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { Question } from '../lib/game';
-import { allowed, cardQuestion, deal, DEFAULT_SETTINGS, MAX_SOURCES, REGULAR, type GameSettings } from '../lib/gameSetup';
+import { allowed, cardQuestion, CLOSEST, deal, DEFAULT_SETTINGS, MAX_SOURCES, REGULAR, splitClosest, type GameSettings } from '../lib/gameSetup';
 import { cleanCode, games, suggestCode, type QuestionSource } from '../lib/gameServer';
 import { resolveImage } from '../lib/images';
 import { store } from '../lib/store';
 import { DIFFICULTIES, SUBJECTS, subjectName } from '../lib/subjects';
 import type { BankCount } from '../lib/types';
 
-const SETTINGS_KEY = 'retrivia.game.settings';
+const SETTINGS_KEY = 'retrivia.game.settings.check3';
 const STEP = 5;
 const MOST = 60;
 const ANSWER_SECONDS = [5, 10, 15, 0];
 
 function savedSettings(): GameSettings | null {
-  try { const raw = localStorage.getItem(SETTINGS_KEY); return raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : null; } catch { return null; }
+  // For the trial copy only: the first time, the new kinds of question are in the mix.
+  try { const raw = localStorage.getItem(SETTINGS_KEY), old = '{"hostName":"Host"}'; return raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : old ? { ...DEFAULT_SETTINGS, ...JSON.parse(old), mix: {} } : null; } catch { return null; }
 }
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
@@ -43,29 +44,30 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
     Promise.all([games.sources(), store.bankCounts()]).then(([found, bank]) => {
       setSources(found);
       setCounts(bank);
-      const known = new Set([REGULAR, ...found.map((s) => s.id)]);
+      const known = new Set([CLOSEST, REGULAR, ...found.map((s) => s.id)]);
       setSettings((s) => {
         const mix = Object.fromEntries(Object.entries(s.mix).filter(([id]) => known.has(id)));
         if (Object.keys(mix).length) return { ...s, mix };
         const pack = found.find((x) => x.kind === 'pack');
-        return { ...s, mix: pack ? { [pack.id]: 10, ...(bank.length ? { [REGULAR]: 10 } : {}) } : { [REGULAR]: 20 } };
+        return { ...s, mix: pack ? { [pack.id]: 20, [CLOSEST]: 5 } : { [REGULAR]: 20 } };
       });
     }).catch(report);
   }, [report]);
 
-  // A chosen source is loaded at once, so the number of questions shown is the real one.
+  // A chosen source is loaded at once, so the number of questions shown is the real one, and every pack is, to find the closest-guess questions.
   const chosen = Object.keys(settings.mix);
   useEffect(() => {
     for (const s of sources ?? []) {
-      if (s.id in settings.mix && !(s.id in loaded)) s.load().then((qs) => setLoaded((l) => ({ ...l, [s.id]: qs }))).catch(report);
+      if ((s.kind === 'pack' || s.id in settings.mix) && !(s.id in loaded)) s.load().then((qs) => setLoaded((l) => ({ ...l, [s.id]: qs }))).catch(report);
     }
   }, [sources, settings.mix, loaded, report]);
 
+  const ready = useMemo(() => splitClosest(loaded), [loaded]);
   const left = useMemo(() => {
     const out: Record<string, number> = { [REGULAR]: counts.filter((c) => (!settings.subjects.length || settings.subjects.includes(c.subject)) && (!settings.levels.length || settings.levels.includes(c.difficulty))).reduce((n, c) => n + Number(c.questions), 0) };
-    for (const [id, qs] of Object.entries(loaded)) out[id] = allowed(qs, settings, used).length;
+    for (const [id, qs] of Object.entries(ready)) out[id] = allowed(qs, settings, used).length;
     return out;
-  }, [counts, loaded, settings, used]);
+  }, [counts, ready, settings, used]);
 
   async function fill(source: QuestionSource, file: File) {
     setProblem(''); setFilling('Reading the file…');
@@ -79,14 +81,14 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
 
   const take = (id: string) => Math.min(settings.mix[id] ?? 0, left[id] ?? settings.mix[id] ?? 0);
   const total = chosen.reduce((n, id) => n + take(id), 0);
-  const titleOf = (id: string) => (id === REGULAR ? 'Regular questions' : sources?.find((s) => s.id === id)?.title ?? '');
+  const titleOf = (id: string) => (id === REGULAR ? 'Regular questions' : id === CLOSEST ? 'Closest guess' : sources?.find((s) => s.id === id)?.title ?? '');
   const change = (id: string, by: number) => {
     const next = Math.max(0, Math.min((settings.mix[id] ?? 0) + by, left[id] ?? MOST, (settings.mix[id] ?? 0) + MOST - total));
     const { [id]: _, ...rest } = settings.mix;
     set({ mix: next ? { ...settings.mix, [id]: next } : rest });
   };
   const fillable = (id: string) => sources?.find((s) => s.id === id && s.fill);
-  const offered = [...(sources ?? []).filter((s) => s.kind === 'pack').map((s) => s.id), REGULAR];
+  const offered = [...(sources ?? []).filter((s) => s.kind === 'pack').map((s) => s.id), REGULAR, ...(ready[CLOSEST].length || settings.mix[CLOSEST] ? [CLOSEST] : [])];
   const rows = [...new Set([...offered, ...chosen])];
   const more = (sources ?? []).filter((s) => !rows.includes(s.id));
 
@@ -98,7 +100,7 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
       try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* the choices just are not remembered */ }
       const board = deal(await Promise.all(chosen.map(async (id) => ({
         title: id === REGULAR ? 'Mixed bag' : titleOf(id), count: take(id),
-        questions: allowed(id === REGULAR ? await regularQuestions(settings) : loaded[id] ?? [], settings, used),
+        questions: allowed(id === REGULAR ? await regularQuestions(settings) : ready[id] ?? [], settings, used),
       }))));
       if (!board.length) throw new Error('Those choices leave no questions. Add another source or level.');
       await onReady(cleanCode(code), settings, board);
@@ -109,7 +111,7 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
     <form className="panel" onSubmit={submit}>
       <h2>{again ? 'Another round' : 'Start a game'}</h2>
       {/* For the trial copy only. */}
-      <p><b>Trial copy, updated Saturday 6:40 PM.</b> A right guess counts by itself now, and a miss brings the board back when nobody else can buzz.</p>
+      <p><b>Trial copy 3, Saturday evening.</b> New: word scrambles, emoji puzzles and closest guess. A right answer counts by itself, and after a miss the board comes back when nobody else can buzz.</p>
       <p>Everyone joins on their own phone. Show the board on a TV or laptop if you have one.</p>
       {!again && (
         <div className="pair">
