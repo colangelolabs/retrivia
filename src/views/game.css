@@ -1,29 +1,112 @@
 /* Hosted games, on the players' and the host's phones. The TV has its own page and styles (public/tv.css). */
+@font-face { font-family: Geist; font-weight: 500; font-display: swap; src: url(/fonts/geist-500.woff) format("woff"); }
+@font-face { font-family: Geist; font-weight: 700; font-display: swap; src: url(/fonts/geist-700.woff) format("woff"); }
+.playing {
+  color-scheme: dark; isolation: isolate; min-height: 100vh; color: var(--ink); letter-spacing: -0.01em;
+  --bg: #0b0a0d; --surface: #1b1a20; --ink: #f6f5f3; --muted: #a5a2ad; --line: #302e37; --mark: #f6f5f3; --mark-ink: #100c0b;
+  --again: #ff9d94; --hard: #ffc93d; --good: #4be08a; --easy: #7cc8ff;
+  --display: Geist, "Segoe UI", system-ui, sans-serif; --body: var(--display); --mono: var(--display);
+  font-family: var(--body); font-weight: 500;
+}
+body:has(.playing) { background: #0b0a0d; overflow-x: hidden; } /* the light around the buzzer is wider than a phone */
+.playing::before { content: ""; position: fixed; z-index: -2; inset: 0; background: linear-gradient(#1c1a22, #0d0c10 60%, #08080a); }
+.playing .brand svg { display: block; }
+.playing .top a { color: var(--muted); font-size: 15px; text-decoration: none; }
+.playing .panel { border: 0; border-radius: 22px; }
+.playing .panel h2 { letter-spacing: -0.03em; overflow-wrap: anywhere; }
+.playing .btn { border: 0; border-radius: 999px; background: #34323b; padding: 12px 20px; font-weight: 700; }
+.playing .btn.primary { background: var(--ink); color: var(--mark-ink); }
+.playing .btn.danger { background: #4a2523; color: var(--again); }
+.playing .btn:active { transform: scale(0.97); }
+.playing :is(input:not([type="checkbox"]), select) { border: 0; border-radius: 14px; background: #2a2830; padding: 12px 14px; font-size: 17px; }
+.playing .panel a { color: var(--ink); }
+.playing .pick { border-color: transparent; background: #2a2830; }
+.playing .pick[aria-pressed="true"] { background: var(--mark); font-weight: 700; }
 .game { touch-action: manipulation; }
-.panel h2 { overflow-wrap: anywhere; }
-.gamecode { font: 500 44px/1.1 var(--mono) !important; letter-spacing: 0.08em; color: var(--ink) !important; overflow-wrap: anywhere; }
-.gamepicture { display: block; width: auto; max-width: 100%; max-height: 28vh; margin: 0 auto; border: 1.5px solid var(--line); border-radius: 6px; background: #fff; }
-.gmbar { position: sticky; bottom: 8px; border-color: var(--ink); box-shadow: 0 0 0 8px var(--bg); }
-.buzzer { min-height: 30vh; border: 1.5px solid var(--line); border-radius: 20px; background: var(--bg); color: var(--muted); font: 700 44px/1 var(--display); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
-.buzzer.open { background: var(--again); border-color: var(--ink); color: #fff; }
-.buzzer.open:active { transform: translateY(3px); }
-.buzzer.sent { background: var(--mark); color: var(--mark-ink); }
-.upnow { min-height: 30vh; margin: 0; border: 1.5px solid var(--line); border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; font: 700 26px/1.2 var(--display); }
-.upnow.me { background: var(--mark); color: var(--mark-ink); border-color: var(--ink); }
-.upnow b { font: 500 64px/1 var(--mono); }
-.pickrow { display: grid; grid-template-columns: 1fr repeat(3, 62px); gap: 6px; align-items: center; }
-.pickrow span { font-weight: 600; overflow-wrap: anywhere; }
-.pickrow .btn { padding: 10px 0; text-align: center; font-family: var(--mono); }
-.pickrow .btn:disabled { opacity: 0.25; }
+.gamecode { font: 700 54px/1.1 var(--display) !important; letter-spacing: 0.03em; color: var(--ink) !important; overflow-wrap: anywhere; }
+.gamepicture { display: block; width: auto; max-width: 100%; max-height: 24vh; margin: 0 auto; border-radius: 10px; background: #fff; }
+.gmbar { position: sticky; z-index: 2; bottom: 10px; box-shadow: 0 10px 34px rgba(0, 0, 0, 0.6); }
+.gmbar .wide { flex-basis: 100%; }
+.gmbar .heard { margin: 0; font-weight: 700; }
+.heard.right { color: var(--good); }
+.heard.close { color: var(--hard); }
+.heard.wrong { color: var(--again); }
+
+.playing .qcard { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 6px 4px; }
+.playing .chip, .playing .count { padding: 0; border: 0; background: none; color: var(--muted); font: 500 15px/1.3 var(--body); letter-spacing: 0; text-transform: none; }
+.playing .question { font-size: clamp(21px, 6vw, 28px); line-height: 1.12; letter-spacing: -0.035em; }
+.playing .question.long { font-size: clamp(18px, 4.8vw, 23px); letter-spacing: -0.02em; }
+.playing .answer { border: 0; }
+.playing .answer .a { font-size: 30px; font-weight: 700; line-height: 1.1; letter-spacing: -0.04em; }
+.pickrow { display: grid; grid-template-columns: 1fr repeat(3, 66px); gap: 8px; align-items: center; }
+.pickrow span { font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
+.playing .pickrow .btn { padding: 13px 0; text-align: center; font-size: 17px; }
+.playing .pickrow .btn:disabled { background: none; opacity: 0.25; }
+
+.playing .board li { align-items: center; padding: 9px 0; border: 0; }
+.playing .board .rank { display: none; }
+.playing .board .n { font-size: 17px; font-weight: 700; }
+.dot { flex: none; width: 14px; height: 14px; border-radius: 50%; background: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0.2)), var(--c); box-shadow: 0 0 0 2px #050406, 0 0 0 3.5px #4a4852; }
+/* What each player's buzzer is doing, one class a state (BuzzerState in src/lib/game.ts). */
+.state { font-size: 14px; color: var(--muted); text-align: right; }
+.state.ready, .state.right { color: var(--good); }
+.state.buzzed, .state.first { color: var(--ink); font-weight: 700; }
+.state.wrong { color: var(--again); }
+
+/* The buzzer: a lit push button in a metal rim. wait, open, in and out are what it can look like. */
+.buzzer { display: flex; flex-direction: column; align-items: center; gap: 22px; padding-bottom: 12px; }
+.line { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.3; text-align: center; }
+.line small { display: block; min-height: 1.3em; color: var(--muted); font-size: 15px; font-weight: 500; }
+.push { --d: min(74vw, 40vh, 320px); position: relative; display: block; flex: none; width: var(--d); height: var(--d); margin: 0 auto; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; font: inherit; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+/* The host's buttons need room under it. */
+main:has(.gmbar) .push { --d: min(66vw, 32vh, 280px); }
+.push i { position: absolute; display: block; border-radius: 50%; pointer-events: none; }
+.push .halo { inset: -34%; background: radial-gradient(circle, var(--c) 30%, transparent 68%); opacity: 0; transition: opacity 0.25s; }
+.push .rim { inset: 0; background: conic-gradient(from 210deg, #26252b, #8a8894, #33313a, #151417, #2b2a31, #a4a2ae, #3a3842, #1a191d, #26252b); box-shadow: 0 22px 44px rgba(0, 0, 0, 0.6), 0 4px 10px rgba(0, 0, 0, 0.5); }
+.push .rim::after { content: ""; position: absolute; inset: 3.2%; border-radius: 50%; background: linear-gradient(#131216, #3b3942); }
+.push .led { inset: 6.2%; background: var(--c); opacity: 0.12; box-shadow: 0 0 calc(var(--d) * 0.05) var(--c); transition: opacity 0.2s; }
+.push .well { inset: 8%; background: #050406; box-shadow: inset 0 calc(var(--d) * 0.04) calc(var(--d) * 0.07) #000; }
+.push .side { inset: 15% 11% 10.5%; background: color-mix(in srgb, var(--c) 46%, #000); background-image: linear-gradient(90deg, rgba(0, 0, 0, 0.45), transparent 30% 70%, rgba(0, 0, 0, 0.45)); }
+.push .cap { inset: 9.5% 11% 16%; background: radial-gradient(ellipse 78% 60% at 50% 4%, rgba(255, 255, 255, 0.5), transparent 70%), radial-gradient(circle at 50% 50%, transparent 62%, rgba(0, 0, 0, 0.2) 100%), var(--c); box-shadow: inset 0 2px 2px rgba(255, 255, 255, 0.55), inset 0 -3px 4px rgba(0, 0, 0, 0.25); transition: transform 0.22s cubic-bezier(0.3, 1.6, 0.5, 1); }
+/* A shallow dip where the thumb goes. */
+.push .cap::before { content: ""; position: absolute; inset: 11%; border-radius: 50%; background: linear-gradient(rgba(0, 0, 0, 0.17), rgba(255, 255, 255, 0.2)); box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.14), 0 1px 1px rgba(255, 255, 255, 0.3); }
+.push .cap::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: #131217; opacity: 0; transition: opacity 0.18s; }
+.push .flash { inset: 0; z-index: 1; background: radial-gradient(circle, #fff, transparent 75%); opacity: 0; transition: opacity 0.4s; }
+.push .say { position: absolute; z-index: 2; inset: 9.5% 11% 16%; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: calc(var(--d) * 0.165); font-weight: 700; letter-spacing: -0.045em; line-height: 1; color: #140d0b; text-align: center; transition: transform 0.22s cubic-bezier(0.3, 1.6, 0.5, 1); }
+
+.push.wait .cap::after { opacity: 0.8; }
+.push.wait .say, .push.out .say { color: #a5a2ad; font-size: calc(var(--d) * 0.12); letter-spacing: -0.03em; }
+.push.wait .side, .push.out .side { filter: brightness(0.5); }
+.push.open .led { opacity: 1; }
+.push.open .halo { opacity: 0.34; animation: breathe 1.8s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: 0.2; } }
+.push:active .cap, .push.in .cap, .push:active .say, .push.in .say { transform: translateY(5.4%) scale(0.985); transition-duration: 0.05s; }
+.push.in .say { font-size: calc(var(--d) * 0.13); }
+.push.in .led { opacity: 1; }
+.push.in .halo { opacity: 0.6; }
+.push.in .flash { opacity: 0.45; }
+.push.out .cap::after { opacity: 0.86; }
+.push.out .led { background: #ff5c50; opacity: 0.9; box-shadow: none; }
+.push:focus-visible { outline: 3px solid #fff; outline-offset: 6px; }
+.push.in .say.seconds { font-size: calc(var(--d) * 0.42); }
+
+/* A first buzz fills the phone with the player's color, as it does the TV. */
+.spill { position: fixed; z-index: -1; left: 50%; top: 50%; width: 60vmax; height: 60vmax; margin: -30vmax 0 0 -30vmax; border-radius: 50%; background: var(--c); transform: scale(0); opacity: 0; }
+@supports selector(:has(*)) {
+  .mine .spill { opacity: 1; transform: scale(3); transition: transform 0.6s cubic-bezier(0.3, 0, 0.2, 1); }
+  .mine .halo { opacity: 0 !important; }
+  .mine, .playing:has(.mine) .top, .playing:has(.mine) > main > .link { --ink: #140d0b; --muted: #140d0b; color: #140d0b; }
+}
+
 .mix { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
-.mix legend { font-weight: 600; font-size: 14px; padding: 0; margin-bottom: 6px; }
-.mixrow { display: grid; grid-template-columns: 1fr 44px 3ch 44px; gap: 8px; align-items: center; }
+.mix legend { font-weight: 700; font-size: 14px; padding: 0; margin-bottom: 6px; }
+.mixrow { display: grid; grid-template-columns: 1fr 48px 3ch 48px; gap: 8px; align-items: center; }
 .mixrow small { display: block; color: var(--muted); }
-.mixrow .btn { padding: 8px 0; text-align: center; }
-.mixrow output { text-align: center; font: 500 18px/1 var(--mono); }
+.playing .mixrow .btn { padding: 10px 0; text-align: center; }
+.mixrow output { text-align: center; font: 700 19px/1 var(--mono); }
 .mixrow .link { grid-column: 1 / -1; justify-self: start; }
 .mixrow input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .mixrow .link:focus-within { outline: 3px solid var(--easy); }
-.panel summary { cursor: pointer; font-weight: 600; }
+.panel summary { cursor: pointer; font-weight: 700; }
 .panel details .stack { padding-top: 12px; }
 @media (pointer: coarse) { .wrap:has(.game) { padding-bottom: 56px; } }

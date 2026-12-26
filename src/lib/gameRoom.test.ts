@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { judge, LEAD_MS, newGame, reveal, SETTLE_MS, start, type Game, type Question } from './game';
-import { guestRoom, hostRoom, readGuestMessage, STALE_MS, type GuestRoom, type GuestState, type HostRoom, type HostState, type OpenLink } from './gameRoom';
+import { AWAY_MS, BEAT_MS, guestRoom, hostRoom, readGuestMessage, STALE_MS, type GuestRoom, type GuestState, type HostRoom, type HostState, type OpenLink } from './gameRoom';
 
 // A pretend network: every message takes time, some are lost, and any device can be cut off.
 interface Wire { channel: string; get(m: unknown): void; delay: () => number; loss: number; cut: boolean }
@@ -39,7 +39,7 @@ function addPhone(i: number, skew: number, wire: Phone['wire'], channel = 'c1', 
   return phone;
 }
 const hostWire = { delay: () => 20 + random() * 20, cut: false };
-function openHost(game: Game) { host = hostRoom(network(hostWire), 'c1', game, (s) => { hostNow = s; }); }
+function openHost(game: Game) { host = hostRoom(network(hostWire), 'c1', game, null, (s) => { hostNow = s; }); }
 /** Whoever's turn it is chooses. */
 const choose = () => phones.find((p) => p.id === hostNow.game.picker)!.room.pick('Row', 1);
 const run = async (ms: number) => { for (let t = 0; t < ms; t += 5) { vi.advanceTimersByTime(5); await Promise.resolve(); } };
@@ -63,7 +63,8 @@ describe('twelve phones with different clocks and connections', () => {
 
   it('names the first of twelve near-simultaneous presses, whatever the connections', async () => {
     host.act((g) => start(g, () => 0));
-    await run(1000);
+    // Two lost messages in a row delay the board until the next beat.
+    await run(BEAT_MS + 1000);
     choose();
     await run(LEAD_MS + 2500);
     expect(hostNow.game.phase).toBe('ask');
@@ -121,6 +122,61 @@ describe('twelve phones with different clocks and connections', () => {
     hostWire.cut = false;
     await run(STALE_MS + 3000);
     expect(phones.every((p) => p.state!.live)).toBe(true);
+  });
+});
+
+describe('a phone that comes and goes', () => {
+  beforeEach(async () => {
+    openHost(newGame('Test', [q('a', 1)], RULES));
+    addPhone(1, 0, { delay: () => 30 });
+    addPhone(2, -3_600_000, { delay: () => 30 });
+    await run(3000);
+  });
+  const shown = () => hostNow.view.buzzers;
+
+  it('is shown as not connected at once when it leaves, and as ready when it is back', async () => {
+    phones[0].room.sleep();
+    await run(100);
+    expect(shown()).toEqual({ p1: 'away', p2: 'ready' });
+    phones[0].room.wake();
+    await run(200);
+    expect(shown().p1).toBe('ready');
+  });
+  it('is shown as not connected when it goes silent', async () => {
+    phones[1].wire.cut = true;
+    await run(AWAY_MS + BEAT_MS);
+    expect(shown()).toEqual({ p1: 'ready', p2: 'away' });
+  });
+  it('is shown as not connected when it left before the host reloaded', async () => {
+    const saved = JSON.parse(JSON.stringify(hostNow.game)) as Game;
+    host.close();
+    phones[1].wire.cut = true;
+    openHost(saved);
+    await run(3000);
+    expect(shown()).toEqual({ p1: 'ready', p2: 'ready' });
+    await run(AWAY_MS + BEAT_MS);
+    expect(shown()).toEqual({ p1: 'ready', p2: 'away' });
+  });
+  it('still buzzes when no clock reading ever came back', async () => {
+    host.close();
+    const pongless: OpenLink = (channel, onMessage, onUp) => { const l = network(hostWire)(channel, onMessage, onUp); return { ...l, send: (m) => { if (m.t !== 'pong') l.send(m); } }; };
+    wires = []; phones.forEach((p) => p.room.close()); phones = [];
+    host = hostRoom(pongless, 'c1', newGame('Test', [q('a', 1)], RULES), null, (s) => { hostNow = s; });
+    addPhone(3, -3_600_000, { delay: () => 30 });
+    await run(3000);
+    host.act((g) => start(g, () => 0));
+    await run(500);
+    choose();
+    await run(LEAD_MS + 500);
+    phones[0].room.tap(phones[0].clock());
+    await run(SETTLE_MS + 500);
+    expect(hostNow.view.up).toBe('p3');
+  });
+  it('gets the game again after the host has been in another app', async () => {
+    host.wake();
+    host.act((g) => start(g, () => 0));
+    await run(500);
+    expect(phones.every((p) => p.state!.view!.phase === 'pick')).toBe(true);
   });
 });
 

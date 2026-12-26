@@ -49,7 +49,7 @@ function Playing({ saved, onLeave }: { saved: Saved; onLeave: (why: string) => v
   useEffect(() => {
     const r = guestRoom(games.open, seat.channel, { id: seat.player, name }, () => games.channel(seat), (s) => { if (s) setState(s); else onLeave('That game is over, or the game master removed you.'); });
     room.current = r;
-    const wake = () => { if (document.visibilityState === 'visible') r.wake(); };
+    const wake = () => { if (document.visibilityState === 'visible') r.wake(); else r.sleep(); };
     document.addEventListener('visibilitychange', wake);
     window.addEventListener('online', wake);
     return () => { document.removeEventListener('visibilitychange', wake); window.removeEventListener('online', wake); r.close(); };
@@ -59,7 +59,7 @@ function Playing({ saved, onLeave }: { saved: Saved; onLeave: (why: string) => v
   const inGame = view?.players.some((p) => p.id === seat.player);
   return (
     <main className="stack">
-      {(!state?.live || !view || !inGame) && <p className="notice" role="status">{view && !inGame ? 'Letting you in…' : 'Waiting for the game master’s phone…'}</p>}
+      {(!state?.live || !view || !inGame) && <p className="notice" role="status">{view && !inGame ? 'Letting you in…' : 'Waiting for the game master’s phone. Is its screen on?'}</p>}
       {view && inGame && (
         <>
           <GamePanel view={view} me={seat.player} seat={seat} offset={state.offset} tapped={state.tapped === view.turn} mayPick={false} onTap={(at) => room.current?.tap(at)} onPick={(row, level) => room.current?.pick(row, level)} />

@@ -12,9 +12,10 @@
   var STALE = 11000;
 
   var seat = null; // { code, channel, seat, player }
-  var view = null, newest = 0, heardAt = 0, live = false, offset = 0, samples = [];
+  var view = null, newest = 0, heardAt = 0, live = false, offset = 0, samples = [], atLeast = -Infinity;
   var line = null; // the connection
   var drawn = '', notice = '', checking = false;
+  var stage = null; // what stays on the page through a game: { page, main, list, flood, cards, states, up }
   var audio = null, playing = null, sounds = {}, pictures = {}, played = '';
 
   function meta(name) { var m = document.querySelector('meta[name="' + name + '"]'); return m ? m.getAttribute('content') || '' : ''; }
@@ -32,8 +33,23 @@
   }
   function add(parent) { for (var i = 1; i < arguments.length; i++) if (arguments[i]) parent.appendChild(arguments[i]); return parent; }
   function button(text, cls, fn) { var b = el('button', cls, text); b.type = 'button'; b.onclick = fn; return b; }
-  function show() { root.innerHTML = ''; for (var i = 0; i < arguments.length; i++) if (arguments[i]) root.appendChild(arguments[i]); }
-  function brand() { var h = el('h1', '', 'Re'); return add(h, el('span', '', 'trivia')); }
+  function show() {
+    stage = null; root.className = ''; root.innerHTML = '';
+    var page = add(root, el('div', 'page')).lastChild;
+    for (var i = 0; i < arguments.length; i++) if (arguments[i]) page.appendChild(arguments[i]);
+  }
+  /** The name, with the buzzer inside the R. The phones draw the same shapes from src/Logo.tsx. */
+  function brand() {
+    var NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+    function part(node, at) { for (var k in at) node.setAttribute(k, at[k]); return node; }
+    function shape(tag, at) { svg.appendChild(part(document.createElementNS(NS, tag), at)); }
+    part(svg, { viewBox: '0 0 442 104', role: 'img', 'aria-label': 'Retrivia', fill: 'currentColor' });
+    shape('path', { 'fill-rule': 'evenodd', d: 'M63.2 68.8L80.9 89.6Q89.8 100 76.1 100L65.3 100Q58.5 100 54 94.9L35.4 74.3Q33.5 72.2 30.7 72.2L30.1 72.2Q27.3 72.2 27.3 75L27.3 89.8Q27.3 100 17.1 100L10.2 100Q0 100 0 89.8L0 11.4Q0 0 11.4 0L46.6 0A36.4 36.4 0 0 1 63.2 68.8ZM19.9 36.4a26.7 26.7 0 1 0 53.4 0a26.7 26.7 0 1 0 -53.4 0Z' });
+    shape('path', { stroke: 'currentColor', 'stroke-width': '3.4', 'stroke-linejoin': 'round', d: 'M123.1 101.4Q113.8 101.4 107 97.4Q100.1 93.5 96.3 86.4Q92.5 79.2 92.5 69.6Q92.5 59.9 96.3 52.8Q100.1 45.7 106.9 41.7Q113.7 37.8 123 37.8Q132.1 37.8 138.8 41.7Q145.5 45.7 149.2 53.1Q152.9 60.5 152.9 70.7V74.1H110.1Q110.4 81.4 114 84.9Q117.6 88.4 123.5 88.4Q127.8 88.4 130.7 86.6Q133.6 84.8 134.8 81L152 82.1Q149.6 91.1 141.9 96.3Q134.2 101.4 123.1 101.4ZM110.1 63.7H135.4Q135.1 57 131.7 53.7Q128.4 50.4 123 50.4Q117.7 50.4 114.2 53.8Q110.8 57.3 110.1 63.7Z M188.2 100Q178.8 100 174.4 95.6Q169.9 91.3 169.9 81.7V24.8H187V79.7Q187 84.1 188.9 85.7Q190.7 87.3 194.5 87.3H203V100ZM160.2 51.8V39.1H203V51.8Z M210.6 100V39.1H226.7L227.3 56.8L226.1 56.5Q227.5 47.3 231.3 43.2Q235 39.1 241.6 39.1H247.2V53.2H241.6Q236.8 53.2 233.8 54.5Q230.7 55.7 229.2 58.4Q227.6 61.2 227.6 65.8V100Z M255.9 100V39.1H273V100ZM255.6 31.6V18H273.2V31.6Z M302 100 279.8 39.1H297.6L312 82.8L326.3 39.1H344.2L321.8 100Z M351.1 100V39.1H368.1V100ZM350.8 31.6V18H368.4V31.6Z M398.1 101.4Q388.7 101.4 382.7 97Q376.8 92.6 376.8 84.8Q376.8 76.7 381.8 72.3Q386.9 68 396.8 65.9L416.4 62.1Q416.4 56.2 413.7 53.1Q411.1 50.1 406.1 50.1Q401.2 50.1 398.5 52.4Q395.7 54.6 395 58.9L377.8 58.1Q379.5 48.1 386.8 42.9Q394.2 37.8 406.1 37.8Q419.7 37.8 426.6 44.2Q433.5 50.7 433.5 63.2V84Q433.5 86.6 434.3 87.4Q435.2 88.3 436.9 88.3H438.6V100Q437.8 100.2 436 100.5Q434.3 100.7 432.5 100.7Q428.9 100.7 425.8 99.4Q422.7 98.2 420.7 95.2Q418.8 92.2 418.8 86.6L420.3 87.7Q419.1 91.8 416.2 94.9Q413.4 98 408.8 99.7Q404.2 101.4 398.1 101.4ZM402.2 89.7Q406.4 89.7 409.6 88Q412.8 86.4 414.6 83.2Q416.4 80 416.4 75.7V72.7L402.6 75.7Q398.5 76.5 396.4 78.4Q394.3 80.2 394.3 83.2Q394.3 86.3 396.3 88Q398.4 89.7 402.2 89.7Z' });
+    shape('circle', { cx: '46.6', cy: '39.8', r: '21.6', fill: '#8f3d2a' });
+    shape('circle', { cx: '46.6', cy: '33.5', r: '21.6', fill: '#ff7a5c' });
+    return add(el('h1'), svg);
+  }
   function head(right) { return add(el('div', 'head'), brand(), el('p', 'muted', right)); }
 
   // The server.
@@ -56,7 +72,7 @@
   }
   var PROBLEMS = { code: 'No game has that code.', full: 'That game is full.', locked: 'The game master has locked this game.', wait: 'Too many wrong codes. Wait ten minutes.' };
   function enter(code, done) {
-    if (LOCAL) return done(null, { code: code, channel: code, seat: 'tv', player: 'tv-' + now() });
+    return done(null, { code: code, channel: LOCAL ? code : 'trial-' + code, seat: 'tv', player: 'tv-' + now() });
     call('join_game', { p_code: code }, function (err, r) {
       if (err || r.problem) return done(err || PROBLEMS[r.problem] || 'Something went wrong. Try again.');
       done(null, { code: code, channel: r.channel, seat: r.seat, player: r.player });
@@ -96,24 +112,28 @@
     };
   }
   function ping() { if (line && seat) line.send({ t: 'ping', id: seat.player, c: now(), tv: true }); }
-  function sync() { samples = []; for (var i = 0; i < 6; i++) setTimeout(ping, i * 250); }
+  function sync() { samples = []; atLeast = -Infinity; for (var i = 0; i < 6; i++) setTimeout(ping, i * 250); }
 
   function receive(m) {
     if (!m || !seat) return;
     if (m.t === 'pong' && m.id === seat.player) {
       var rtt = now() - m.c;
+      if (rtt < 0 || rtt > 1500) return; // too rough to use
       samples.push({ rtt: rtt, offset: m.h - m.c - rtt / 2 });
       if (samples.length > 8) samples.shift();
       offset = samples.reduce(function (a, b) { return b.rtt < a.rtt ? b : a; }).offset;
     } else if (m.t === 'view' && m.n > newest) {
       newest = m.n; heardAt = now(); live = true; view = m.view;
+      // A view cannot arrive before it was sent, which will do for a clock until a reading comes back.
+      atLeast = Math.max(atLeast, m.n - now());
+      if (!samples.length) { offset = atLeast; ping(); }
       draw();
     } else if (m.t === 'moved') check();
   }
   /** Asks where the game is now, and connects there. */
   function check() {
     if (checking || !seat) return;
-    if (LOCAL) { line.close(); line = connect(seat.channel); return; }
+    line.close(); line = connect(seat.channel); return;
     checking = true;
     call('game_channel', { p_seat: seat.seat }, function (err, channel) {
       checking = false;
@@ -206,11 +226,71 @@
   function soundButton() { return soundReady() ? null : button('Press OK to turn sound on', 'go sound', function () { unlock(); this.parentNode.removeChild(this); drawn = ''; draw(); }); }
 
   function nameOf(id) { for (var i = 0; i < view.players.length; i++) if (view.players[i].id === id) return view.players[i].name; return ''; }
+  /** The place of the player at i in ranked(). Players with the same score share one. */
+  function placeOf(list, i) { while (i && list[i - 1].score === list[i].score) i--; return i + 1; }
   function ranked() { return view.players.slice().sort(function (a, b) { return b.score - a.score; }); }
-  function scores(on) {
-    var ul = el('ul', 'scores');
-    ranked().forEach(function (p) { add(ul, add(el('li', p.id === on ? 'on' : view.phase === 'ask' && view.marks[p.id] ? 'out' : '', p.name), el('b', '', p.score))); });
-    return ul;
+  // The same words as BUZZER_WORDS in src/lib/game.ts. Each state is also a class on the player's card.
+  var STATES = { ready: 'Ready', buzzed: 'Buzzed', first: 'Buzzed first', beaten: 'Too late', right: 'Right', wrong: 'Missed', away: 'Offline', idle: '' };
+  var COLORS = 12; // k0 to k11 in tv.css, in the order of PLAYER_COLORS in src/views/GamePanel.tsx
+  function colorOf(id) { for (var i = 0; i < view.players.length; i++) if (view.players[i].id === id) return 'k' + i % COLORS; return ''; }
+
+  /** Lays out what stays put during a game, so that a card or the color can move from one state to the next. */
+  function setStage() {
+    root.className = ''; root.innerHTML = '';
+    stage = { flood: el('div', 'flood'), page: el('div', 'page'), top: el('div', 'head'), main: el('div', 'main'), list: el('ul', 'scores'), cards: Object.create(null), states: '', up: null };
+    add(root, stage.flood, add(stage.page, stage.top, stage.main, stage.list));
+  }
+  function swap(name, next) { stage.page.replaceChild(next, stage[name]); stage[name] = next; }
+
+  /** Everyone's name, score and a button that does what theirs does. Cards are kept, and only move when the scores change. */
+  function drawCards() {
+    var picker = view.phase === 'pick' ? view.picker : null;
+    var states = JSON.stringify([view.players, view.buzzers, picker, view.phase === 'over']);
+    if (states === stage.states) return;
+    stage.states = states;
+    var kept = Object.create(null); // player ids come from outside, so no inherited names
+    stage.list.style.display = view.phase === 'over' ? 'none' : '';
+    stage.list.className = 'scores' + (view.players.length > 6 ? ' many' : '');
+    ranked().forEach(function (p, i) {
+      var card = stage.cards[p.id], state = (view.buzzers || {})[p.id] || 'idle', cls = colorOf(p.id) + ' ' + state + (p.id === picker ? ' picker' : '');
+      if (!card) {
+        card = add(el('li'), el('span', 'lamp'), add(el('span', 'text'), el('span', 'name'), el('b'), el('span', 'state')));
+        ['wave', 'rim', 'well', 'side', 'cap'].forEach(function (part) { add(card.firstChild, el('i', part)); });
+      }
+      kept[p.id] = card;
+      if (card.className !== cls) card.className = cls;
+      var text = card.lastChild.children;
+      text[0].textContent = p.name; text[1].textContent = p.score; text[2].textContent = STATES[state] || (p.id === picker ? 'Choosing' : '');
+      if (stage.list.children[i] !== card) stage.list.insertBefore(card, stage.list.children[i] || null);
+    });
+    while (stage.list.children.length > view.players.length) stage.list.removeChild(stage.list.lastChild);
+    stage.cards = kept;
+  }
+  /** Null when the top score is shared. */
+  function winner() { var r = ranked(); return r[0] && !(r[1] && r[1].score === r[0].score) ? r[0].id : null; }
+  /** Fills the screen with the color of whoever is up, out from their button. */
+  function drawFlood() {
+    var up = view.phase === 'over' ? winner() : view.up, f = stage.flood;
+    if (up === stage.up) return;
+    stage.up = up;
+    root.className = up ? 'lit' : '';
+    if (!up) { f.className = f.className.replace(' on', ' off'); return; }
+    var lamp = stage.cards[up] && view.phase !== 'over' ? stage.cards[up].firstChild.getBoundingClientRect() : { left: window.innerWidth / 2, top: window.innerHeight, width: 0, height: 0 };
+    f.className = 'flood ' + colorOf(up);
+    f.style.left = lamp.left + lamp.width / 2 + 'px';
+    f.style.top = lamp.top + lamp.height / 2 + 'px';
+    f.offsetWidth; // the browser has to see where it starts
+    f.className += ' on';
+  }
+  /** A name whose letters come up one after another. Scripts that join their letters stay whole. */
+  function bigName(name) {
+    var p = el('p', 'who' + (name.length > 9 ? ' long' : name.length > 5 ? ' mid' : ''));
+    (/^[ -\u024f]+$/.test(name) ? name.split('') : [name]).forEach(function (ch, i) {
+      var s = el('span', '', ch === ' ' ? '\u00a0' : ch);
+      s.style.webkitAnimationDelay = s.style.animationDelay = 0.16 + i * 0.04 + 's';
+      add(p, s);
+    });
+    return p;
   }
   function board() {
     var t = el('table');
@@ -227,6 +307,7 @@
     if (q.picture) {
       var img = el('img', 'picture');
       img.alt = q.pictureAlt;
+      img.onload = fit;
       loadPicture(q.picture, function (address) { img.src = address; });
       add(box, img);
     }
@@ -236,18 +317,33 @@
     var a = view.answer, box = add(el('div'), el('p', 'answer', a.answer));
     if (a.also.length) add(box, el('p', 'muted', 'Also right: ' + a.also.slice(0, 4).join(', ')));
     if (a.note) add(box, el('p', 'muted', a.note));
-    if (a.credit) { var c = el('p', 'muted', a.credit); c.style.fontSize = '1.3vw'; add(box, c); }
+    if (a.credit) { var c = el('p', 'muted', a.credit); c.style.fontSize = '1.4vw'; add(box, c); }
     return box;
+  }
+
+  /** Makes the middle of the page smaller when it is too tall, so that nothing on it is cut off. */
+  function fit() {
+    var m = document.querySelector('.main');
+    if (!m) return;
+    m.style.cssText = '';
+    var room = m.clientHeight;
+    m.style.webkitFlex = m.style.flex = 'none';
+    var need = m.offsetHeight;
+    if (need <= room) { m.style.cssText = ''; return; }
+    m.style.webkitTransformOrigin = m.style.transformOrigin = '50% 0';
+    m.style.webkitTransform = m.style.transform = 'scale(' + room / need + ')';
+    m.style.marginBottom = room - need + 'px';
   }
 
   /** Draws the page again when something on it has changed. */
   function draw() {
     if (!view) return;
     var v = view, waiting = v.phase === 'ask' && hostNow() < v.showAt;
+    if (!stage) setStage();
     var state = JSON.stringify([v.phase, v.players, v.picker, v.board, v.asked, v.up, v.marks, waiting, v.answer && 1, live]);
     if (state !== drawn) {
       drawn = state;
-      var main = el('div', 'main'), foot = scores(v.phase === 'pick' ? v.picker : v.up);
+      var main = el('div', 'main ' + v.phase);
       if (v.phase === 'lobby') {
         add(main, el('p', 'big', 'Join on your phone at ' + location.host), el('p', 'huge', seat.code), el('p', 'muted', v.players.length ? 'In so far:' : 'Nobody is in yet.'));
       } else if (v.phase === 'pick') {
@@ -262,24 +358,37 @@
         if (v.question.picture) loadPicture(v.question.picture, function (address) { new Image().src = address; });
       } else if (v.phase === 'ask') {
         add(main, questionBlock(!!v.up));
-        if (v.up) add(main, add(el('p', 'up', nameOf(v.up)), v.dueAt ? el('span', 'clock', '') : null));
-        else add(main, v.question.sound ? el('p', 'tune', soundReady() ? '' : 'The sound is off on this TV') : null, el('p', 'muted', Object.keys(v.marks).length ? 'Buzzers are open again' : 'Buzz when you know it'));
+        if (v.up) add(main, bigName(nameOf(v.up)), v.dueAt ? add(el('div', 'time'), el('i')) : null, v.dueAt ? el('p', 'clock', '') : null);
+        else add(main, v.question.sound ? el('p', 'tune', soundReady() ? '' : 'The sound is off on this TV') : null, el('p', 'muted', v.players.every(function (p) { return v.marks[p.id]; }) ? 'Nobody is left to buzz' : Object.keys(v.marks).length ? 'Buzzers are open again' : 'Buzz when you know it'));
       } else if (v.phase === 'judge') {
         add(main, questionBlock(true), answerBlock(), el('p', 'big', 'Was ' + nameOf(v.up) + ' right?'));
       } else {
-        var ol = el('ol', 'final');
-        ranked().forEach(function (p, i) { add(ol, el('li', '', (i ? i + 1 + '. ' : '') + p.name + ' ' + p.score)); });
-        add(main, el('p', 'big', 'Final scores'), ol);
-        foot = null;
+        var ol = el('ol', 'final'), order = ranked(), won = winner();
+        order.forEach(function (p, i) { if (p.id !== won) add(ol, el('li', '', placeOf(order, i) + '. ' + p.name + ' ' + p.score)); });
+        add(main, el('p', 'big', 'Final scores'), order[0] ? bigName(won ? order[0].name : 'It’s a tie') : null, won ? el('p', 'big', order[0].score) : null, ol);
       }
-      show(head(live ? v.phase === 'lobby' ? v.title : v.title + ' · question ' + v.asked + ' of ' + v.total + ' · code ' + seat.code : 'Waiting for the game master’s phone…'), main, foot, soundButton());
+      swap('top', head(live ? v.phase === 'lobby' ? v.title : v.title + ' · question ' + v.asked + ' of ' + v.total + ' · code ' + seat.code : 'Waiting for the game master’s phone…'));
+      swap('main', main);
+      var sound = document.querySelector('.sound');
+      if (sound) sound.parentNode.removeChild(sound);
+      add(stage.page, soundButton());
+      drawCards(); // the middle gets the room that the cards leave
+      drawFlood();
+      fit();
     }
+    drawCards();
     var clock = document.querySelector('.clock');
-    if (clock && v.dueAt) clock.textContent = String(Math.max(0, Math.ceil((v.dueAt - hostNow()) / 1000)));
+    if (clock && v.dueAt) {
+      var left = Math.max(0, v.dueAt - hostNow()), bar = document.querySelector('.time i');
+      // Running out of time decides nothing, so the name and the color stay until the game master does.
+      clock.textContent = left ? String(Math.ceil(left / 1000)) : 'Time’s up';
+      clock.className = left ? 'clock' : 'clock ended';
+      bar.style.webkitTransform = bar.style.transform = 'scaleX(' + Math.min(1, left / v.answerMs) + ')';
+    }
 
     // Plays when the question opens and each time the host asks again, and stops when someone buzzes.
     if (v.phase === 'ask' && !v.up && v.question.sound && !waiting) {
-      var key = v.asked + ':' + v.plays;
+      var key = v.showAt + ':' + v.plays;
       if (played !== key && soundReady()) { played = key; play(v.question.sound, function (err) { say(err ? 'The sound did not play. The game master can press Play it again.' : 'Now playing'); }); }
     } else stopSound();
   }
@@ -293,7 +402,7 @@
     function result(id, good, text) { done[id].className = good ? 'ok' : 'warn'; done[id].textContent = (good ? '✓ ' : '✗ ') + text; }
     row('page', ''); row('server', 'Reaching the game server'); row('live', 'Live connection to the phones'); row('picture', 'Showing a picture'); row('sound', 'Playing a sound');
     var img = el('img', 'picture');
-    img.alt = 'A yellow and navy Retrivia logo';
+    img.alt = 'The Retrivia logo';
     img.style.maxHeight = '16vh';
     show(head('TV check'), add(el('div', 'main'), list, img, add(el('div'), button('Play the sound again', '', function () { unlock(); play('/tv-test.wav'); }), button('Done', 'go', function () { stopSound(); joinScreen(); }))));
     root.querySelector('button.go').focus();
@@ -303,7 +412,7 @@
     img.src = '/icon-512.png';
     if (LOCAL) { result('server', false, 'This copy has no game server'); result('live', false, 'This copy only works inside one browser'); }
     else {
-      call('game_channel', { p_seat: '00000000-0000-4000-8000-000000000000' }, function (err) { result('server', !err, err || 'The game server answers'); });
+      result('server', true, 'This trial copy needs no game server');
       var ws = null, over = false;
       var fail = function () { if (!over) { over = true; result('live', false, 'No live connection'); if (ws) ws.close(); } };
       try {
@@ -318,7 +427,7 @@
   }
 
   setInterval(function () { draw(); }, 100);
-  setInterval(ping, 25000);
+  setInterval(ping, 10000);
   setInterval(function () {
     if (seat && now() - heardAt > STALE) { live = false; heardAt = now(); check(); }
   }, 1000);

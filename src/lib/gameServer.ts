@@ -1,7 +1,7 @@
 // Getting into a hosted game, and the connection between its devices. With a Supabase project the
 // server checks the code (join_game() and the functions around it in supabase/schema.sql) and the
 // devices talk over Realtime. Without one, a game runs between the tabs of one browser.
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createClient, RealtimeClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Question } from './game';
 import type { OpenLink } from './gameRoom';
 import { cardQuestion } from './gameSetup';
@@ -48,7 +48,8 @@ const PROBLEMS: Record<string, string> = {
   wait: 'Too many wrong codes. Wait ten minutes and try again.',
 };
 
-export function supabaseGames(sb: SupabaseClient): GameServer {
+/** `socket` makes a connection for one channel, so that closing it never holds up the next one. */
+export function supabaseGames(sb: SupabaseClient, socket: () => RealtimeClient): GameServer {
   async function call<T>(name: string, args: object = {}): Promise<T> {
     const { data, error } = await sb.rpc(name, args);
     if (error) throw new Error(error.message);
@@ -102,14 +103,15 @@ export function supabaseGames(sb: SupabaseClient): GameServer {
       return data;
     },
     open(channel, onMessage, onUp) {
-      const ch = sb.channel(`game:${channel}`, { config: { broadcast: { self: false, ack: false } } });
-      let up = false;
-      ch.on('broadcast', { event: 'm' }, ({ payload }) => onMessage(payload))
-        .subscribe((status) => { up = status === 'SUBSCRIBED'; onUp(up); });
+      const line = socket();
+      const ch = line.channel(`game:${channel}`, { config: { broadcast: { self: false, ack: false } } });
+      let up = false, closed = false;
+      ch.on('broadcast', { event: 'm' }, ({ payload }) => { if (!closed) onMessage(payload); })
+        .subscribe((status) => { if (closed) return; up = status === 'SUBSCRIBED'; onUp(up); });
       return {
         // A channel that is down would send over HTTP instead, one request for every message.
         send(message) { if (up) void ch.send({ type: 'broadcast', event: 'm', payload: message }); },
-        close() { up = false; void sb.removeChannel(ch); },
+        close() { up = false; closed = true; void line.disconnect(); },
       };
     },
   };
@@ -139,37 +141,10 @@ export function localGames(): GameServer {
   };
 }
 
+export const socketTo = (p: { url: string; key: string }) => () => new RealtimeClient(`${p.url.replace(/^http/, 'ws')}/realtime/v1`, { params: { apikey: p.key }, heartbeatIntervalMs: 10_000 });
+
 /** Signed in, it acts as that user, which starting a game needs. Its own sign-in handling stays off. */
 export const games: GameServer = project
-  // A check of the real codes, not for merging: the game is started and changed by hand on the server, and this
-  // host takes a player's seat in it. Everything else is the real thing.
-  ? checkGames(supabaseGames(createClient(project.url, project.key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } })))
+  // The trial copy does not check codes, because the database does not know about games yet. Not for merging.
+  ? { ...localGames(), open: supabaseGames(createClient(project.url, project.key, { accessToken: () => store.accessToken() }), socketTo(project)).open, start: async (code) => ({ code, channel: `trial-${code}`, seat: crypto.randomUUID(), player: crypto.randomUUID() }), join: async (code) => ({ code, channel: `trial-${code}`, seat: crypto.randomUUID(), player: crypto.randomUUID() }) }
   : localGames();
-
-function checkGames(real: GameServer): GameServer {
-  let mine: Seat | null = null;
-  const local = localGames();
-  return {
-    ...real,
-    start: async (code) => (mine = await real.join(code)),
-    async remove() {
-      const seat = mine ?? (JSON.parse(localStorage.getItem('retrivia.game.host')!) as { seat: Seat }).seat;
-      const before = await real.channel(seat);
-      for (;;) {
-        await new Promise((r) => setTimeout(r, 700));
-        const now = await real.channel(seat);
-        if (now && now !== before) return now;
-      }
-    },
-    async lock() {},
-    async end() {},
-    async sources() {
-      const [sample] = await local.sources();
-      const q = (id: string, text: string, more: object) => ({ id, row: 'From the server', level: 1, text, answer: 'A test', also: [], note: '', picture: null, pictureAlt: '', sound: null, credit: '', ...more }) as Question;
-      return [sample, { id: 'check', kind: 'pack', title: 'From the server', description: '', size: 2, load: async () => [
-        q('check-p', 'A picture from the server', { picture: 'media:c0000000-0000-4000-8000-000000000001', pictureAlt: 'A yellow circle' }),
-        q('check-s', 'A sound from the server', { level: 2, sound: 'media:c0000000-0000-4000-8000-000000000002' }),
-      ] }];
-    },
-  };
-}

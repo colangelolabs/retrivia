@@ -138,8 +138,15 @@ host can play too.
   between its clock and the host's, a question opens on every screen at the same moment, and the
   host waits half a second after the first press arrives before naming anyone (`SETTLE_MS` in
   `src/lib/game.ts`).
-- **After a miss**, or when the time to answer runs out, the buzzers open again for everyone who has
+- **When the time to answer runs out** the screens say so and nothing else happens: only the host
+  decides whether an answer was right.
+- **Checking an answer.** The host can type what the player said, and the phone says right, close or no
+  match without showing the answer, because the host may be playing. It is only advice
+  (`src/lib/heard.ts`), and what is typed stays on the host's device.
+- **After a miss** the buzzers open again for everyone who has
   not yet had a go.
+- **Every buzzer's state** (ready, buzzed first, too late, missed, not connected) is worked out on the
+  host's device and shown under each name on the TV and the phones.
 - **Getting in.** The database checks the code and hands out a Realtime channel name nobody can
   guess. A code works until the host ends the game or for 12 hours, 20 wrong codes from one network
   stop it for ten minutes, and the host can lock the game. Removing a player moves the game to a new

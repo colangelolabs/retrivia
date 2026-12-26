@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backIn, endGo, join, judge, LEAD_MS, MAX_PLAYERS, newGame, pick, remove, REOPEN_MS, reveal, setMark, SETTLE_MS, start, tap, tick, viewOf, type Game, type Question } from './game';
+import { endGo, join, judge, LEAD_MS, MAX_PLAYERS, newGame, pick, remove, REOPEN_MS, reveal, setMark, SETTLE_MS, start, tap, tick, viewOf, type Game, type Question } from './game';
 import { allowed, deal } from './gameSetup';
 
 const q = (id: string, row = 'History', level = 1, more: Partial<Question> = {}): Question => ({
@@ -51,7 +51,7 @@ describe('who buzzed first', () => {
   });
   it('does not displace an announced player when an earlier press arrives late', () => {
     const g = buzzed(['ann']);
-    expect(tap(g, 'ben', 1, OPEN - 50, SETTLED + 300)).toBe(g);
+    expect(tap(g, 'ben', 1, OPEN - 50, SETTLED + 300)).toMatchObject({ up: 'ann', taps: [] });
   });
   it('ignores presses before the buzzers open, for another question, twice, or from a stranger', () => {
     const g = asked();
@@ -67,8 +67,25 @@ describe('who buzzed first', () => {
   });
 });
 
+describe('what each buzzer is doing', () => {
+  const shown = (g: Game, away: string[] = []) => viewOf(g, away).buzzers;
+  it('tells the first press from the ones behind it, before and after it is announced', () => {
+    expect(shown(tap(asked(), 'ben', 1, OPEN, OPEN))).toEqual({ ann: 'ready', ben: 'buzzed', cat: 'ready', dan: 'ready' });
+    const g = tap(buzzed(['ann', 'ben']), 'cat', 1, SETTLED + 100, SETTLED + 100);
+    expect(shown(g, ['dan'])).toEqual({ ann: 'first', ben: 'beaten', cat: 'beaten', dan: 'away' });
+  });
+  it('makes everyone but whoever missed ready again', () => {
+    expect(shown(endGo(buzzed(['ann', 'ben']), SETTLED))).toEqual({ ann: 'wrong', ben: 'ready', cat: 'ready', dan: 'ready' });
+  });
+  it('keeps the marks on the board, and starts the next question clean', () => {
+    const board = judge(reveal(buzzed(['ann', 'ben'])), 'right');
+    expect(shown(board)).toMatchObject({ ann: 'right', cat: 'idle' });
+    expect(shown(pick(board, 'History', 1, SETTLED))).toMatchObject({ ann: 'ready', ben: 'ready' });
+  });
+});
+
 describe('after a miss', () => {
-  const missed = endGo(buzzed(['ann', 'ben']), 'wrong', SETTLED + 1000);
+  const missed = endGo(buzzed(['ann', 'ben']), SETTLED + 1000);
   const reopened = SETTLED + 1000 + REOPEN_MS;
   it('opens the buzzers afresh, so an earlier press does not count', () => {
     expect(viewOf(missed)).toMatchObject({ phase: 'ask', up: null, heard: [], turn: 2, openAt: reopened, answer: null });
@@ -81,34 +98,17 @@ describe('after a miss', () => {
 });
 
 describe('the time to answer', () => {
-  it('starts when a player is announced, and at zero opens the buzzers again', () => {
-    const g = buzzed(['ann']);
+  const strict = { ...RULES, losePoints: true };
+  it('decides nothing when it runs out: the player stays up until the host marks them', () => {
+    const g = buzzed(['ann'], strict);
     expect(g.dueAt).toBe(SETTLED + 5000);
-    expect(tick(g, SETTLED + 4999)).toBe(g);
-    const next = tick(g, SETTLED + 5000);
-    expect(next).toMatchObject({ phase: 'ask', up: null, dueAt: null, marks: { ann: 'late' }, openAt: SETTLED + 5000 + REOPEN_MS });
-    expect(scores(next).Ann).toBe(0);
+    expect(tick(g, SETTLED + 999_999)).toBe(g);
+    expect(viewOf(tick(g, SETTLED + 999_999))).toMatchObject({ up: 'ann', marks: {}, buzzers: { ann: 'first', ben: 'ready' } });
+    expect(scores(judge(reveal(g), 'right')).Ann).toBe(300);
+    expect(scores(endGo(g, SETTLED + 9000)).Ann).toBe(-300);
   });
   it('can be switched off', () => {
-    expect(tick(buzzed(['ann'], { ...RULES, answerMs: 0 }), SETTLED + 999_999).up).toBe('ann');
-  });
-  it('lets the host accept an answer that came at the last moment', () => {
-    const g = setMark(reveal(tick(buzzed(['ann']), SETTLED + 5000)), 'ann', 'right');
-    expect(scores(g).Ann).toBe(300);
-    expect(g.picker).toBe('ann');
-  });
-});
-
-describe('an answer the host heard in time', () => {
-  it('puts the player back up with nothing lost and no clock', () => {
-    const g = backIn(tick(buzzed(['ann'], { ...RULES, losePoints: true }), SETTLED + 5000), 'ann');
-    expect(g).toMatchObject({ phase: 'ask', up: 'ann', dueAt: null, marks: {} });
-    expect(scores(judge(reveal(g), 'right')).Ann).toBe(300);
-    expect(tick(g, SETTLED + 99_999)).toBe(g);
-  });
-  it('does nothing for someone who was wrong, or once another player is up', () => {
-    const wrong = endGo(buzzed(['ann']), 'wrong', SETTLED);
-    expect(backIn(wrong, 'ann')).toBe(wrong);
+    expect(buzzed(['ann'], { ...RULES, answerMs: 0 })).toMatchObject({ up: 'ann', dueAt: null });
   });
 });
 
@@ -119,11 +119,10 @@ describe('marking', () => {
     expect(scores(g)).toEqual({ Ann: 300, Ben: 0, Cat: 0, Dan: 0 });
     expect(g).toMatchObject({ phase: 'pick', picker: 'ann', up: null });
   });
-  it('costs points to miss, or to run out of time, only when that setting is on', () => {
+  it('costs points to miss only when that setting is on', () => {
     expect(scores(judge(shown(), 'wrong')).Ann).toBe(0);
     const strict = { ...RULES, losePoints: true };
     expect(scores(judge(shown(strict), 'wrong')).Ann).toBe(-300);
-    expect(scores(tick(buzzed(['ann'], strict), SETTLED + 5000)).Ann).toBe(-300);
   });
   it('passes the choice on when nobody gets it', () => {
     expect(judge(shown(), 'wrong')).toMatchObject({ phase: 'pick', picker: 'ben' });
@@ -146,7 +145,7 @@ describe('marking', () => {
 
 describe('what players are sent', () => {
   it('never holds an answer before it is shown', () => {
-    for (const g of [started(), asked(), buzzed(['ann']), endGo(buzzed(['ann']), 'wrong', SETTLED)]) expect(JSON.stringify(viewOf(g))).not.toMatch(/SECRET|ALSO|NOTE|CREDIT/);
+    for (const g of [started(), asked(), buzzed(['ann']), endGo(buzzed(['ann']), SETTLED)]) expect(JSON.stringify(viewOf(g))).not.toMatch(/SECRET|ALSO|NOTE|CREDIT/);
   });
   it('holds only the current answer afterwards', () => {
     const sent = JSON.stringify(viewOf(reveal(asked())));
