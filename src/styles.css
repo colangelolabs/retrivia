@@ -40,7 +40,8 @@ a { color: inherit; text-underline-offset: 3px; }
 .link.danger { color: var(--again); }
 
 .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.brand { font: 700 22px/1.1 var(--display); margin: 0; letter-spacing: -0.035em; }
+.brand { margin: 0; }
+.brand svg { display: block; }
 nav { display: flex; gap: 2px; }
 nav a { text-decoration: none; color: var(--muted); font-weight: 700; font-size: 15px; padding: 7px 12px; border-radius: 999px; }
 nav a[aria-current="page"] { color: var(--mark-ink); background: var(--mark); }
@@ -91,6 +92,7 @@ nav a[aria-current="page"] { color: var(--mark-ink); background: var(--mark); }
 
 .panel { background: var(--surface); border-radius: 22px; padding: 20px 18px; display: flex; flex-direction: column; gap: 14px; }
 .panel h2 { font: 700 21px/1.2 var(--display); letter-spacing: -0.03em; margin: 0; }
+.panel .row + h2 { margin-top: 14px; }
 .panel h3 { margin: 6px 0 0; font-size: 16px; }
 .panel p { margin: 0; color: var(--muted); font-size: 15px; }
 label { font-weight: 700; font-size: 14px; display: flex; flex-direction: column; gap: 6px; }

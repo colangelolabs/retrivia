@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Logo } from './Logo';
 import { buildQueue, streakOf } from './lib/srs';
 import { store } from './lib/store';
 import type { Card, Deck, Progress, User } from './lib/types';
@@ -112,7 +113,7 @@ export default function App() {
   if (game) {
     return (
       <div className="wrap playing">
-        <header className="top"><h1 className="brand">Retrivia</h1><a href="#play">Back to the app</a></header>
+        <header className="top"><h1 className="brand"><Logo /></h1><a href="#play">Back to the app</a></header>
         {error && <p className="notice warn" role="alert">{error}</p>}
         {!game.hosting ? <GameJoin key={game.code} code={game.code} /> : !loaded ? <p className="empty">Loading…</p> : signedOut ? <SignIn report={report} /> : <GameHost report={report} />}
       </div>
@@ -122,7 +123,7 @@ export default function App() {
   return (
     <div className="wrap">
       <header className="top">
-        <h1 className="brand">Retrivia</h1>
+        <h1 className="brand"><Logo /></h1>
         {!signedOut && (
           <nav aria-label="Sections">
             {VIEWS.map((v) => (
