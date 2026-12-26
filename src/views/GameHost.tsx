@@ -26,9 +26,11 @@ export default function GameHost({ report }: { report: (e: unknown) => void }) {
 
   const open = useCallback(async (code: string, settings: GameSettings, questions: Question[]) => {
     const seat = await games.start(code);
-    const game = newGame(GAME_NAME, questions, rulesOf(settings));
+    const at = Date.now();
+    // Turns start at the time, so that a phone left open from an earlier game with this code never takes a new question for one it pressed for.
+    const game = newGame(GAME_NAME, questions, rulesOf(settings), [], at);
     const playing = settings.hostName.trim() !== '';
-    const next = { seat, playing, game: playing ? join(game, seat.player, settings.hostName) : game, at: Date.now() };
+    const next = { seat, playing, game: playing ? join(game, seat.player, settings.hostName) : game, at };
     keep(HOST_KEY, next);
     setSaved(next);
   }, []);
