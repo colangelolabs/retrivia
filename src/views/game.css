@@ -28,7 +28,6 @@ body:has(.playing) { background: #0b0a0d; overflow-x: hidden; } /* the light aro
 /* YouTube asks for at least 200 by 200 pixels, with nothing over it. */
 .tune { height: 210px; display: grid; place-items: center; color: var(--muted); text-align: center; }
 .tune iframe { display: block; width: min(100%, 374px); height: 210px; border: 0; background: #000; }
-main:has(.tune) .push { --d: min(62vw, 26vh, 250px) !important; }
 .gmbar { position: sticky; z-index: 2; bottom: 10px; box-shadow: 0 10px 34px rgba(0, 0, 0, 0.6); }
 .gmbar .wide { flex-basis: 100%; }
 .gmbar .heard { margin: 0; font-weight: 700; }
@@ -64,6 +63,7 @@ main:has(.tune) .push { --d: min(62vw, 26vh, 250px) !important; }
 .push { --d: min(74vw, 40vh, 320px); position: relative; display: block; flex: none; width: var(--d); height: var(--d); margin: 0 auto; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; font: inherit; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 /* The host's buttons need room under it. */
 main:has(.gmbar) .push { --d: min(66vw, 32vh, 280px); }
+main:has(.tune) .push { --d: min(62vw, 26vh, 250px); }
 .push i { position: absolute; display: block; border-radius: 50%; pointer-events: none; }
 .push .halo { inset: -34%; background: radial-gradient(circle, var(--c) 30%, transparent 68%); opacity: 0; transition: opacity 0.25s; }
 .push .rim { inset: 0; background: conic-gradient(from 210deg, #26252b, #8a8894, #33313a, #151417, #2b2a31, #a4a2ae, #3a3842, #1a191d, #26252b); box-shadow: 0 22px 44px rgba(0, 0, 0, 0.6), 0 4px 10px rgba(0, 0, 0, 0.5); }
