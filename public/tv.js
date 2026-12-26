@@ -323,8 +323,12 @@
     }
     return box;
   }
-  /** 300000 as "300,000". Years have no comma. The same as commas() in src/lib/numbers.ts. */
-  function commas(n) { return view.question.unit === 'year' && n < 10000 ? String(n) : String(n).replace(/\B(?=(\d{3})+$)/g, ','); }
+  /** 300000 as "300,000", and what is too long for the line in words, such as "2.92 billion". Years have no comma. */
+  function commas(n) {
+    if (n >= 1e12) return commas(Math.round(n / 1e10) / 100) + ' trillion';
+    if (n >= 1e9) return Math.round(n / 1e7) / 100 + ' billion';
+    return view.question.unit === 'year' && n < 10000 ? String(n) : String(n).replace(/\B(?=(\d{3})+$)/g, ',');
+  }
   /** Everyone's guess, the closest first. */
   function guesses() {
     var list = el('ul', 'guesses' + (view.results.length > 6 ? ' many' : ''));
