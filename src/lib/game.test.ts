@@ -147,6 +147,10 @@ describe('what players are sent', () => {
   it('never holds an answer before it is shown', () => {
     for (const g of [started(), asked(), buzzed(['ann']), endGo(buzzed(['ann']), SETTLED)]) expect(JSON.stringify(viewOf(g))).not.toMatch(/SECRET|ALSO|NOTE|CREDIT/);
   });
+  it('never holds which video a tune comes from', () => {
+    const g = pick(start(join(newGame('Test', [q('a', 'Songs', 1, { clip: { video: 'SECRET-video', start: 0 } })], RULES), 'ann', 'Ann'), () => 0), 'Songs', 1, T);
+    for (const x of [g, reveal(g)]) expect(JSON.stringify(viewOf(x))).not.toContain('SECRET-video');
+  });
   it('holds only the current answer afterwards', () => {
     const sent = JSON.stringify(viewOf(reveal(asked())));
     expect(sent).toContain('SECRET-c');

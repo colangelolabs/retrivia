@@ -2,6 +2,9 @@
 // applies these; every other device only ever receives viewOf(game), which leaves the answer out
 // until it is shown.
 
+/** A few seconds of a YouTube video, from `start`. */
+export interface Clip { video: string; start: number }
+
 export interface Question {
   id: string;
   /** The board row this question sits in. */
@@ -16,6 +19,8 @@ export interface Question {
   picture: string | null;
   pictureAlt: string;
   sound: string | null;
+  /** Played on the host's device only, by YouTube's player. That shows the title, so it is never sent to the others. */
+  clip?: Clip;
   credit: string;
 }
 

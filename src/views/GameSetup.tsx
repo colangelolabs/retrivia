@@ -5,6 +5,7 @@ import { cleanCode, games, suggestCode, type QuestionSource } from '../lib/gameS
 import { resolveImage } from '../lib/images';
 import { store } from '../lib/store';
 import { DIFFICULTIES, SUBJECTS, subjectName } from '../lib/subjects';
+import { kindsOf, loadOwnSongs, readLink, saveOwnSongs, songQuestions, TUNES, TUNES_TITLE, type OwnSong } from '../lib/tunes';
 import type { BankCount } from '../lib/types';
 
 const SETTINGS_KEY = 'retrivia.game.settings';
@@ -24,6 +25,34 @@ async function regularQuestions(s: GameSettings): Promise<Question[]> {
   return batches.flat().map((c) => cardQuestion(c, subjectName(c.subject), resolveImage(c.image)));
 }
 
+/** Adds and removes the host's own songs. It sits in the setup form, so it has no form of its own. */
+function OwnSongs({ songs, onChange }: { songs: OwnSong[]; onChange: (songs: OwnSong[]) => void }) {
+  const [link, setLink] = useState('');
+  const [title, setTitle] = useState('');
+  const [start, setStart] = useState('');
+  const clip = readLink(link);
+  function add() {
+    if (!clip || !title.trim()) return;
+    onChange([...songs.filter((s) => s.video !== clip.video), { video: clip.video, start: start ? Math.max(0, Number(start)) : clip.start, title: title.trim(), artist: '' }]);
+    setLink(''); setTitle(''); setStart('');
+  }
+  return (
+    <details className="wide">
+      <summary>Add your own songs{songs.length > 0 && ` (${songs.length})`}</summary>
+      <div className="stack">
+        <label htmlFor="song-link">Link from YouTube or YouTube Music <input type="url" id="song-link" autoComplete="off" value={link} onChange={(e) => setLink(e.target.value)} /></label>
+        {link.trim() && !clip && <p className="msg err">That is not a link to a song on YouTube.</p>}
+        <div className="pair">
+          <label htmlFor="song-title">Title of the song <input type="text" id="song-title" autoComplete="off" maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+          <label htmlFor="song-start">Start at second <input type="number" id="song-start" min={0} inputMode="numeric" placeholder={String(clip?.start ?? 0)} value={start} onChange={(e) => setStart(e.target.value)} /></label>
+        </div>
+        <button className="btn" type="button" disabled={!clip || !title.trim()} onClick={add}>Add this song</button>
+        {songs.map((s) => <div key={s.video} className="row"><span className="grow">{s.title}</span><button className="link danger" type="button" onClick={() => onChange(songs.filter((o) => o !== s))}>Remove</button></div>)}
+      </div>
+    </details>
+  );
+}
+
 /**
  * Everything the host chooses before a game. `again` is set for another round with the same players,
  * who keep the code they joined with. `used` holds the questions already asked on this device.
@@ -37,13 +66,14 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const [filling, setFilling] = useState('');
+  const [own, setOwn] = useState<OwnSong[]>(loadOwnSongs);
   const set = (change: Partial<GameSettings>) => setSettings((s) => ({ ...s, ...change }));
 
   useEffect(() => {
     Promise.all([games.sources(), store.bankCounts()]).then(([found, bank]) => {
       setSources(found);
       setCounts(bank);
-      const known = new Set([REGULAR, ...found.map((s) => s.id)]);
+      const known = new Set([REGULAR, TUNES, ...found.map((s) => s.id)]);
       setSettings((s) => {
         const mix = Object.fromEntries(Object.entries(s.mix).filter(([id]) => known.has(id)));
         if (Object.keys(mix).length) return { ...s, mix };
@@ -61,11 +91,12 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
     }
   }, [sources, settings.mix, loaded, report]);
 
+  const songs = useMemo(() => songQuestions(settings.songs, own), [settings.songs, own]);
   const left = useMemo(() => {
-    const out: Record<string, number> = { [REGULAR]: counts.filter((c) => (!settings.subjects.length || settings.subjects.includes(c.subject)) && (!settings.levels.length || settings.levels.includes(c.difficulty))).reduce((n, c) => n + Number(c.questions), 0) };
+    const out: Record<string, number> = { [REGULAR]: counts.filter((c) => (!settings.subjects.length || settings.subjects.includes(c.subject)) && (!settings.levels.length || settings.levels.includes(c.difficulty))).reduce((n, c) => n + Number(c.questions), 0), [TUNES]: allowed(songs, settings, used).length };
     for (const [id, qs] of Object.entries(loaded)) out[id] = allowed(qs, settings, used).length;
     return out;
-  }, [counts, loaded, settings, used]);
+  }, [counts, loaded, settings, songs, used]);
 
   async function fill(source: QuestionSource, file: File) {
     setProblem(''); setFilling('Reading the file…');
@@ -79,14 +110,14 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
 
   const take = (id: string) => Math.min(settings.mix[id] ?? 0, left[id] ?? settings.mix[id] ?? 0);
   const total = chosen.reduce((n, id) => n + take(id), 0);
-  const titleOf = (id: string) => (id === REGULAR ? 'Regular questions' : sources?.find((s) => s.id === id)?.title ?? '');
+  const titleOf = (id: string) => (id === REGULAR ? 'Regular questions' : id === TUNES ? TUNES_TITLE : sources?.find((s) => s.id === id)?.title ?? '');
   const change = (id: string, by: number) => {
     const next = Math.max(0, Math.min((settings.mix[id] ?? 0) + by, left[id] ?? MOST, (settings.mix[id] ?? 0) + MOST - total));
     const { [id]: _, ...rest } = settings.mix;
     set({ mix: next ? { ...settings.mix, [id]: next } : rest });
   };
   const fillable = (id: string) => sources?.find((s) => s.id === id && s.fill);
-  const offered = [...(sources ?? []).filter((s) => s.kind === 'pack').map((s) => s.id), REGULAR];
+  const offered = [...(sources ?? []).filter((s) => s.kind === 'pack').map((s) => s.id), REGULAR, TUNES];
   const rows = [...new Set([...offered, ...chosen])];
   const more = (sources ?? []).filter((s) => !rows.includes(s.id));
 
@@ -98,7 +129,7 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
       try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* the choices just are not remembered */ }
       const board = deal(await Promise.all(chosen.map(async (id) => ({
         title: id === REGULAR ? 'Mixed bag' : titleOf(id), count: take(id),
-        questions: allowed(id === REGULAR ? await regularQuestions(settings) : loaded[id] ?? [], settings, used),
+        questions: allowed(id === REGULAR ? await regularQuestions(settings) : id === TUNES ? songs : loaded[id] ?? [], settings, used),
       }))));
       if (!board.length) throw new Error('Those choices leave no questions. Add another source or level.');
       await onReady(cleanCode(code), settings, board);
@@ -135,6 +166,14 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
           </select>
         )}
       </fieldset>
+      {settings.mix[TUNES] !== undefined && (
+        <fieldset className="picks">
+          <legend>Songs for {TUNES_TITLE}</legend>
+          {kindsOf(own).map((k) => <button key={k} type="button" className="pick" aria-pressed={settings.songs.includes(k)} onClick={() => set({ songs: toggle(settings.songs, k) })}>{k}</button>)}
+          <p className="msg plain">{settings.songs.length ? '' : 'Any of them. '}Songs play on this device in YouTube's player, which shows the title, so its owner sits these questions out. By using it you agree to <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube's terms</a>.</p>
+          <OwnSongs songs={own} onChange={(next) => { setOwn(next); saveOwnSongs(next); if (!next.length) set({ songs: settings.songs.filter((k) => kindsOf(next).includes(k)) }); }} />
+        </fieldset>
+      )}
       <fieldset className="picks">
         <legend>Difficulty</legend>
         {DIFFICULTIES.map((d) => <button key={d.id} type="button" className="pick" aria-pressed={settings.levels.includes(d.id)} onClick={() => set({ levels: toggle(settings.levels, d.id) })}>{d.name}</button>)}

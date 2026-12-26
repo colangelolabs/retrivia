@@ -61,8 +61,8 @@ export default function Privacy() {
         ) : (
           <p>Your decks, cards, review schedule and daily review counts, the rounds you play on the Play tab with the answers you typed, and two saved preferences: whether Review asks you to type answers or lets you grade yourself, and the timer you chose for Play (off, relaxed or fast). They are kept in your browser's local storage, and clearing this site's data in your browser erases them.</p>
         )}
-        <p>If you play a hosted game: your name in it, your place in it and the settings you chose. On the device that runs the game, also the game itself and which questions have been asked.</p>
-        <p>The app does not set cookies.</p>
+        <p>If you play a hosted game: your name in it, your place in it and the settings you chose. On the device that runs the game, also the game itself, which questions have been asked and the songs you added.</p>
+        <p>The app itself does not set cookies.</p>
       </section>
 
       <section className="panel">
@@ -70,6 +70,7 @@ export default function Privacy() {
         {cloud && <p>Supabase provides the database and the sign-in, and sends the sign-in emails.</p>}
         {cloud && <p>Cloudflare serves the site.</p>}
         <p>The fonts load from Google Fonts, so your browser contacts Google when you open Retrivia.</p>
+        <p>When someone runs a Name That Tune question in a hosted game, their device plays it in YouTube's player, so YouTube receives what it would from any visitor to a page with its videos, and may set cookies and show ads there. The other players' devices do not contact YouTube. YouTube's use of it is covered by <a href="https://www.google.com/policies/privacy" target="_blank" rel="noopener">Google's privacy policy</a>.</p>
         <p>Retrivia has no analytics and no advertising scripts.</p>
       </section>
 
@@ -83,7 +84,7 @@ export default function Privacy() {
         </section>
       )}
 
-      <p className="foot">Last updated: 13 December 2026</p>
+      <p className="foot">Last updated: 26 December 2026</p>
     </>
   );
 }
