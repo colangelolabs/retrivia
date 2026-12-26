@@ -141,5 +141,35 @@ export function localGames(): GameServer {
 
 /** Signed in, it acts as that user, which starting a game needs. Its own sign-in handling stays off. */
 export const games: GameServer = project
-  ? supabaseGames(createClient(project.url, project.key, { accessToken: () => store.accessToken() }))
+  // A check of the real codes, not for merging: the game is started and changed by hand on the server, and this
+  // host takes a player's seat in it. Everything else is the real thing.
+  ? checkGames(supabaseGames(createClient(project.url, project.key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } })))
   : localGames();
+
+function checkGames(real: GameServer): GameServer {
+  let mine: Seat | null = null;
+  const local = localGames();
+  return {
+    ...real,
+    start: async (code) => (mine = await real.join(code)),
+    async remove() {
+      const seat = mine ?? (JSON.parse(localStorage.getItem('retrivia.game.host')!) as { seat: Seat }).seat;
+      const before = await real.channel(seat);
+      for (;;) {
+        await new Promise((r) => setTimeout(r, 700));
+        const now = await real.channel(seat);
+        if (now && now !== before) return now;
+      }
+    },
+    async lock() {},
+    async end() {},
+    async sources() {
+      const [sample] = await local.sources();
+      const q = (id: string, text: string, more: object) => ({ id, row: 'From the server', level: 1, text, answer: 'A test', also: [], note: '', picture: null, pictureAlt: '', sound: null, credit: '', ...more }) as Question;
+      return [sample, { id: 'check', kind: 'pack', title: 'From the server', description: '', size: 2, load: async () => [
+        q('check-p', 'A picture from the server', { picture: 'media:c0000000-0000-4000-8000-000000000001', pictureAlt: 'A yellow circle' }),
+        q('check-s', 'A sound from the server', { level: 2, sound: 'media:c0000000-0000-4000-8000-000000000002' }),
+      ] }];
+    },
+  };
+}
