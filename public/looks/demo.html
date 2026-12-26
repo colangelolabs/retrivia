@@ -22,10 +22,10 @@ body { font: 500 17px/1.35 Geist, system-ui, sans-serif; color: #f6f5f3; overflo
 .phone .spill { position: absolute; z-index: 1; left: 50%; top: 50%; width: 60vmax; height: 60vmax; margin: -30vmax 0 0 -30vmax; border-radius: 50%; background: var(--c); transform: scale(0); opacity: 0; }
 .phone.mine .spill { opacity: 1; transform: scale(3); transition: transform 0.6s cubic-bezier(0.3, 0, 0.2, 1); }
 .phone.mine { color: #140d0b; }
-.phone.mine .push .say { font-size: calc(var(--d) * 0.42); }
 .phone.mine .halo { opacity: 0; }
 .acts { display: flex; gap: 10px; width: 100%; max-width: 420px; }
 .acts button { flex: 1; min-height: 48px; border: 0; border-radius: 24px; background: rgba(255, 255, 255, 0.11); color: inherit; font: 700 16px Geist, system-ui, sans-serif; letter-spacing: -0.015em; cursor: pointer; }
+.acts [hidden] { display: none; }
 .mine .acts button { background: rgba(20, 13, 11, 0.14); }
 .acts button:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
 @media (min-width: 900px) { .demo { flex-direction: row; align-items: stretch; } .set { width: 68%; align-self: center; } .push { --d: min(26vw, 50vh, 330px); } }
@@ -55,7 +55,8 @@ body { font: 500 17px/1.35 Geist, system-ui, sans-serif; color: #f6f5f3; overflo
 @keyframes rise { from { opacity: 0; transform: translateY(45%) scale(0.7); } to { opacity: 1; transform: none; } }
 .time { position: relative; width: 563.20px; height: 11.52px; margin: 12.80px auto 0; border-radius: 5.76px; background: rgba(16, 12, 11, 0.18); overflow: hidden; }
 .time i { display: block; height: 100%; background: #100c0b; -webkit-transform-origin: 0 50%; transform-origin: 0 50%; }
-.seconds { font-size: 30.72px; font-weight: 700; padding-top: 7.68px; }
+.seconds { height: 56.32px; font-size: 30.72px; font-weight: 700; padding-top: 7.68px; }
+.seconds.ended { font-size: 46.08px; letter-spacing: -0.03em; padding-top: 0; animation: rise 0.4s cubic-bezier(0.2, 1.3, 0.4, 1); }
 
 /* Each player has a button on the screen that does what their real one does. */
 .scores { -webkit-flex: none; flex: none; display: -webkit-flex; display: flex; -webkit-justify-content: center; justify-content: center; }
@@ -130,6 +131,7 @@ body { font: 500 17px/1.35 Geist, system-ui, sans-serif; color: #f6f5f3; overflo
 @keyframes breathe { 50% { opacity: 0.2; } }
 .push:active .cap, .push.in .cap, .push:active .say, .push.in .say { transform: translateY(5.4%) scale(0.985); transition-duration: 0.05s; }
 .push.in .say { font-size: calc(var(--d) * 0.13); }
+.push.in .say.count { font-size: calc(var(--d) * 0.42); }
 .push.in .led { opacity: 1; }
 .push.in .halo { opacity: 0.6; }
 .push.in .flash { opacity: 0.45; }
@@ -154,17 +156,17 @@ body { font: 500 17px/1.35 Geist, system-ui, sans-serif; color: #f6f5f3; overflo
     <div class="spill"></div>
     <p class="line" role="status">Get ready</p>
     <button type="button" class="push wait" aria-label="Buzz"><i class="halo"></i><i class="rim"></i><i class="led"></i><i class="well"></i><i class="side"></i><i class="cap"></i><i class="flash"></i><span class="say">Wait</span></button>
-    <div class="acts"><button type="button" id="next">Next question</button><button type="button" id="all">Everyone buzzes</button></div>
+    <div class="acts"><button type="button" id="next">Next question</button><button type="button" id="all">Everyone buzzes</button><button type="button" id="right" hidden>Right</button><button type="button" id="wrong" hidden>Wrong</button></div>
   </section>
 </main>
 <script>
 {
   const $ = (s) => document.querySelector(s);
   const NAMES = ['You', 'Priya', 'Jon', 'Sam', 'Elena', 'Theo'], SCORES = [900, 700, 600, 400, 300, 200];
-  const WORDS = { ready: 'Ready', buzzed: 'Buzzed', first: 'Buzzed first', beaten: 'Too late', late: 'Out of time', idle: '' };
+  const WORDS = { ready: 'Ready', buzzed: 'Buzzed', first: 'Buzzed first', beaten: 'Too late', wrong: 'Missed', right: 'Right', idle: '' };
   const ASK = [['Food · 200', 'What is the main ingredient of guacamole?'], ['Animals · 300', 'Which bird can fly backwards?'], ['Space · 200', 'Which planet is known as the Red Planet?']];
   const tv = $('#tv'), flood = $('.flood'), main = $('.main'), phone = $('.phone'), push = $('.push'), say = $('.say'), line = $('.line');
-  let round = -1, open = false, taps = [], up = null, due = 0, out = {}, timers = [], locked = 0, shownFor = '';
+  let round = -1, open = false, taps = [], up = null, due = 0, out = {}, got = null, timers = [], locked = 0, shownFor = '';
   const later = (ms, fn) => timers.push(setTimeout(fn, ms));
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 
@@ -176,16 +178,17 @@ body { font: 500 17px/1.35 Geist, system-ui, sans-serif; color: #f6f5f3; overflo
     $('.scores').append(li);
     return li;
   });
-  const stateOf = (i) => (up === i ? 'first' : out[i] ? 'late' : taps.includes(i) ? (up === null ? 'buzzed' : 'beaten') : open || up !== null ? 'ready' : 'idle');
+  const stateOf = (i) => (got === i ? 'right' : up === i ? 'first' : out[i] ? 'wrong' : taps.includes(i) ? (up === null ? 'buzzed' : 'beaten') : open || up !== null ? 'ready' : 'idle');
   function draw() {
     cards.forEach((li, i) => { const s = stateOf(i), c = 'k' + i + ' ' + s; if (li.className !== c) { li.className = c; li.lastChild.textContent = WORDS[s]; } });
-    const key = round + ':' + up + ':' + open;
+    const key = round + ':' + up + ':' + open + got;
     if (key !== shownFor) {
       shownFor = key;
       const [tag, text] = ASK[round % ASK.length];
       main.textContent = '';
       tv.className = up === null ? '' : 'lit';
-      if (!open && up === null) main.append(el('p', 'tag', tag), el('p', 'question', 'Get ready'));
+      if (got !== null) main.append(el('p', 'tag', tag), el('p', 'question', got ? NAMES[got] + ' got it' : 'You got it'));
+      else if (!open && up === null && !Object.keys(out).length) main.append(el('p', 'tag', tag), el('p', 'question', 'Get ready'));
       else main.append(el('p', 'tag', tag), el('p', 'question', text));
       if (up !== null) {
         const who = el('p', 'who');
@@ -205,22 +208,31 @@ body { font: 500 17px/1.35 Geist, system-ui, sans-serif; color: #f6f5f3; overflo
     }
     const mine = stateOf(0), early = Date.now() < locked;
     phone.classList.toggle('mine', mine === 'first');
-    push.className = 'push ' + (mine === 'buzzed' || mine === 'first' ? 'in' : mine === 'late' || mine === 'beaten' || early ? 'out' : open && up === null ? 'open' : 'wait');
+    push.className = 'push ' + (mine === 'buzzed' || mine === 'first' ? 'in' : mine === 'wrong' || mine === 'beaten' || early ? 'out' : open && up === null ? 'open' : 'wait');
     const left = Math.max(0, Math.ceil((due - Date.now()) / 1000));
-    say.textContent = mine === 'first' ? String(left) : early ? 'Too early' : mine === 'late' ? 'Missed' : mine === 'beaten' ? 'Too late' : mine === 'buzzed' ? 'Buzzed' : open && up === null ? 'Buzz' : 'Wait';
-    line.textContent = mine === 'first' ? 'You’re first. Say your answer' : early ? 'Wait for the light' : up !== null ? NAMES[up] + ' was first' : mine === 'buzzed' ? 'Who was first?' : mine === 'late' ? 'You’re out for this one' : open ? 'Press when you know it' : 'Get ready';
-    if (up !== null) { main.querySelector('.seconds').textContent = left; main.querySelector('.time i').style.transform = 'scaleX(' + Math.max(0, (due - Date.now()) / 5000) + ')'; }
+    say.classList.toggle('count', mine === 'first' && left > 0);
+    for (const id of ['next', 'all']) $('#' + id).hidden = up !== null;
+    for (const id of ['right', 'wrong']) $('#' + id).hidden = up === null;
+    say.textContent = mine === 'first' ? left ? String(left) : 'Time’s up' : mine === 'right' ? 'Right' : early ? 'Too early' : mine === 'wrong' ? 'Missed' : mine === 'beaten' ? 'Too late' : mine === 'buzzed' ? 'Buzzed' : open && up === null ? 'Buzz' : 'Wait';
+    line.textContent = got !== null ? (got ? NAMES[got] + ' got it' : 'You got it') : mine === 'first' ? left ? 'You’re first. Say your answer' : 'Did you get it? The game master decides' : early ? 'Wait for the light' : up !== null ? left ? NAMES[up] + ' was first' : 'Time’s up for ' + NAMES[up] : mine === 'buzzed' ? 'Who was first?' : mine === 'wrong' ? 'You’re out for this one' : open ? 'Press when you know it' : 'Get ready';
+    if (up !== null) { const clock = main.querySelector('.seconds'); clock.textContent = left || 'Time’s up'; clock.className = left ? 'seconds' : 'seconds ended'; main.querySelector('.time i').style.transform = 'scaleX(' + Math.max(0, (due - Date.now()) / 5000) + ')'; }
   }
   function tap(i) {
     if (!open || up !== null || out[i] || taps.includes(i)) return;
     taps.push(i);
-    if (taps.length === 1) later(500, () => { up = taps[0]; due = Date.now() + 5000; draw(); later(5000, timeUp); });
+    if (taps.length === 1) later(500, () => { up = taps[0]; due = Date.now() + 5000; draw(); });
     draw();
   }
-  function timeUp() { out[up] = true; up = null; taps = []; open = false; draw(); later(600, () => { open = true; draw(); }); }
+  // The clock decides nothing. The game master presses Right or Wrong.
+  function mark(right) {
+    if (up === null) return;
+    if (right) { got = up; SCORES[up] += 200; cards[up].querySelector('b').textContent = SCORES[up]; } else out[up] = true;
+    up = null; taps = []; open = false; draw();
+    if (!right) later(600, () => { open = true; draw(); });
+  }
   function ask() {
     timers.forEach(clearTimeout); timers = [];
-    round++; open = false; taps = []; up = null; out = {}; locked = 0;
+    round++; open = false; taps = []; up = null; got = null; out = {}; locked = 0;
     $('#n').textContent = round % 22 + 1;
     draw();
     later(1300, () => { open = true; draw(); if (round % 3 === 2) later(1500, () => tap(1)); });
@@ -235,6 +247,8 @@ body { font: 500 17px/1.35 Geist, system-ui, sans-serif; color: #f6f5f3; overflo
   push.addEventListener('pointerdown', press);
   push.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) press(); });
   push.addEventListener('contextmenu', (e) => e.preventDefault());
+  $('#right').addEventListener('click', () => mark(true));
+  $('#wrong').addEventListener('click', () => mark(false));
   $('#next').addEventListener('click', ask);
   $('#all').addEventListener('click', () => { ask(); later(2000, () => [3, 1, 5, 0, 2, 4].forEach((i, n) => later(n * 90, () => tap(i)))); });
   const fit = new ResizeObserver(() => { $('.stage').style.transform = 'scale(' + $('.set').clientWidth / 1280 + ')'; });
