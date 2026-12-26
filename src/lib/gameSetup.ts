@@ -21,6 +21,8 @@ export interface GameSettings {
 }
 
 export const REGULAR = 'regular';
+/** The closest-guess questions of every pack, chosen apart from the packs they come in. */
+export const CLOSEST = 'closest';
 /** The most sources one game can mix: each gets at least one row of the board. */
 export const MAX_SOURCES = MAX_ROWS;
 export const DEFAULT_SETTINGS: GameSettings = { mix: {}, subjects: [], levels: [], pictures: true, sounds: true, losePoints: false, answerSeconds: 5, hostName: '' };
@@ -31,6 +33,12 @@ export function cardQuestion(c: Pick<Card, 'id' | 'question' | 'answer' | 'note'
     id: c.id, row, level: c.difficulty, text: c.question, answer: c.answer, also: c.alternatives, note: c.note, picture, pictureAlt: picture ? 'Picture for this question' : '',
     sound: null, credit: c.source === 'opentdb' ? 'Question: Open Trivia Database, CC BY-SA 4.0' : '',
   };
+}
+
+/** Moves the closest-guess questions out of the packs, into a source of their own. */
+export function splitClosest(packs: Record<string, Question[]>): Record<string, Question[]> {
+  const rest = Object.entries(packs).map(([id, questions]) => [id, questions.filter((q) => !q.closest)]);
+  return { ...Object.fromEntries(rest), [CLOSEST]: Object.values(packs).flat().filter((q) => q.closest) };
 }
 
 /** What a pack holds that a game can use under these settings. */

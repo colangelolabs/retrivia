@@ -98,6 +98,23 @@ main:has(.gmbar) .push { --d: min(66vw, 32vh, 280px); }
   .mine, .playing:has(.mine) .top, .playing:has(.mine) > main > .link { --ink: #140d0b; --muted: #140d0b; color: #140d0b; }
 }
 
+/* A closest guess: a number typed here, then everyone's once the answer is shown. */
+.guess { display: flex; flex-direction: column; gap: 12px; }
+.guess label { font-size: 18px; font-weight: 700; }
+.guess .row { flex-wrap: nowrap; }
+.playing .guess input { min-width: 0; padding: 14px 16px; font-size: 30px; font-weight: 700; letter-spacing: -0.02em; }
+.guess .line b { display: block; font-size: 44px; line-height: 1.15; letter-spacing: -0.04em; overflow-wrap: anywhere; }
+.guess .btn { align-self: center; }
+.playing .guess .btn.primary { align-self: stretch; padding: 16px 20px; text-align: center; font-size: 18px; }
+.readout { margin: 0; min-height: 1.3em; color: var(--muted); font-size: 16px; }
+.guesses { margin: 14px 0 0; padding: 0; list-style: none; }
+.guesses li { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 12px; }
+.guesses .grow { min-width: 0; overflow-wrap: anywhere; font-weight: 700; }
+.guesses li > :last-child { text-align: right; }
+.guesses b { display: block; }
+.guesses small { font-size: 14px; opacity: 0.7; }
+.guesses .won { background: var(--good); color: #0b0a0d; }
+
 .mix { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
 .mix legend { font-weight: 700; font-size: 14px; padding: 0; margin-bottom: 6px; }
 .mixrow { display: grid; grid-template-columns: 1fr 48px 3ch 48px; gap: 8px; align-items: center; }

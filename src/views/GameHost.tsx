@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { endGo, finish, GAME_NAME, join, judge, newGame, pick, playOn, playSound, reveal, setMark, start, tap, type Game, type Question } from '../lib/game';
+import { endGo, finish, GAME_NAME, goOn, guess, join, judge, newGame, pick, playOn, playSound, reveal, setMark, start, tap, type Game, type Question, type View } from '../lib/game';
 import { hostRoom, type HostRoom, type HostState } from '../lib/gameRoom';
 import { games, type Seat } from '../lib/gameServer';
 import type { GameSettings } from '../lib/gameSetup';
@@ -67,6 +67,11 @@ function Verdict({ question, name, onRight, onWrong, onReveal }: { question: Que
       </div>
     </>
   );
+}
+
+function closest(view: View): string {
+  const names = view.players.filter((p) => view.marks[p.id] === 'right').map((p) => p.name);
+  return names.length > 1 ? `${names.join(' and ')} tied` : names.length ? `${names[0]} was closest` : 'Nobody gets the points';
 }
 
 const rulesOf = (s: GameSettings) => ({ losePoints: s.losePoints, answerMs: s.answerSeconds * 1000 });
@@ -139,7 +144,10 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   }
 
   const nobodyLeft = view.phase === 'ask' && !view.up && view.players.every((p) => view.marks[p.id]);
-  const triedLast = view.phase === 'pick' ? view.players.filter((p) => view.marks[p.id]) : [];
+  const guessing = !!view.question?.unit;
+  const toGuess = guessing && view.phase === 'ask' ? view.players.filter((p) => view.guessed[p.id] === undefined) : [];
+  // After a closest guess anyone can be given the points, such as a player whose phone gave out.
+  const markable = view.phase === 'pick' || (view.phase === 'judge' && guessing) ? view.players.filter((p) => view.marks[p.id] || guessing) : [];
   return (
     <main className="stack">
       {!state.up && <p className="notice warn" role="status">Connecting…</p>}
@@ -156,12 +164,20 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
       )}
 
       {view.phase !== 'lobby' && (
-        <GamePanel view={view} me={me} seat={seat.current} offset={0} tapped={false} mayPick onTap={(at) => me && act((g, now) => tap(g, me, g.turn, at, now))} onPick={(row, level) => act((g, now) => pick(g, row, level, now))} />
+        <GamePanel view={view} me={me} seat={seat.current} offset={0} tapped={false} guess={me && state.game.guesses[me] ? { value: state.game.guesses[me].value, arrived: true } : null} mayPick onTap={(at) => me && act((g, now) => tap(g, me, g.turn, at, now))} onGuess={(value) => me && act((g, now) => guess(g, me, g.turn, value, now, now))} onPick={(row, level) => act((g, now) => pick(g, row, level, now))} />
       )}
 
       {(view.phase === 'ask' || view.phase === 'judge') && (
         <section className="panel gmbar" aria-label="Game master">
-          {view.phase === 'judge' ? (
+          {guessing ? (
+            <>
+              <h2>{view.phase === 'judge' ? closest(view) : toGuess.length ? `Waiting for ${toGuess.length > 3 ? `${toGuess.length} players` : toGuess.map((p) => (p.id === me ? 'you' : p.name)).join(', ')}` : 'Every guess is in'}</h2>
+              <div className="row">
+                {view.phase === 'judge' ? <button className="btn primary" type="button" onClick={() => act(goOn)}>Back to the board</button>
+                  : <button className={`btn${toGuess.length ? '' : ' primary'}`} type="button" onClick={() => act(reveal)}>Show the answer</button>}
+              </div>
+            </>
+          ) : view.phase === 'judge' ? (
             <>
               <h2>{view.up === me ? 'Were you right? Ask the room.' : `Was ${nameOf(view.up)} right?`}</h2>
               <div className="row">
@@ -180,14 +196,14 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
           )}
         </section>
       )}
-      {triedLast.length > 0 && (
+      {markable.length > 0 && (
         <details className="panel">
-          <summary>Change a mark</summary>
-          {triedLast.map((p) => (
+          <summary>{guessing ? 'Change who was closest' : 'Change a mark'}</summary>
+          {markable.map((p) => (
             <div key={p.id} className="row">
               <span className="grow">{p.name}</span>
-              <button className="btn quiet" type="button" disabled={view.marks[p.id] === 'right'} onClick={() => act((g) => setMark(g, p.id, 'right'))}>Right</button>
-              <button className="btn quiet" type="button" disabled={view.marks[p.id] === 'wrong'} onClick={() => act((g) => setMark(g, p.id, 'wrong'))}>Wrong</button>
+              <button className="btn quiet" type="button" disabled={view.marks[p.id] === 'right'} onClick={() => act((g) => setMark(g, p.id, 'right'))}>{guessing ? 'Closest' : 'Right'}</button>
+              <button className="btn quiet" type="button" disabled={view.marks[p.id] === 'wrong' || (guessing && !view.marks[p.id])} onClick={() => act((g) => setMark(g, p.id, 'wrong'))}>{guessing ? 'Not closest' : 'Wrong'}</button>
             </div>
           ))}
         </details>
