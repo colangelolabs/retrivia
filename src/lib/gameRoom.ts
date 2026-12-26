@@ -3,7 +3,7 @@
 //
 // Every message is sent to everyone and may be lost, so each side repeats itself: the host sends the
 // whole view on every change and every few seconds, and a phone repeats a tap until the view shows it.
-import { deadline, guess, join, pick, remove, tap, tick, viewOf, type Game, type View } from './game';
+import { deadline, guess, join, newGame, pick, remove, tap, tick, viewOf, type Game, type View } from './game';
 
 /** A connection to everyone in the game. Nothing is delivered while it is down. `onUp` is never called before open returns. */
 export interface Link { send(message: GuestMessage | HostMessage): void; close(): void }
@@ -64,7 +64,8 @@ export interface HostRoom {
 
 /** `own` is the player on the host's own device. `now` and `onChange` are the device's clock and what to redraw with. */
 export function hostRoom(open: OpenLink, channel: string, first: Game, own: string | null, onChange: (s: HostState) => void, now: () => number = Date.now): HostRoom {
-  let game = first;
+  // A game saved by an older version of the page may lack what was added since.
+  let game: Game = { ...newGame('', [], first), ...first };
   let up = false;
   let upSince = now();
   let timer: ReturnType<typeof setTimeout> | undefined;

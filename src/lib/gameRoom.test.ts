@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { judge, LEAD_MS, newGame, reveal, SETTLE_MS, start, type Game, type Question } from './game';
+import { join, judge, LEAD_MS, newGame, reveal, SETTLE_MS, start, type Game, type Question } from './game';
 import { AWAY_MS, BEAT_MS, guestRoom, hostRoom, readGuestMessage, STALE_MS, type GuestRoom, type GuestState, type HostRoom, type HostState, type OpenLink } from './gameRoom';
 
 // A pretend network: every message takes time, some are lost, and any device can be cut off.
@@ -122,6 +122,14 @@ describe('twelve phones with different clocks and connections', () => {
     hostWire.cut = false;
     await run(STALE_MS + 3000);
     expect(phones.every((p) => p.state!.live)).toBe(true);
+  });
+});
+
+describe('a game saved by an older version of the page', () => {
+  it('opens without what was added since', () => {
+    const { guesses: _, ...old } = start(join(newGame('Test', [q('a', 1)], RULES), 'p0', 'P0'));
+    openHost(old as Game);
+    expect(hostNow.view).toMatchObject({ phase: 'pick', guessed: {} });
   });
 });
 
