@@ -145,7 +145,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
 
   const nobodyLeft = view.phase === 'ask' && !view.up && view.players.every((p) => view.marks[p.id]);
   const guessing = !!view.question?.unit;
-  const toGuess = guessing && view.phase === 'ask' ? view.players.filter((p) => view.guessed[p.id] === undefined) : [];
+  const toGuess = guessing && view.phase === 'ask' ? view.players.filter((p) => view.buzzers[p.id] === 'ready') : [];
   // After a closest guess anyone can be given the points, such as a player whose phone gave out.
   const markable = view.phase === 'pick' || (view.phase === 'judge' && guessing) ? view.players.filter((p) => view.marks[p.id] || guessing) : [];
   return (

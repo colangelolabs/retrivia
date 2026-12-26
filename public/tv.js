@@ -329,6 +329,7 @@
     if (n >= 1e9) return Math.round(n / 1e7) / 100 + ' billion';
     return view.question.unit === 'year' && n < 10000 ? String(n) : String(n).replace(/\B(?=(\d{3})+$)/g, ',');
   }
+  function online() { return view.players.filter(function (p) { return view.buzzers[p.id] !== 'away'; }).length; }
   /** Everyone's guess, the closest first. */
   function guesses() {
     var list = el('ul', 'guesses' + (view.results.length > 6 ? ' many' : ''));
@@ -365,7 +366,7 @@
     if (!view) return;
     var v = view, waiting = v.phase === 'ask' && hostNow() < v.showAt;
     if (!stage) setStage();
-    var state = JSON.stringify([v.phase, v.players, v.picker, v.board, v.asked, v.up, v.marks, waiting, v.answer && 1, live, v.guessed && Object.keys(v.guessed).length]);
+    var state = JSON.stringify([v.phase, v.players, v.picker, v.board, v.asked, v.up, v.marks, waiting, v.answer && 1, live, v.question && v.question.unit && [Object.keys(v.guessed).length, online()]]);
     if (state !== drawn) {
       drawn = state;
       var main = el('div', 'main ' + v.phase);
@@ -383,7 +384,7 @@
         if (v.question.picture) loadPicture(v.question.picture, function (address) { new Image().src = address; });
       } else if (v.phase === 'ask') {
         add(main, questionBlock(!!v.up));
-        if (v.question.unit) add(main, el('p', 'rule', 'Type a number on your phone. The closest guess wins ' + v.question.level * 100 + '.'), el('p', 'muted', Object.keys(v.guessed).length + ' of ' + v.players.length + ' guesses are in'));
+        if (v.question.unit) add(main, el('p', 'rule', 'Type a number on your phone. The closest guess wins ' + v.question.level * 100 + '.'), el('p', 'muted', Object.keys(v.guessed).length + ' of ' + online() + ' guesses are in'));
         else if (v.up) add(main, bigName(nameOf(v.up)), v.dueAt ? add(el('div', 'time'), el('i')) : null, v.dueAt ? el('p', 'clock', '') : null);
         else add(main, v.question.sound ? el('p', 'tune', soundReady() ? '' : 'The sound is off on this TV') : null, el('p', 'muted', v.players.every(function (p) { return v.marks[p.id]; }) ? 'Nobody is left to buzz' : Object.keys(v.marks).length ? 'Buzzers are open again' : 'Buzz when you know it'));
       } else if (v.phase === 'judge' && v.question.unit) {
