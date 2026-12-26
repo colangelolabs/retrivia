@@ -460,7 +460,18 @@
     if (seat && now() - heardAt > STALE) { live = false; heardAt = now(); check(); }
   }, 1000);
 
+  // Trial copy only: no server says that a game is over, so a TV left alone can be given another code, and /tv#CODE opens one.
+  setInterval(function () {
+    var b = document.querySelector('.other');
+    if (!seat || live) { if (b) b.parentNode.removeChild(b); return; }
+    if (b) return;
+    b = button('Use another code', 'other', function () { forget(); stopSound(); joinScreen(); });
+    b.style.cssText = 'position:absolute;right:2vw;bottom:2vw;margin:0;font-size:1.7vw';
+    add(root, b);
+  }, 3000);
+
   var last = null;
   try { last = JSON.parse(localStorage.getItem(SAVED)); } catch (e) { /* start afresh */ }
-  if (last && last.seat) begin(last); else joinScreen();
+  if (location.hash.length > 1) enter(location.hash.slice(1), function (err, s) { begin(s); });
+  else if (last && last.seat) begin(last); else joinScreen();
 })();
