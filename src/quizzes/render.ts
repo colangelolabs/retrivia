@@ -102,7 +102,7 @@ function sourceName(url: string) {
 const quizList = (list: Quiz[]) => `<ul class="quizlist">${list.map((q) => `<li><a class="item" href="${quizPath(q)}"><span class="q">${esc(q.heading)}</span><span class="a">${esc(q.summary)}</span></a></li>`).join('')}</ul>`;
 
 /** The app is described as it is: accounts are not open to everyone, so nothing here asks for a sign-up. */
-const about = `<section class="panel"><h2>What Retrivia is</h2><p>Retrivia is an app for remembering trivia. It asks you each question again just before you would forget it, and waits longer each time you get it right. New accounts aren’t open yet, but these quizzes are free to play.</p></section>`;
+const about = `<section class="panel"><h2>What Retrivia is</h2><p>Retrivia is an app for remembering trivia. It asks you each question again around the time you would forget it, and waits longer each time you get it right. New accounts aren’t open yet, but these quizzes are free to play.</p></section>`;
 
 export function quizPage(quiz: Quiz) {
   const cards = cardsOf(quiz);
@@ -131,7 +131,8 @@ export function quizPage(quiz: Quiz) {
 ${quiz.intro.map((p) => `<p>${esc(p)}</p>`).join('\n')}</div>
 ${(quiz.before ?? []).map(section).join('\n')}
 <div class="quiz stack">
-<div class="tools" hidden><p class="score" role="status"></p><button type="button" class="btn quiet" data-do="reveal">Show every answer</button><button type="button" class="btn quiet" data-do="print">Print with answer key</button></div>
+<p class="score" role="status" hidden></p>
+<div class="tools" hidden><button type="button" class="btn quiet" data-do="reveal">Show every answer</button><button type="button" class="btn quiet" data-do="print">Print with answer key</button></div>
 ${quiz.groups.map((g) => {
   const items = g.cards.map((c) => card(c, ++n)).join('\n');
   return `<h2>${esc(g.heading ?? 'The quiz')}</h2>\n<ol class="cards">${items}</ol>`;

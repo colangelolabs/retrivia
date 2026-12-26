@@ -49,12 +49,12 @@ describe('generated pages', () => {
   it('has nothing the content security policy blocks', () => {
     for (const [name, html] of pages) {
       expect(html, name).not.toMatch(/ style=| on[a-z]+=|<style/);
-      for (const [tag] of html.matchAll(/<script[^>]*>/g)) expect(tag).toMatch(/ src="\/|type="application\/ld\+json"/);
+      for (const [tag] of html.matchAll(/<script[^>]*>/gi)) expect(tag).toMatch(/ src="\/|type="application\/ld\+json"/);
     }
   });
 
   it('writes structured data that parses', () => {
-    for (const [, html] of pages) for (const [, json] of html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)) expect(JSON.parse(json)['@context']).toBe('https://schema.org');
+    for (const [, html] of pages) for (const [, json] of html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gi)) expect(JSON.parse(json)['@context']).toBe('https://schema.org');
   });
 
   it('puts every question and answer in the page itself', () => {
