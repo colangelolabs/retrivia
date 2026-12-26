@@ -170,7 +170,7 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
         <fieldset className="picks">
           <legend>Songs for {TUNES_TITLE}</legend>
           {kindsOf(own).map((k) => <button key={k} type="button" className="pick" aria-pressed={settings.songs.includes(k)} onClick={() => set({ songs: toggle(settings.songs, k) })}>{k}</button>)}
-          <p className="msg plain">{settings.songs.length ? '' : 'Any of them. '}Songs play on this device in YouTube's player, which shows the title, so its owner sits these questions out. By using it you agree to <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube's terms</a>.</p>
+          <p className="msg plain">{settings.songs.length ? '' : 'Any of them. '}Songs play on this device in YouTube's player, which shows the title: no peeking if you play too. By using it you agree to <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube's terms</a>.</p>
           <OwnSongs songs={own} onChange={(next) => { setOwn(next); saveOwnSongs(next); if (!next.length) set({ songs: settings.songs.filter((k) => kindsOf(next).includes(k)) }); }} />
         </fieldset>
       )}

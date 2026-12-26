@@ -141,8 +141,8 @@ host can play too.
   `src/lib/game.ts`).
 - **Name That Tune** plays ten seconds of a song on the host's device in YouTube's own player, which
   the content security policy lets in as a frame and nothing more. Retrivia keeps the video's id,
-  title and artist, never audio. The player shows the title and YouTube forbids covering it, so it
-  is not sent to the other devices, and the host sits those questions out.
+  title and artist, never audio. The player shows the title and YouTube forbids covering it, so the
+  other devices are not told of it, and a host who plays along has to look away.
 - **When the time to answer runs out** the screens say so and nothing else happens: only the host
   decides whether an answer was right.
 - **Checking an answer.** The host can type what the player said, and the phone says right, close or no

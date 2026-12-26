@@ -26,7 +26,9 @@ body:has(.playing) { background: #0b0a0d; overflow-x: hidden; } /* the light aro
 .gamecode { font: 700 54px/1.1 var(--display) !important; letter-spacing: 0.03em; color: var(--ink) !important; overflow-wrap: anywhere; }
 .gamepicture { display: block; width: auto; max-width: 100%; max-height: 24vh; margin: 0 auto; border-radius: 10px; background: #fff; }
 /* YouTube asks for at least 200 by 200 pixels, with nothing over it. */
-.tune { display: block; width: 100%; aspect-ratio: 16 / 9; min-height: 210px; border: 0; background: #000; }
+.tune { height: 210px; display: grid; place-items: center; color: var(--muted); text-align: center; }
+.tune iframe { display: block; width: min(100%, 374px); height: 210px; border: 0; background: #000; }
+main:has(.tune) .push { --d: min(62vw, 26vh, 250px) !important; }
 .gmbar { position: sticky; z-index: 2; bottom: 10px; box-shadow: 0 10px 34px rgba(0, 0, 0, 0.6); }
 .gmbar .wide { flex-basis: 100%; }
 .gmbar .heard { margin: 0; font-weight: 700; }

@@ -43,9 +43,9 @@ export function readLink(link: string): Clip | null {
   return VIDEO.test(video) ? { video, start: parseInt(url.searchParams.get('t') ?? '', 10) || 0 } : null;
 }
 
-/** YouTube's player, set to a few seconds of the video, or null when that is not a video's id. */
+/** YouTube's player, starting by itself where the browser lets it, on a few seconds of the video, or null when that is not a video's id. */
 export const playerAddress = ({ video, start }: Clip) =>
-  VIDEO.test(video) ? `https://www.youtube.com/embed/${video}?start=${Math.trunc(start) || 0}&end=${(Math.trunc(start) || 0) + CLIP_SECONDS}&playsinline=1&rel=0` : null;
+  VIDEO.test(video) ? `https://www.youtube.com/embed/${video}?start=${Math.trunc(start) || 0}&end=${(Math.trunc(start) || 0) + CLIP_SECONDS}&autoplay=1&playsinline=1&rel=0` : null;
 
 const OWN_KEY = 'retrivia.game.songs';
 export function loadOwnSongs(): OwnSong[] { try { return JSON.parse(localStorage.getItem(OWN_KEY) ?? '[]'); } catch { return []; } }

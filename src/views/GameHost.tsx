@@ -71,19 +71,17 @@ function Verdict({ question, name, onRight, onWrong, onReveal }: { question: Que
 }
 
 /**
- * YouTube's own player, untouched and with nothing over it, as YouTube's rules ask. The host presses play on it.
- * It is taken away when someone buzzes, which stops the music.
+ * Where a song plays: YouTube's own player, untouched and with nothing over it, as YouTube's rules ask. It shows
+ * the title, so it is kept away from the buzzer, for a host who plays along without looking.
  */
-function Tune({ clip }: { clip: Clip }) {
-  const [again, setAgain] = useState(0);
+function Tune({ clip, playing }: { clip: Clip; playing: number }) {
   const src = playerAddress(clip);
-  if (!src) return <p className="msg err">This song has no video that can be played.</p>;
   return (
-    <>
-      <p>Press play below. It shows the title, so keep this screen to yourself.</p>
-      <iframe key={again} className="tune" title="YouTube player" src={src} allow="encrypted-media" />
-      <button className="link" type="button" onClick={() => setAgain((n) => n + 1)}>Back to the start of the clip</button>
-    </>
+    <section className="tune" aria-label="Song">
+      {!src ? <p className="msg err">This song has no video that can be played.</p>
+        : playing ? <iframe key={playing} title="YouTube player" src={src} allow="autoplay; encrypted-media" />
+        : <p>The song plays up here, with its title. No peeking!</p>}
+    </section>
   );
 }
 
@@ -100,6 +98,8 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   const room = useRef<HostRoom | null>(null);
   const seat = useRef(first.seat);
   const [player] = useState(soundPlayer);
+  /** The turn whose song has been played, and how often. */
+  const [song, setSong] = useState({ turn: 0, times: 0 });
   const me = playing ? first.seat.player : null;
   useScreenOn();
 
@@ -119,6 +119,10 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   const view = state?.view;
   const questionId = state?.game.question?.id;
   useEffect(() => { if (questionId) onAsked(questionId); }, [questionId, onAsked]);
+
+  // The player has to be in sight when it starts.
+  const hasClip = state?.game.phase === 'ask' && !!state.game.question?.clip;
+  useEffect(() => { if (hasClip) window.scrollTo(0, 0); }, [hasClip, questionId]);
 
   // With no TV in the game, the sound plays here.
   const sound = view?.phase === 'ask' && !view.up ? view.question?.sound : null;
@@ -156,10 +160,10 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
     return <GameSetup again used={used} report={report} onReady={async (_, settings, questions) => { act((g) => newGame(GAME_NAME, questions, rulesOf(settings), g.players, g.turn)); setSetup(false); }} />;
   }
 
-  const clip = view.phase === 'ask' || view.phase === 'judge' ? state.game.question?.clip : undefined;
-  // Whoever holds this device sees the title, so its own player sits a tune out.
-  const playingThis = clip ? null : me;
-  const nobodyLeft = view.phase === 'ask' && !view.up && view.players.every((p) => view.marks[p.id] || (clip && p.id === me));
+  const nobodyLeft = view.phase === 'ask' && !view.up && view.players.every((p) => view.marks[p.id]);
+  // Taken away as soon as someone is up, which stops the music.
+  const clip = view.phase === 'ask' && !view.up ? state.game.question?.clip : undefined;
+  const heardSong = song.turn === view.turn ? song.times : 0;
   const triedLast = view.phase === 'pick' ? view.players.filter((p) => view.marks[p.id]) : [];
   return (
     <main className="stack">
@@ -176,8 +180,9 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
         </section>
       )}
 
+      {clip && <Tune clip={clip} playing={heardSong} />}
       {view.phase !== 'lobby' && (
-        <GamePanel view={view} me={playingThis} seat={seat.current} offset={0} tapped={false} mayPick onTap={(at) => me && act((g, now) => tap(g, me, g.turn, at, now))} onPick={(row, level) => act((g, now) => pick(g, row, level, now))} />
+        <GamePanel view={view} me={me} seat={seat.current} offset={0} tapped={false} mayPick onTap={(at) => me && act((g, now) => tap(g, me, g.turn, at, now))} onPick={(row, level) => act((g, now) => pick(g, row, level, now))} />
       )}
 
       {(view.phase === 'ask' || view.phase === 'judge') && (
@@ -193,14 +198,12 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
           ) : view.up && state.game.question ? (
             <Verdict key={view.turn} question={state.game.question} name={view.up === me ? null : nameOf(view.up)} onRight={() => act((g) => judge(reveal(g), 'right'))} onWrong={() => act((g, now) => endGo(g, now))} onReveal={() => act(reveal)} />
           ) : (
-            <>
-            {clip && <Tune key={view.turn} clip={clip} />}
             <div className="row">
               {nobodyLeft && <h2 className="wide">Nobody is left to buzz</h2>}
-              <button className="btn primary" type="button" onClick={() => act(reveal)}>Show the answer</button>
+              {clip && <button className={`btn${heardSong ? '' : ' primary'}`} type="button" onClick={() => setSong({ turn: view.turn, times: heardSong + 1 })}>{heardSong ? 'Play it again' : 'Play the song'}</button>}
+              <button className={`btn${clip ? ' quiet' : ' primary'}`} type="button" onClick={() => act(reveal)}>Show the answer</button>
               {view.question?.sound && <button className="btn quiet" type="button" onClick={() => act(playSound)}>Play it again</button>}
             </div>
-            </>
           )}
         </section>
       )}

@@ -19,7 +19,7 @@ export interface Question {
   picture: string | null;
   pictureAlt: string;
   sound: string | null;
-  /** Played on the host's device only, by YouTube's player. That shows the title, so it is never sent to the others. */
+  /** Played on the host's device only, by YouTube's player. Never sent to the others, because it gives the title away. */
   clip?: Clip;
   credit: string;
 }
