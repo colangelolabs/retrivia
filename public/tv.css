@@ -94,13 +94,13 @@ td.none { opacity: 0.13; }
 .away .cap, .away .side { visibility: hidden; }
 .away .name, .away b { opacity: 0.45; }
 
-.many li { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin-top: 0.8vw; padding-left: 0.8vw; text-align: left; }
-.many .lamp { -webkit-flex: none; flex: none; width: 4.8vw; height: 4.8vw; margin: 0 0.8vw 0 0; }
+.many li { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; width: 15.3vw; margin-top: 0.8vw; padding-left: 0.3vw; text-align: left; }
+.many .lamp { -webkit-flex: none; flex: none; width: 4.4vw; height: 4.4vw; margin: 0 0.7vw 0 0; }
 .many .lamp .well { top: 0.35vw; right: 0.35vw; bottom: 0.35vw; left: 0.35vw; }
 .many .lamp .side { top: 0.85vw; right: 0.6vw; bottom: 0.45vw; left: 0.6vw; }
 .many .lamp .cap { top: 0.5vw; right: 0.6vw; bottom: 0.8vw; left: 0.6vw; }
 .many .text { display: block; min-width: 0; }
-.many .name { max-width: 8.6vw; font-size: 1.8vw; -webkit-transform-origin: 0 50%; transform-origin: 0 50%; }
+.many .name { max-width: 9.6vw; font-size: 1.7vw; -webkit-transform-origin: 0 50%; transform-origin: 0 50%; }
 .many b { font-size: 1.6vw; }
 .many .state { font-size: 1.45vw; white-space: nowrap; }
 
@@ -110,7 +110,7 @@ td.none { opacity: 0.13; }
 .over .who { padding-top: 0; }
 .final { padding-top: 1vw; }
 .final li { display: inline-block; padding: 0.3vw 1.6vw; font-size: 2.8vw; }
-.sound { position: absolute; left: 50%; top: 0; width: 34vw; margin: 0 0 0 -17vw; padding: 0.4vw 0; font-size: 1.7vw; }
+.sound { position: absolute; left: 14vw; top: 0; width: 32vw; margin: 0; padding: 0.4vw 0; font-size: 1.7vw; }
 
 /* The players' colors, in the order they joined. */
 .k0 .cap, .k0 .side, .flood.k0 { background-color: #ff7a5c; } .k0 .wave { border-color: #ff7a5c; }
