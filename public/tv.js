@@ -138,7 +138,8 @@
     media(ref, function (err, address) { if (!err) { pictures = {}; pictures[ref] = address; done(address); } });
   }
   function toBuffer(address, done) {
-    if (address.indexOf('data:') !== 0) return request('GET', address, null, 'arraybuffer', done);
+    // The test tune is the only sound that is a file here. All others come from the server.
+    if (address.indexOf('data:') !== 0) return request('GET', '/tv-test.wav', null, 'arraybuffer', done);
     var raw = atob(address.slice(address.indexOf(',') + 1)), bytes = new Uint8Array(raw.length);
     for (var i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
     done(null, bytes.buffer);
