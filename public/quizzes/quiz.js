@@ -98,6 +98,6 @@
     quiz.append(key);
   });
 
-  tools.hidden = false;
+  tools.hidden = score.hidden = false;
   showScore();
 })();

@@ -7,7 +7,7 @@ export const capitals: Quiz = {
   title: 'Capital Cities People Get Wrong: 21-Question Quiz',
   heading: 'Capital cities people get wrong',
   description: 'It isn’t Sydney, Istanbul or Toronto. 21 capitals people get wrong, why each one got the job, and one that changed in January 2026.',
-  summary: 'It isn’t Sydney. 21 countries where the famous city isn’t the capital, including one that changed this year.',
+  summary: 'It isn’t Sydney. 21 countries where the famous city isn’t the capital, including one that moved in 2026.',
   subject: 'Geography',
   checked: '2026-12-26',
   intro: [
