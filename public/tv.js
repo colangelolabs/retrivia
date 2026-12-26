@@ -227,6 +227,7 @@
     if (q.picture) {
       var img = el('img', 'picture');
       img.alt = q.pictureAlt;
+      img.onload = fit;
       loadPicture(q.picture, function (address) { img.src = address; });
       add(box, img);
     }
@@ -238,6 +239,20 @@
     if (a.note) add(box, el('p', 'muted', a.note));
     if (a.credit) { var c = el('p', 'muted', a.credit); c.style.fontSize = '1.3vw'; add(box, c); }
     return box;
+  }
+
+  /** Makes the middle of the page smaller when it is too tall, so that nothing on it is cut off. */
+  function fit() {
+    var m = document.querySelector('.main');
+    if (!m) return;
+    m.style.cssText = '';
+    var room = m.clientHeight;
+    m.style.webkitFlex = m.style.flex = 'none';
+    var need = m.offsetHeight;
+    if (need <= room) { m.style.cssText = ''; return; }
+    m.style.webkitTransformOrigin = m.style.transformOrigin = '50% 0';
+    m.style.webkitTransform = m.style.transform = 'scale(' + room / need + ')';
+    m.style.marginBottom = room - need + 'px';
   }
 
   /** Draws the page again when something on it has changed. */
@@ -273,6 +288,7 @@
         foot = null;
       }
       show(head(live ? v.phase === 'lobby' ? v.title : v.title + ' · question ' + v.asked + ' of ' + v.total + ' · code ' + seat.code : 'Waiting for the game master’s phone…'), main, foot, soundButton());
+      fit();
     }
     var clock = document.querySelector('.clock');
     if (clock && v.dueAt) clock.textContent = String(Math.max(0, Math.ceil((v.dueAt - hostNow()) / 1000)));
