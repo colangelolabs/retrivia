@@ -8,7 +8,7 @@
   --display: Geist, "Segoe UI", system-ui, sans-serif; --body: var(--display); --mono: var(--display);
   font-family: var(--body); font-weight: 500;
 }
-body:has(.playing) { background: #0b0a0d; }
+body:has(.playing) { background: #0b0a0d; overflow-x: hidden; } /* the light around the buzzer is wider than a phone */
 .playing::before { content: ""; position: fixed; z-index: -2; inset: 0; background: linear-gradient(#1c1a22, #0d0c10 60%, #08080a); }
 .playing .brand { font-size: 21px; letter-spacing: -0.03em; }
 .playing .top a { color: var(--muted); font-size: 15px; text-decoration: none; }
@@ -18,9 +18,10 @@ body:has(.playing) { background: #0b0a0d; }
 .playing .btn.primary { background: var(--ink); color: var(--mark-ink); }
 .playing .btn.danger { background: #4a2523; color: var(--again); }
 .playing .btn:active { transform: scale(0.97); }
-.playing :is(input:not([type="checkbox"]), select) { border: 0; border-radius: 14px; background: #2a2830; padding: 12px 14px; }
+.playing :is(input:not([type="checkbox"]), select) { border: 0; border-radius: 14px; background: #2a2830; padding: 12px 14px; font-size: 17px; }
+.playing .panel a { color: var(--ink); }
 .playing .pick { border-color: transparent; background: #2a2830; }
-.playing .pick[aria-pressed="true"] { border-color: transparent; }
+.playing .pick[aria-pressed="true"] { background: var(--mark); font-weight: 700; }
 .game { touch-action: manipulation; }
 .gamecode { font: 700 54px/1.1 var(--display) !important; letter-spacing: 0.03em; color: var(--ink) !important; overflow-wrap: anywhere; }
 .gamepicture { display: block; width: auto; max-width: 100%; max-height: 24vh; margin: 0 auto; border-radius: 10px; background: #fff; }
