@@ -226,7 +226,7 @@
   /** Lays out what stays put during a game, so that a card or the color can move from one state to the next. */
   function setStage() {
     root.className = ''; root.innerHTML = '';
-    stage = { flood: el('div', 'flood'), page: el('div', 'page'), top: el('div', 'head'), main: el('div', 'main'), list: el('ul', 'scores'), cards: {}, states: '', up: null };
+    stage = { flood: el('div', 'flood'), page: el('div', 'page'), top: el('div', 'head'), main: el('div', 'main'), list: el('ul', 'scores'), cards: Object.create(null), states: '', up: null };
     add(root, stage.flood, add(stage.page, stage.top, stage.main, stage.list));
   }
   function swap(name, next) { stage.page.replaceChild(next, stage[name]); stage[name] = next; }
@@ -237,7 +237,7 @@
     var states = JSON.stringify([view.players, view.buzzers, picker, view.phase === 'over']);
     if (states === stage.states) return;
     stage.states = states;
-    var kept = {};
+    var kept = Object.create(null); // player ids come from outside, so no inherited names
     stage.list.style.display = view.phase === 'over' ? 'none' : '';
     stage.list.className = 'scores' + (view.players.length > 6 ? ' many' : '');
     ranked().forEach(function (p, i) {
