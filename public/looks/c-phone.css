@@ -36,3 +36,4 @@ body { font: 500 19px/1.2 "Barlow Condensed", "Arial Narrow", sans-serif; color:
 .missed small { color: #ff9c8a; } .first small { color: #ff8d78; }
 .missed .name, .away .name, .late .name { color: #a9cfc5; }
 .ready small { color: #7ff0c0; }
+.question { text-wrap: balance; }

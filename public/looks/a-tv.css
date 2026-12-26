@@ -52,3 +52,6 @@ td.none span { background: rgba(255,255,255,0.025); box-shadow: none; color: tra
 .scores li.away { background: transparent; box-shadow: inset 0 0 0 0.15vw rgba(255,255,255,0.14); }
 .scores li.first { background: #ff8266; color: #140a08; } .first b, .first small { color: #140a08 !important; }
 .scores li.choosing { box-shadow: inset 0 0 0 0.25vw #ff8266; } .choosing small { color: #ff8266 !important; }
+.scores.idle li { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-justify-content: center; justify-content: center; }
+.scores.idle small { min-height: 0; }
+.question { text-wrap: balance; }

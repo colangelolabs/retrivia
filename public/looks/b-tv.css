@@ -34,7 +34,7 @@ td.none span { text-decoration: line-through; }
 .ask { background: #fff; border-radius: 1.6vw; overflow: hidden; box-shadow: 0 0.1vw 0.2vw rgba(18,20,26,0.06), 0 1.4vw 3.4vw rgba(18,20,26,0.09); }
 .ask .q { width: 60%; padding: 3vw 3.4vw; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-justify-content: space-between; justify-content: space-between; }
 .tag { font-size: 2.2vw; color: #565c6b; }
-.question { font-size: 5vw; font-weight: 700; letter-spacing: -0.045em; line-height: 1.06; }
+.question { font-size: 5vw; font-weight: 700; letter-spacing: -0.035em; word-spacing: 0.04em; line-height: 1.06; }
 .up { width: 40%; position: relative; background: #2a35ff; color: #fff; padding: 3vw 3.4vw; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-justify-content: space-between; justify-content: space-between; }
 .who { font-size: 7vw; font-weight: 700; letter-spacing: -0.05em; line-height: 1; }
 .who small { display: block; font-size: 2.2vw; font-weight: 500; letter-spacing: -0.01em; margin-bottom: 0.8vw; }
@@ -55,3 +55,6 @@ td.none span { text-decoration: line-through; }
 .missed small { color: #b3261e; } .missed small:before { content: "\00d7"; display: inline; font-size: 2vw; line-height: 0; margin-right: 0.4vw; }
 .scores li.away { background: transparent; box-shadow: inset 0 0 0 0.15vw #b9bfcc; }
 .scores li.first, .scores li.choosing { background: #2a35ff; color: #fff; } .first small, .choosing small { color: #fff; }
+.scores.idle li { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-justify-content: center; justify-content: center; }
+.scores.idle small { min-height: 0; }
+.question { text-wrap: balance; }
