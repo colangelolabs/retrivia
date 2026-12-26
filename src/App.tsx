@@ -140,7 +140,7 @@ export default function App() {
           {view === 'you' && <You data={data} now={now} />}
         </>
       )}
-      <footer className="foot"><a href="#credits">Question and image credits</a> · <a href="#privacy">Privacy</a></footer>
+      <footer className="foot"><a href="/quizzes">Quizzes</a> · <a href="#credits">Question and image credits</a> · <a href="#privacy">Privacy</a></footer>
     </div>
   );
 }
