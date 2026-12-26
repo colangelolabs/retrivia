@@ -25,6 +25,8 @@ body:has(.playing) { background: #0b0a0d; overflow-x: hidden; } /* the light aro
 .game { touch-action: manipulation; }
 .gamecode { font: 700 54px/1.1 var(--display) !important; letter-spacing: 0.03em; color: var(--ink) !important; overflow-wrap: anywhere; }
 .gamepicture { display: block; width: auto; max-width: 100%; max-height: 24vh; margin: 0 auto; border-radius: 10px; background: #fff; }
+/* YouTube asks for at least 200 by 200 pixels, with nothing over it. */
+.tune { display: block; width: 100%; aspect-ratio: 16 / 9; min-height: 210px; border: 0; background: #000; }
 .gmbar { position: sticky; z-index: 2; bottom: 10px; box-shadow: 0 10px 34px rgba(0, 0, 0, 0.6); }
 .gmbar .wide { flex-basis: 100%; }
 .gmbar .heard { margin: 0; font-weight: 700; }
@@ -108,5 +110,6 @@ main:has(.gmbar) .push { --d: min(66vw, 32vh, 280px); }
 .mixrow input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .mixrow .link:focus-within { outline: 3px solid var(--easy); }
 .panel summary { cursor: pointer; font-weight: 700; }
+.picks .wide { flex-basis: 100%; }
 .panel details .stack { padding-top: 12px; }
 @media (pointer: coarse) { .wrap:has(.game) { padding-bottom: 56px; } }
