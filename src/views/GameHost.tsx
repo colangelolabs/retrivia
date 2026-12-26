@@ -202,8 +202,12 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
           {markable.map((p) => (
             <div key={p.id} className="row">
               <span className="grow">{p.name}</span>
-              <button className="btn quiet" type="button" disabled={view.marks[p.id] === 'right'} onClick={() => act((g) => setMark(g, p.id, 'right'))}>{guessing ? 'Closest' : 'Right'}</button>
-              <button className="btn quiet" type="button" disabled={view.marks[p.id] === 'wrong' || (guessing && !view.marks[p.id])} onClick={() => act((g) => setMark(g, p.id, 'wrong'))}>{guessing ? 'Not closest' : 'Wrong'}</button>
+              {guessing ? <button className="btn quiet" type="button" onClick={() => act((g) => setMark(g, p.id, view.marks[p.id] === 'right' ? 'wrong' : 'right'))}>{view.marks[p.id] === 'right' ? 'Take the points' : 'Give the points'}</button> : (
+                <>
+                  <button className="btn quiet" type="button" disabled={view.marks[p.id] === 'right'} onClick={() => act((g) => setMark(g, p.id, 'right'))}>Right</button>
+                  <button className="btn quiet" type="button" disabled={view.marks[p.id] === 'wrong'} onClick={() => act((g) => setMark(g, p.id, 'wrong'))}>Wrong</button>
+                </>
+              )}
             </div>
           ))}
         </details>
