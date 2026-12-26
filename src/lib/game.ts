@@ -21,6 +21,8 @@ export interface Question {
   sound: string | null;
   /** Played on the host's device only, by YouTube's player. Never sent to the others, because it gives the title away. */
   clip?: Clip;
+  /** Who plays the tune. Naming only the song, or only the artist, is worth half. */
+  artist?: string;
   credit: string;
 }
 
@@ -28,11 +30,11 @@ export interface Player { id: string; name: string; score: number }
 /** `at` is when the buzzer was pressed, on the host's clock. */
 export interface Tap { id: string; at: number }
 /** How a player's go at a question ended. Only the host decides that. */
-export type Mark = 'right' | 'wrong';
+export type Mark = 'right' | 'half' | 'wrong';
 /** What a player's buzzer is doing. `beaten` pressed after someone else, `idle` has nothing to press for. */
 export type BuzzerState = 'ready' | 'buzzed' | 'first' | 'beaten' | Mark | 'away' | 'idle';
 /** public/tv.js has the same words. */
-export const BUZZER_WORDS: Record<BuzzerState, string> = { ready: 'Ready', buzzed: 'Buzzed', first: 'Buzzed first', beaten: 'Too late', right: 'Right', wrong: 'Missed', away: 'Offline', idle: '' };
+export const BUZZER_WORDS: Record<BuzzerState, string> = { ready: 'Ready', buzzed: 'Buzzed', first: 'Buzzed first', beaten: 'Too late', right: 'Right', half: 'Half right', wrong: 'Missed', away: 'Offline', idle: '' };
 export type Phase = 'lobby' | 'pick' | 'ask' | 'judge' | 'over';
 
 /** What is the same on the host's device and in what everyone is sent. */
@@ -197,23 +199,23 @@ export function reveal(g: Game): Game {
 }
 
 /** Marks the player who is up, now that the answer is shown. */
-export function judge(g: Game, mark: 'right' | 'wrong'): Game {
+export function judge(g: Game, mark: Mark): Game {
   if (g.phase !== 'judge' || !g.up) return g;
   return { ...setMark(g, g.up, mark), phase: 'pick', up: null };
 }
 
-const worth = (g: Game, mark: Mark | undefined) => (mark === 'right' ? 1 : mark && g.losePoints ? -1 : 0) * pointsFor(g.question?.level ?? 0);
+const worth = (g: Game, mark: Mark | undefined) => (mark === 'right' ? 1 : mark === 'half' ? 0.5 : mark && g.losePoints ? -1 : 0) * pointsFor(g.question?.level ?? 0);
 
 /**
  * Sets or changes how a player's go ended, and their score with it. Works until the next question is
  * chosen, so a wrong tap can be put right, or an answer that came at the last moment accepted. Whoever
- * was right chooses next; with nobody right it is the player after the one who chose.
+ * was right, or half right, chooses next; with nobody right it is the player after the one who chose.
  */
 export function setMark(g: Game, id: string, mark: Mark): Game {
   if (!g.players.some((p) => p.id === id) || !g.question) return g;
   const marks = { ...g.marks, [id]: mark };
   const by = worth(g, mark) - worth(g, g.marks[id]);
-  const right = Object.keys(marks).find((k) => marks[k] === 'right');
+  const right = Object.keys(marks).find((k) => marks[k] !== 'wrong');
   return { ...g, marks, players: g.players.map((p) => (p.id === id ? { ...p, score: p.score + by } : p)), picker: right ?? playerAfter(g, g.chooser) };
 }
 

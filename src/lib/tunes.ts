@@ -24,7 +24,7 @@ export const kindsOf = (own: OwnSong[]) => [...(own.length ? [OWN] : []), ...DEC
 /** The songs of any of the chosen kinds, or all of them when none is chosen. The host's own come first, over the same video in the list. */
 export function songQuestions(kinds: string[], own: OwnSong[]): Question[] {
   const ask = (s: OwnSong, row: string, level: number, note: string): Question => ({
-    id: `tune-${s.video}`, row, level, text: 'Name that tune', answer: s.title, also: [], note, picture: null, pictureAlt: '', sound: null, credit: '', clip: { video: s.video, start: s.start },
+    id: `tune-${s.video}`, row, level, text: s.artist ? 'Name the song and the artist' : 'Name that tune', answer: s.title, also: [], note, picture: null, pictureAlt: '', sound: null, credit: '', clip: { video: s.video, start: s.start }, ...(s.artist && { artist: s.artist }),
   });
   const mine = !kinds.length || kinds.includes(OWN) ? own : [];
   const listed = SONG_LIST.filter((s) => (!kinds.length || kinds.includes(decadeOf(s.year)) || kinds.includes(s.genre)) && !mine.some((o) => o.video === s.video));

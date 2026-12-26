@@ -29,12 +29,13 @@ async function regularQuestions(s: GameSettings): Promise<Question[]> {
 function OwnSongs({ songs, onChange }: { songs: OwnSong[]; onChange: (songs: OwnSong[]) => void }) {
   const [link, setLink] = useState('');
   const [title, setTitle] = useState('');
+  const [artist, setArtist] = useState('');
   const [start, setStart] = useState('');
   const clip = readLink(link);
   function add() {
     if (!clip || !title.trim()) return;
-    onChange([...songs.filter((s) => s.video !== clip.video), { video: clip.video, start: start ? Math.max(0, Number(start)) : clip.start, title: title.trim(), artist: '' }]);
-    setLink(''); setTitle(''); setStart('');
+    onChange([...songs.filter((s) => s.video !== clip.video), { video: clip.video, start: start ? Math.max(0, Number(start)) : clip.start, title: title.trim(), artist: artist.trim() }]);
+    setLink(''); setTitle(''); setArtist(''); setStart('');
   }
   return (
     <details className="wide">
@@ -42,8 +43,9 @@ function OwnSongs({ songs, onChange }: { songs: OwnSong[]; onChange: (songs: Own
       <div className="stack">
         <label htmlFor="song-link">Link from YouTube or YouTube Music <input type="url" id="song-link" autoComplete="off" value={link} onChange={(e) => setLink(e.target.value)} /></label>
         {link.trim() && !clip && <p className="msg err">That is not a link to a song on YouTube.</p>}
+        <label htmlFor="song-title">Title of the song <input type="text" id="song-title" autoComplete="off" maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
         <div className="pair songpair">
-          <label htmlFor="song-title">Title of the song <input type="text" id="song-title" autoComplete="off" maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+          <label htmlFor="song-artist">Artist <input type="text" id="song-artist" autoComplete="off" maxLength={80} placeholder="If it counts too" value={artist} onChange={(e) => setArtist(e.target.value)} /></label>
           <label htmlFor="song-start">Start at second <input type="number" id="song-start" min={0} inputMode="numeric" placeholder={String(clip?.start ?? 0)} value={start} onChange={(e) => setStart(e.target.value)} /></label>
         </div>
         <button className="btn" type="button" disabled={!clip || !title.trim()} onClick={add}>Add this song</button>
@@ -170,7 +172,7 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
         <fieldset className="picks">
           <legend>Songs for {TUNES_TITLE}</legend>
           {kindsOf(own).map((k) => <button key={k} type="button" className="pick" aria-pressed={settings.songs.includes(k)} onClick={() => set({ songs: toggle(settings.songs, k) })}>{k}</button>)}
-          <p className="msg plain">{settings.songs.length ? '' : 'Any of them. '}Songs play on this device in YouTube's player, which shows the title: no peeking if you play too. By using it you agree to <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube's terms</a>.</p>
+          <p className="msg plain">{settings.songs.length ? '' : 'Any of them. '}Songs play on this device in YouTube's player, which shows the title: no peeking if you play too. Naming only the song or only the artist earns half the points. By using it you agree to <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube's terms</a>.</p>
           <OwnSongs songs={own} onChange={(next) => { setOwn(next); saveOwnSongs(next); if (!next.length) set({ songs: settings.songs.filter((k) => kindsOf(next).includes(k)) }); }} />
         </fieldset>
       )}
