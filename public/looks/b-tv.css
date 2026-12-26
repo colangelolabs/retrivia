@@ -1,0 +1,57 @@
+@font-face { font-family: "Instrument Sans"; font-weight: 500; src: url(/looks/fonts/inst-500.woff) format("woff"); }
+@font-face { font-family: "Instrument Sans"; font-weight: 700; src: url(/looks/fonts/inst-700.woff) format("woff"); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; line-height: 1.2; font-size: 2.2vw; }
+h1, p, ul { margin: 0; padding: 0; }
+ul { list-style: none; }
+small { font-size: inherit; }
+#tv { position: absolute; top: 4.4%; right: 4%; bottom: 4.4%; left: 4%; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
+.head { -webkit-flex: none; flex: none; display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; -webkit-align-items: center; align-items: center; }
+.main { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0; display: -webkit-flex; display: flex; }
+.scores { -webkit-flex: none; flex: none; display: -webkit-flex; display: flex; }
+.scores li { -webkit-flex: 1 1 0%; flex: 1 1 0%; min-width: 0; }
+.scores .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+table { width: 100%; table-layout: fixed; }
+th { text-align: left; }
+body { font-family: "Instrument Sans", "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-weight: 500; color: #12141a; background: #e9ebf0; }
+h1 { font-size: 2.4vw; font-weight: 700; letter-spacing: -0.03em; }
+.muted { color: #565c6b; font-size: 1.75vw; }
+.muted b { color: #12141a; font-weight: 700; }
+.muted i { display: inline-block; width: 2.2vw; }
+.tag i { display: inline-block; width: 1vw; }
+
+.main { margin: 1.5vw 0 1.3vw; }
+.pick { -webkit-flex-direction: column; flex-direction: column; background: #fff; border-radius: 1.6vw; padding: 2vw 2.6vw 1.2vw; box-shadow: 0 0.1vw 0.2vw rgba(18,20,26,0.06), 0 1.4vw 3.4vw rgba(18,20,26,0.09); }
+.pick .big { font-size: 3.5vw; font-weight: 700; letter-spacing: -0.035em; margin-bottom: 0.8vw; }
+.pick .big b { color: #2a35ff; }
+table { border-collapse: collapse; -webkit-flex: 1; flex: 1; }
+tr { border-top: 0.12vw solid #dfe2e9; }
+th { width: 46%; font-size: 3vw; font-weight: 500; letter-spacing: -0.025em; }
+td { text-align: right; font-size: 3.7vw; font-weight: 700; letter-spacing: -0.04em; height: 6.6vw; }
+td.none { color: #c9cdd7; font-weight: 500; }
+td.none span { text-decoration: line-through; }
+
+.ask { background: #fff; border-radius: 1.6vw; overflow: hidden; box-shadow: 0 0.1vw 0.2vw rgba(18,20,26,0.06), 0 1.4vw 3.4vw rgba(18,20,26,0.09); }
+.ask .q { width: 60%; padding: 3vw 3.4vw; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-justify-content: space-between; justify-content: space-between; }
+.tag { font-size: 2.2vw; color: #565c6b; }
+.question { font-size: 5vw; font-weight: 700; letter-spacing: -0.045em; line-height: 1.06; }
+.up { width: 40%; position: relative; background: #2a35ff; color: #fff; padding: 3vw 3.4vw; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-justify-content: space-between; justify-content: space-between; }
+.who { font-size: 7vw; font-weight: 700; letter-spacing: -0.05em; line-height: 1; }
+.who small { display: block; font-size: 2.2vw; font-weight: 500; letter-spacing: -0.01em; margin-bottom: 0.8vw; }
+.clock { font-size: 17vw; font-weight: 700; letter-spacing: -0.06em; line-height: 0.75; text-align: right; }
+.bar { position: absolute; left: 0; right: 0; bottom: 0; height: 0.9vw; background: rgba(255,255,255,0.25); }
+.bar span { display: block; width: 78%; height: 100%; background: #fff; }
+
+.scores li { padding: 0.9vw 1.3vw 0.8vw; margin-left: 0.9vw; border-radius: 1.1vw; background: #fff; }
+.scores li:first-child { margin-left: 0; }
+.scores .n { display: block; font-size: 1.9vw; }
+.scores b { display: block; font-size: 2.9vw; font-weight: 700; letter-spacing: -0.04em; line-height: 1.15; }
+.scores small { display: block; font-size: 1.6vw; min-height: 1.95vw; color: #565c6b; white-space: nowrap; }
+.scores small:before { content: ""; display: none; width: 0.85vw; height: 0.85vw; border-radius: 50%; margin-right: 0.55vw; }
+.ready small { color: #12141a; } .ready small:before { display: inline-block; background: #13a35b; }
+.late small:before { display: inline-block; border: 0.2vw solid #565c6b; }
+.scores li.missed, .scores li.late, .scores li.away { background: #dfe2e9; }
+.missed b, .missed .n, .late b, .late .n, .away b, .away .n { opacity: 0.6; }
+.missed small { color: #b3261e; } .missed small:before { content: "\00d7"; display: inline; font-size: 2vw; line-height: 0; margin-right: 0.4vw; }
+.scores li.away { background: transparent; box-shadow: inset 0 0 0 0.15vw #b9bfcc; }
+.scores li.first, .scores li.choosing { background: #2a35ff; color: #fff; } .first small, .choosing small { color: #fff; }
