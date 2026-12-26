@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { backIn, endGo, finish, GAME_NAME, join, judge, newGame, pick, playOn, playSound, reveal, setMark, start, tap, type Game, type Question } from '../lib/game';
+import { endGo, finish, GAME_NAME, join, judge, newGame, pick, playOn, playSound, reveal, setMark, start, tap, type Game, type Question } from '../lib/game';
 import { hostRoom, type HostRoom, type HostState } from '../lib/gameRoom';
 import { games, type Seat } from '../lib/gameServer';
 import type { GameSettings } from '../lib/gameSetup';
@@ -104,7 +104,6 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
     return <GameSetup again used={used} report={report} onReady={async (_, settings, questions) => { act((g) => newGame(GAME_NAME, questions, rulesOf(settings), g.players, g.turn)); setSetup(false); }} />;
   }
 
-  const late = view.phase === 'ask' && !view.up && view.players.find((p) => view.marks[p.id] === 'late');
   const nobodyLeft = view.phase === 'ask' && !view.up && view.players.every((p) => view.marks[p.id]);
   const triedLast = view.phase === 'pick' ? view.players.filter((p) => view.marks[p.id]) : [];
   return (
@@ -140,8 +139,8 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
             <div className="row">
               {nobodyLeft && <h2 className="wide">Nobody is left to buzz</h2>}
               <button className="btn primary" type="button" onClick={() => act(reveal)}>Show the answer</button>
-              {view.up && <button className="btn" type="button" onClick={() => act((g, now) => endGo(g, 'wrong', now))}>Wrong, others can buzz</button>}
-              {late && <button className="btn" type="button" onClick={() => act((g) => backIn(g, late.id))}>{late.id === me ? 'You' : late.name} answered in time</button>}
+              {view.up && <button className="btn" type="button" onClick={() => act((g) => judge(reveal(g), 'right'))}>Right</button>}
+              {view.up && <button className="btn" type="button" onClick={() => act((g, now) => endGo(g, now))}>Wrong, others can buzz</button>}
               {view.question?.sound && <button className="btn quiet" type="button" onClick={() => act(playSound)}>Play it again</button>}
             </div>
           )}

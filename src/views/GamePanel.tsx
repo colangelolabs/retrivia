@@ -47,9 +47,9 @@ export function Scores({ view, me, children }: { view: View; me: string | null; 
   const ranked = [...view.players].sort((a, b) => b.score - a.score);
   return (
     <ol className="board" aria-label="Scores">
-      {ranked.map((p, i) => (
+      {ranked.map((p) => (
         <li key={p.id}>
-          <span className="rank">{i + 1}</span>
+          <span className="rank">{ranked.findIndex((o) => o.score === p.score) + 1}</span>
           <i className="dot" style={inColor(view, p.id)} />
           <span className="name">{p.name}{p.id === me && ' (you)'}</span>
           <span className={`state ${view.buzzers[p.id]}`}>{BUZZER_WORDS[view.buzzers[p.id]]}</span>
@@ -75,6 +75,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, mayPick, onT
   const q = view.question;
   const shown = q !== null && now >= view.showAt;
   const open = now >= view.openAt;
+  const won = view.players.filter((p) => view.players.every((o) => o.score <= p.score));
   const seconds = view.dueAt === null ? null : Math.max(0, Math.ceil((view.dueAt - now) / 1000));
 
   // On the press itself, not the release. Pressing before the buzzers open costs half a second.
@@ -92,7 +93,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, mayPick, onT
     const [look, word, line, more] =
       view.up === me ? seconds === 0 ? ['in', 'Time’s up', 'Did you get it?', 'The game master decides.'] : ['in', seconds ?? 'Go', 'You’re first. Say your answer!']
       : view.up ? [view.beaten.includes(me) ? 'out' : 'wait', view.beaten.includes(me) ? 'Too late' : 'Wait', seconds === 0 ? `Time’s up for ${nameOf(view.up)}` : `${nameOf(view.up)} buzzed first`, view.beaten.includes(me) ? 'You buzzed too, just after.' : '']
-      : view.marks[me] ? ['out', view.marks[me] === 'late' ? 'Time’s up' : 'Missed', view.marks[me] === 'late' ? 'You ran out of time' : 'You missed this one', view.players.some((p) => !view.marks[p.id]) ? 'The others can still buzz.' : 'Nobody is left to buzz.']
+      : view.marks[me] ? ['out', 'Missed', 'You missed this one', view.players.some((p) => !view.marks[p.id]) ? 'The others can still buzz.' : 'Nobody is left to buzz.']
       : !canPress ? ['in', 'Buzzed', heard ? 'Checking who was first' : 'Sending it…']
       : early ? ['out', 'Too early', 'Press again when it lights up']
       : open ? ['open', 'Buzz', 'Press when you know it']
@@ -145,7 +146,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, mayPick, onT
         </div>
       )}
       {view.phase === 'pick' && view.asked === view.total && <p className="verdict">That was the last question</p>}
-      {view.phase === 'over' && <p className="question">{view.players.length ? `${nameOf([...view.players].sort((a, b) => b.score - a.score)[0].id)} ${[...view.players].sort((a, b) => b.score - a.score)[0].id === me ? 'win' : 'wins'}!` : 'The game is over.'}</p>}
+      {view.phase === 'over' && <p className="question">{won.length === 1 ? `${nameOf(won[0].id)} ${won[0].id === me ? 'win' : 'wins'}!` : won.length ? 'It’s a tie!' : 'The game is over.'}</p>}
     </section>
   );
 }

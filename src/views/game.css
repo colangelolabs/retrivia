@@ -45,7 +45,7 @@
 .state { font-size: 14px; color: var(--muted); text-align: right; }
 .state.ready, .state.right { color: var(--good); }
 .state.buzzed, .state.first { color: var(--ink); font-weight: 700; }
-.state.wrong, .state.late { color: var(--again); }
+.state.wrong { color: var(--again); }
 
 /* The buzzer: a lit push button in a metal rim. wait, open, in and out are what it can look like. */
 .buzzer { display: flex; flex-direction: column; align-items: center; gap: 22px; padding-bottom: 12px; }

@@ -144,7 +144,7 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
         <legend>Time to answer after buzzing</legend>
         {ANSWER_SECONDS.map((n) => <button key={n} type="button" className="pick" aria-pressed={settings.answerSeconds === n} onClick={() => set({ answerSeconds: n })}>{n ? `${n} seconds` : 'No limit'}</button>)}
       </fieldset>
-      <label className="check"><input type="checkbox" checked={settings.losePoints} onChange={(e) => set({ losePoints: e.target.checked })} />A wrong answer, or running out of time, loses the points</label>
+      <label className="check"><input type="checkbox" checked={settings.losePoints} onChange={(e) => set({ losePoints: e.target.checked })} />A wrong answer loses the points</label>
       <details>
         <summary>More choices</summary>
         <div className="stack">
