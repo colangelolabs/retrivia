@@ -146,6 +146,8 @@ textarea.short { min-height: 56px; }
 .question { font-size: clamp(19px, 4.8vw, 26px); }
 .question.long { font-size: clamp(17px, 4.2vw, 22px); }
 .question.xlong { font-size: clamp(15px, 3.8vw, 19px); }
+.tiles { display: flex; justify-content: center; gap: 4px; margin-top: 12px; }
+.tiles i { flex: 0 1 44px; min-width: 0; padding: 6px 0; border-radius: 8px; background: #f6f5f3; color: #100c0b; font-style: normal; text-align: center; letter-spacing: 0; box-shadow: inset 0 -3px rgba(0, 0, 0, 0.16), inset 0 0 0 1px rgba(0, 0, 0, 0.14); }
 .qcard { scroll-margin-top: 8px; }
 .item .a.correct { color: var(--ink); font-weight: 600; }
 .item .a s { text-decoration-color: var(--again); }

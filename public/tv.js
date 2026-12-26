@@ -38,7 +38,18 @@
     var page = add(root, el('div', 'page')).lastChild;
     for (var i = 0; i < arguments.length; i++) if (arguments[i]) page.appendChild(arguments[i]);
   }
-  function brand() { return el('h1', '', 'Retrivia'); }
+  /** The name, with the buzzer inside the R. The phones draw the same shapes from src/Logo.tsx. */
+  function brand() {
+    var NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+    function part(node, at) { for (var k in at) node.setAttribute(k, at[k]); return node; }
+    function shape(tag, at) { svg.appendChild(part(document.createElementNS(NS, tag), at)); }
+    part(svg, { viewBox: '0 0 442 104', role: 'img', 'aria-label': 'Retrivia', fill: 'currentColor' });
+    shape('path', { 'fill-rule': 'evenodd', d: 'M63.2 68.8L80.9 89.6Q89.8 100 76.1 100L65.3 100Q58.5 100 54 94.9L35.4 74.3Q33.5 72.2 30.7 72.2L30.1 72.2Q27.3 72.2 27.3 75L27.3 89.8Q27.3 100 17.1 100L10.2 100Q0 100 0 89.8L0 11.4Q0 0 11.4 0L46.6 0A36.4 36.4 0 0 1 63.2 68.8ZM19.9 36.4a26.7 26.7 0 1 0 53.4 0a26.7 26.7 0 1 0 -53.4 0Z' });
+    shape('path', { stroke: 'currentColor', 'stroke-width': '3.4', 'stroke-linejoin': 'round', d: 'M123.1 101.4Q113.8 101.4 107 97.4Q100.1 93.5 96.3 86.4Q92.5 79.2 92.5 69.6Q92.5 59.9 96.3 52.8Q100.1 45.7 106.9 41.7Q113.7 37.8 123 37.8Q132.1 37.8 138.8 41.7Q145.5 45.7 149.2 53.1Q152.9 60.5 152.9 70.7V74.1H110.1Q110.4 81.4 114 84.9Q117.6 88.4 123.5 88.4Q127.8 88.4 130.7 86.6Q133.6 84.8 134.8 81L152 82.1Q149.6 91.1 141.9 96.3Q134.2 101.4 123.1 101.4ZM110.1 63.7H135.4Q135.1 57 131.7 53.7Q128.4 50.4 123 50.4Q117.7 50.4 114.2 53.8Q110.8 57.3 110.1 63.7Z M188.2 100Q178.8 100 174.4 95.6Q169.9 91.3 169.9 81.7V24.8H187V79.7Q187 84.1 188.9 85.7Q190.7 87.3 194.5 87.3H203V100ZM160.2 51.8V39.1H203V51.8Z M210.6 100V39.1H226.7L227.3 56.8L226.1 56.5Q227.5 47.3 231.3 43.2Q235 39.1 241.6 39.1H247.2V53.2H241.6Q236.8 53.2 233.8 54.5Q230.7 55.7 229.2 58.4Q227.6 61.2 227.6 65.8V100Z M255.9 100V39.1H273V100ZM255.6 31.6V18H273.2V31.6Z M302 100 279.8 39.1H297.6L312 82.8L326.3 39.1H344.2L321.8 100Z M351.1 100V39.1H368.1V100ZM350.8 31.6V18H368.4V31.6Z M398.1 101.4Q388.7 101.4 382.7 97Q376.8 92.6 376.8 84.8Q376.8 76.7 381.8 72.3Q386.9 68 396.8 65.9L416.4 62.1Q416.4 56.2 413.7 53.1Q411.1 50.1 406.1 50.1Q401.2 50.1 398.5 52.4Q395.7 54.6 395 58.9L377.8 58.1Q379.5 48.1 386.8 42.9Q394.2 37.8 406.1 37.8Q419.7 37.8 426.6 44.2Q433.5 50.7 433.5 63.2V84Q433.5 86.6 434.3 87.4Q435.2 88.3 436.9 88.3H438.6V100Q437.8 100.2 436 100.5Q434.3 100.7 432.5 100.7Q428.9 100.7 425.8 99.4Q422.7 98.2 420.7 95.2Q418.8 92.2 418.8 86.6L420.3 87.7Q419.1 91.8 416.2 94.9Q413.4 98 408.8 99.7Q404.2 101.4 398.1 101.4ZM402.2 89.7Q406.4 89.7 409.6 88Q412.8 86.4 414.6 83.2Q416.4 80 416.4 75.7V72.7L402.6 75.7Q398.5 76.5 396.4 78.4Q394.3 80.2 394.3 83.2Q394.3 86.3 396.3 88Q398.4 89.7 402.2 89.7Z' });
+    shape('circle', { cx: '46.6', cy: '39.8', r: '21.6', fill: '#8f3d2a' });
+    shape('circle', { cx: '46.6', cy: '33.5', r: '21.6', fill: '#ff7a5c' });
+    return add(el('h1'), svg);
+  }
   function head(right) { return add(el('div', 'head'), brand(), el('p', 'muted', right)); }
 
   // The server.
@@ -284,7 +295,7 @@
   function board() {
     var t = el('table');
     view.board.forEach(function (r) {
-      var tr = add(el('tr'), el('th', '', r.row));
+      var tr = add(el('tr'), el('th', r.row.length > 24 ? 'long' : '', r.row));
       r.left.forEach(function (n, i) { add(tr, el('td', n ? '' : 'none', (i + 1) * 100)); });
       add(t, tr);
     });
@@ -300,7 +311,14 @@
       loadPicture(q.picture, function (address) { img.src = address; });
       add(box, img);
     }
-    return add(box, el('p', 'question' + (small || q.picture ? ' short' : q.text.length > 90 ? ' long' : ''), q.text));
+    // Letters joined by no-break spaces are a word scramble. src/components/Question.tsx has the same test.
+    var scramble = /^(.*:) ([A-Z](?:\u00a0[A-Z])+)$/.exec(q.text);
+    add(box, el('p', 'question' + (small || q.picture ? ' short' : q.text.length > 90 ? ' long' : ''), scramble ? scramble[1] : q.text));
+    if (scramble) {
+      var tiles = add(box, el('p', 'tiles')).lastChild;
+      scramble[2].split('\u00a0').forEach(function (letter) { add(tiles, el('span', '', letter)); });
+    }
+    return box;
   }
   function answerBlock() {
     var a = view.answer, box = add(el('div'), el('p', 'answer', a.answer));

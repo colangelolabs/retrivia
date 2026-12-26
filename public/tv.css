@@ -10,7 +10,7 @@ h1, p, ol, ul { margin: 0; padding: 0; }
 ol, ul { list-style: none; }
 .page { position: absolute; z-index: 2; top: 3.5%; right: 4%; bottom: 3.5%; left: 4%; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
 .head { -webkit-flex: none; flex: none; display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; font-size: 1.8vw; }
-h1 { font-size: 2vw; font-weight: 700; letter-spacing: -0.02em; }
+h1 svg { display: block; width: 14.4vw; height: 3.4vw; margin: -0.5vw 0 -0.7vw; }
 .muted { opacity: 0.66; }
 .main { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0; overflow: hidden; padding: 1vw 0 1.6vw; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-justify-content: center; justify-content: center; text-align: center; }
 .big { font-size: 4vw; font-weight: 700; letter-spacing: -0.03em; }
@@ -28,6 +28,10 @@ input { -webkit-align-self: center; align-self: center; width: 34vw; margin: 2vw
 .question { font-size: 5vw; font-weight: 700; letter-spacing: -0.035em; line-height: 1.08; padding: 0.6vw 3vw; }
 .question.long { font-size: 3.8vw; letter-spacing: -0.025em; }
 .question.short { font-size: 3vw; letter-spacing: -0.025em; }
+.tiles { padding: 1vw 0; white-space: nowrap; }
+.tiles span { display: inline-block; width: 6.6vw; margin: 0 0.35vw; border-radius: 0.9vw; background: #f6f5f3; color: #100c0b; font-size: 5vw; font-weight: 700; line-height: 7.6vw; box-shadow: inset 0 -0.5vw rgba(0, 0, 0, 0.16); }
+.small .tiles { padding: 0.4vw 0; }
+.small .tiles span { width: 3.8vw; margin: 0 0.2vw; border-radius: 0.5vw; font-size: 2.8vw; line-height: 4.2vw; box-shadow: inset 0 -0.3vw rgba(0, 0, 0, 0.16); }
 .picture { display: block; margin: 0.8vw auto; max-width: 100%; max-height: 38vh; background: #fff; border-radius: 0.8vw; }
 .small .picture { max-height: 20vh; }
 .small .tag { font-size: 1.8vw; }
@@ -40,6 +44,7 @@ input { -webkit-align-self: center; align-self: center; width: 34vw; margin: 2vw
 /* The board is lit numbers and no boxes. A question that is gone leaves a small mark. */
 table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 th { width: 46%; padding: 0.35vw 0; text-align: left; font-size: 3.2vw; font-weight: 500; letter-spacing: -0.025em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+th.long { font-size: 2.2vw; }
 td { padding: 0.35vw 0; font-size: 4.2vw; font-weight: 700; letter-spacing: -0.04em; line-height: 1.1; text-align: center; }
 td.none { opacity: 0.13; }
 
@@ -110,7 +115,7 @@ td.none { opacity: 0.13; }
 .over .who { padding-top: 0; }
 .final { padding-top: 1vw; }
 .final li { display: inline-block; padding: 0.3vw 1.6vw; font-size: 2.8vw; }
-.sound { position: absolute; left: 14vw; top: 0; width: 32vw; margin: 0; padding: 0.4vw 0; font-size: 1.7vw; }
+.sound { position: absolute; left: 17vw; top: 0; width: 32vw; margin: 0; padding: 0.4vw 0; font-size: 1.7vw; }
 
 /* The players' colors, in the order they joined. */
 .k0 .cap, .k0 .side, .flood.k0 { background-color: #ff7a5c; } .k0 .wave { border-color: #ff7a5c; }
