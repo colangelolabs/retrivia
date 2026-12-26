@@ -42,4 +42,4 @@ td.none { background: #141d31; color: #141d31; }
 .scores li.out { opacity: 0.5; }
 .final li { font-size: 3.4vw; margin-bottom: 0.6vw; }
 .final li:first-child { font-size: 6vw; font-weight: bold; color: #ffd23f; }
-.sound { position: absolute; right: 0; bottom: 0; margin: 0; }
+.sound { position: absolute; left: 17vw; top: 0; margin: 0; padding: 0.4vw 1.4vw; font-size: 1.8vw; }

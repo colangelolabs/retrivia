@@ -34,7 +34,11 @@ export interface GameServer {
 /** A code as it is stored: capitals and digits. */
 export const cleanCode = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, '');
 /** Digits, because a TV remote types those most easily. */
-export const suggestCode = () => String(100_000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900_000));
+export function suggestCode(): string {
+  let n: number;
+  do n = crypto.getRandomValues(new Uint32Array(1))[0] & 0xfffff; while (n >= 900_000);
+  return String(100_000 + n);
+}
 
 const PROBLEMS: Record<string, string> = {
   code: 'No game has that code. Check it with the game master.',
