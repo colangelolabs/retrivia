@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { pointsFor, type Mark, type View } from '../lib/game';
+import { BUZZER_WORDS, pointsFor, type View } from '../lib/game';
 import { games, type Seat } from '../lib/gameServer';
 
 const EARLY_MS = 500;
-const MARKS: Record<Mark, string> = { right: 'right', wrong: 'wrong', late: 'out of time' };
 
 /** Keeps the screen on while a game is open, where the browser can. */
 export function useScreenOn() {
@@ -47,7 +46,8 @@ export function Scores({ view, me, children }: { view: View; me: string | null; 
       {ranked.map((p, i) => (
         <li key={p.id}>
           <span className="rank">{i + 1}</span>
-          <span className="name">{p.name}{p.id === me && ' (you)'}{view.marks[p.id] && <small> {MARKS[view.marks[p.id]]}</small>}</span>
+          <span className="name">{p.name}{p.id === me && ' (you)'}</span>
+          <span className={`state ${view.buzzers[p.id]}`}>{BUZZER_WORDS[view.buzzers[p.id]]}</span>
           {children?.(p.id)}
           <span className="n">{p.score}</span>
         </li>
@@ -64,7 +64,8 @@ export default function GamePanel({ view, me, seat, offset, tapped, mayPick, onT
   view: View; me: string | null; seat: Seat; offset: number; tapped: boolean; mayPick: boolean; onTap: (at: number) => void; onPick: (row: string, level: number) => void;
 }) {
   const now = useHostNow(offset, view.phase === 'ask');
-  const lockedUntil = useRef(0);
+  const [lockedUntil, setLockedUntil] = useState(0);
+  const handled = useRef(false);
   const nameOf = (id: string | null) => (id === me ? 'You' : view.players.find((p) => p.id === id)?.name ?? '');
   const q = view.question;
   const shown = q !== null && now >= view.showAt;
@@ -74,16 +75,21 @@ export default function GamePanel({ view, me, seat, offset, tapped, mayPick, onT
   // On the press itself, not the release. Pressing before the buzzers open costs half a second.
   function press() {
     const at = Date.now();
-    if (at + offset < view.openAt) { lockedUntil.current = at + EARLY_MS; return; }
-    if (at >= lockedUntil.current) onTap(at);
+    if (tapped || (me && view.heard.includes(me))) return;
+    if (at + offset < view.openAt) setLockedUntil(at + EARLY_MS);
+    else if (at >= lockedUntil) { onTap(at); navigator.vibrate?.(60); }
   }
+  const early = now - offset < lockedUntil;
 
   const buzzer = () => {
     if (!me) return null;
-    if (view.up) return <p className={`upnow${view.up === me ? ' me' : ''}`} role="status">{view.up === me ? 'Say your answer!' : `${nameOf(view.up)} buzzed first`}{seconds !== null && <b>{seconds}</b>}</p>;
-    if (view.marks[me]) return <p className="upnow" role="status">You have had your go at this one</p>;
-    const sent = tapped || view.heard.includes(me);
-    return <button type="button" className={`buzzer${open ? ' open' : ''}${sent ? ' sent' : ''}`} aria-disabled={!open || sent} onPointerDown={press} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') press(); }}>{sent ? 'Buzzed' : open ? 'Buzz' : 'Wait'}</button>;
+    if (view.up) return <p className={`upnow${view.up === me ? ' me' : ''}`} role="status">{view.up === me ? 'Say your answer!' : `${nameOf(view.up)} buzzed first`}{view.beaten.includes(me) && <small>You buzzed too, just after.</small>}{seconds !== null && <b>{seconds}</b>}</p>;
+    if (view.marks[me]) return <p className="upnow" role="status">{view.marks[me] === 'late' ? 'You ran out of time' : 'You missed this one'}<small>{view.players.some((p) => !view.marks[p.id]) ? 'The others can still buzz.' : 'Nobody is left to buzz.'}</small></p>;
+    const heard = view.heard.includes(me);
+    const sent = tapped || heard;
+    const [word, why] = sent ? ['Buzzed', heard ? 'Checking who was first' : 'Sending it…'] : early ? ['Too early', 'Press again when this turns red'] : open ? ['Buzz', ''] : ['Wait', 'This turns red when you can buzz'];
+    // A click with no press before it comes from a keyboard or a screen reader.
+    return <button type="button" className={`buzzer${open ? ' open' : ''}${sent ? ' sent' : early ? ' early' : ''}`} aria-disabled={!open || sent} onPointerDown={() => { handled.current = true; press(); }} onClick={() => { if (!handled.current) press(); handled.current = false; }}>{word}{why && <small>{why}</small>}</button>;
   };
 
   return (

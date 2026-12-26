@@ -13,7 +13,9 @@ export type GuestMessage =
   | { t: 'hi'; id: string; name: string }
   | { t: 'ping'; id: string; c: number; tv?: boolean }
   | { t: 'tap'; id: string; turn: number; at: number }
-  | { t: 'pick'; id: string; row: string; level: number };
+  | { t: 'pick'; id: string; row: string; level: number }
+  /** The phone's screen went off, or it went to another app. */
+  | { t: 'away'; id: string };
 export type HostMessage =
   /** `n` only grows, so a view that arrives out of order is dropped. */
   | { t: 'view'; n: number; view: View }
@@ -23,11 +25,13 @@ export type HostMessage =
 
 export const BEAT_MS = 4000;
 const RESEND_MS = 350;
-const PING_MS = 25_000;
+const PING_MS = 10_000;
 /** Without a view for this long, the connection or the host is gone. */
 export const STALE_MS = 11_000;
-/** Without a word from a device for this long, it is shown as away. */
-export const AWAY_MS = 60_000;
+/** Without a word from a device for this long, it is shown as not connected. */
+export const AWAY_MS = 25_000;
+/** A clock reading that took longer than this both ways is too rough to use. */
+const SLOW_MS = 1500;
 
 type Raw = Record<string, unknown>;
 const str = (v: unknown, max = 80): v is string => typeof v === 'string' && v.length > 0 && v.length <= max;
@@ -40,16 +44,19 @@ export function readGuestMessage(m: unknown): GuestMessage | null {
   if (r.t === 'hi') return str(r.name) ? { t: 'hi', id: r.id, name: r.name } : null;
   if (r.t === 'ping') return num(r.c) ? { t: 'ping', id: r.id, c: r.c, tv: r.tv === true } : null;
   if (r.t === 'tap') return num(r.turn) && num(r.at) ? { t: 'tap', id: r.id, turn: r.turn, at: r.at } : null;
+  if (r.t === 'away') return { t: 'away', id: r.id };
   if (r.t === 'pick') return str(r.row) && num(r.level) ? { t: 'pick', id: r.id, row: r.row, level: r.level } : null;
   return null;
 }
 
-export interface HostState { game: Game; view: View; up: boolean; tvs: number; away: string[] }
+export interface HostState { game: Game; view: View; up: boolean; tvs: number }
 export interface HostRoom {
   /** Applies a rule from game.ts, then saves and sends the result. */
   act(change: (g: Game, now: number) => Game): void;
   /** Carries on in a new channel without one player. Everyone else is told to ask for their seat again. */
   moveWithout(id: string, channel: string): void;
+  /** Connects afresh, for a phone that has been in another app: its old connection may be dead without knowing. */
+  wake(): void;
   close(): void;
 }
 
@@ -69,12 +76,13 @@ export function hostRoom(open: OpenLink, channel: string, first: Game, onChange:
     // Nothing said in a channel the game has left counts, such as a removed player asking to come back.
     return open(to, (m) => { if (to === channel) receive(m); }, (isUp) => { if (to !== channel) return; if (isUp !== up) upSince = now(); up = isUp; publish(); });
   }
+  const recent = (m: Map<string, number>, id: string) => now() - (m.get(id) ?? 0) < AWAY_MS;
+  /** The host's own player is never heard from here, so only a player who has been counts. */
+  const isAway = (id: string) => seen.has(id) && !recent(seen, id);
   function publish() {
-    const t = now();
-    const view = viewOf(game);
-    if (up) link.send({ t: 'view', n: t, view });
-    const recent = (m: Map<string, number>, id: string) => t - (m.get(id) ?? 0) < AWAY_MS;
-    onChange({ game, view, up, tvs: [...tvs.keys()].filter((id) => recent(tvs, id)).length, away: game.players.filter((p) => seen.has(p.id) && !recent(seen, p.id)).map((p) => p.id) });
+    const view = viewOf(game, game.players.map((p) => p.id).filter(isAway));
+    if (up) link.send({ t: 'view', n: now(), view });
+    onChange({ game, view, up, tvs: [...tvs.keys()].filter((id) => recent(tvs, id)).length });
   }
   /** Wakes when the game next changes by itself. */
   function arm() {
@@ -97,25 +105,31 @@ export function hostRoom(open: OpenLink, channel: string, first: Game, onChange:
   function receive(raw: unknown) {
     const m = readGuestMessage(raw);
     if (!m) return;
+    if (m.t === 'away') { seen.set(m.id, 0); publish(); return; }
+    const back = isAway(m.id);
     if (m.t === 'ping') {
       link.send({ t: 'pong', id: m.id, c: m.c, h: now() });
       (m.tv ? tvs : seen).set(m.id, now());
+      if (back) publish();
       return;
     }
     seen.set(m.id, now());
+    if (back) publish();
     if (m.t === 'hi') act((g) => join(g, m.id, m.name));
     if (m.t === 'tap') act((g, t) => tap(g, m.id, m.turn, m.at, t));
     if (m.t === 'pick' && game.picker === m.id) act((g, t) => pick(g, m.row, m.level, t));
   }
 
+  function wake() { link.close(); up = false; link = connect(channel); publish(); }
+
   const beat = setInterval(() => {
-    if (!up && now() - upSince > STALE_MS) { link.close(); link = connect(channel); }
-    publish();
+    if (!up && now() - upSince > STALE_MS) wake(); else publish();
   }, BEAT_MS);
   publish();
   arm();
   return {
     act,
+    wake,
     moveWithout(id, to) {
       link.send({ t: 'moved' });
       const old = link;
@@ -144,6 +158,8 @@ export interface GuestRoom {
   pick(row: string, level: number): void;
   /** Checks the connection at once, for a phone that has just been woken. */
   wake(): void;
+  /** Tells the host that this phone is off the game for now. */
+  sleep(): void;
   close(): void;
 }
 
@@ -156,6 +172,8 @@ export function guestRoom(open: OpenLink, channel: string, me: { id: string; nam
   let mine: { turn: number; at: number } | null = null;
   let wantedPick: { row: string; level: number; asked: number } | null = null;
   let samples: { rtt: number; offset: number }[] = [];
+  /** The host's clock is at least this far ahead: a view cannot arrive before it was sent. */
+  let atLeast = -Infinity;
   let checking = false;
   let closed = false;
   let link = connect(channel);
@@ -168,13 +186,13 @@ export function guestRoom(open: OpenLink, channel: string, me: { id: string; nam
   function hello() { if (up) link.send({ t: 'hi', id: me.id, name: me.name }); }
   function ping() { if (up) link.send({ t: 'ping', id: me.id, c: now() }); }
   /** Several quick pings: the one with the shortest round trip gives the best clock reading. */
-  function sync() { samples = []; for (let i = 0; i < 6; i++) setTimeout(ping, i * 250); }
+  function sync() { samples = []; atLeast = -Infinity; for (let i = 0; i < 6; i++) setTimeout(ping, i * 250); }
 
   function receive(raw: unknown) {
     const m = (raw ?? {}) as Raw;
     if (m.t === 'pong' && m.id === me.id && num(m.c) && num(m.h)) {
       const rtt = now() - m.c;
-      if (rtt < 0) return;
+      if (rtt < 0 || rtt > SLOW_MS) return;
       samples = [...samples, { rtt, offset: m.h - m.c - rtt / 2 }].slice(-8);
       const best = samples.reduce((a, b) => (b.rtt < a.rtt ? b : a));
       if (best.offset !== state.offset) set({ offset: best.offset });
@@ -185,7 +203,10 @@ export function guestRoom(open: OpenLink, channel: string, me: { id: string; nam
       if (mine && (mine.turn !== view.turn || view.up || view.heard.includes(me.id))) mine = null;
       if (wantedPick && (view.phase !== 'pick' || view.asked !== wantedPick.asked)) wantedPick = null;
       if (view.phase !== 'over' && !view.players.some((p) => p.id === me.id)) hello();
-      set({ view, live: true });
+      atLeast = Math.max(atLeast, m.n - now());
+      // Until a clock reading comes back this is close enough to buzz with.
+      if (!samples.length) ping();
+      set({ view, live: true, offset: samples.length ? state.offset : atLeast });
     } else if (m.t === 'moved') void check();
   }
   /** Finds out where the game is now, and reconnects there. */
@@ -231,8 +252,9 @@ export function guestRoom(open: OpenLink, channel: string, me: { id: string; nam
     },
     wake() {
       if (closed) return;
-      if (now() - heardAt > BEAT_MS * 2) void check(); else sync();
+      if (now() - heardAt > BEAT_MS * 2) void check(); else { hello(); sync(); }
     },
+    sleep() { if (up) link.send({ t: 'away', id: me.id }); },
     close,
   };
 }

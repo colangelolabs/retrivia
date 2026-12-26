@@ -24,6 +24,10 @@ export interface Player { id: string; name: string; score: number }
 export interface Tap { id: string; at: number }
 /** How a player's go at a question ended. `late` ran out of time. */
 export type Mark = 'right' | 'wrong' | 'late';
+/** What a player's buzzer is doing. `beaten` pressed after someone else, `idle` has nothing to press for. */
+export type BuzzerState = 'ready' | 'buzzed' | 'first' | 'beaten' | Mark | 'away' | 'idle';
+/** public/tv.js has the same words. */
+export const BUZZER_WORDS: Record<BuzzerState, string> = { ready: 'Ready', buzzed: 'Buzzed', first: 'Buzzed first', beaten: 'Too late', right: 'Right', wrong: 'Missed', late: 'Out of time', away: 'Not connected', idle: '' };
 export type Phase = 'lobby' | 'pick' | 'ask' | 'judge' | 'over';
 
 /** What is the same on the host's device and in what everyone is sent. */
@@ -51,6 +55,8 @@ interface Shared {
   dueAt: number | null;
   /** Everyone who has had a go at this question. They cannot buzz for it again. */
   marks: Record<string, Mark>;
+  /** Everyone who pressed for this turn too, but not first. */
+  beaten: string[];
   /** How many times the sound has been asked for. */
   plays: number;
 }
@@ -76,6 +82,7 @@ export interface View extends Shared {
   question: Pick<Question, 'row' | 'level' | 'text' | 'picture' | 'pictureAlt' | 'sound'> | null;
   /** Everyone whose press has arrived, so a phone knows to stop sending it. */
   heard: string[];
+  buzzers: Record<string, BuzzerState>;
   answer: Pick<Question, 'answer' | 'also' | 'note' | 'credit'> | null;
 }
 
@@ -98,11 +105,12 @@ export const pointsFor = (level: number) => level * 100;
 /** A name fit to show: single spaces, at most 16 characters, or '' when nothing is left. */
 export const cleanName = (name: string) => name.replace(/\s+/g, ' ').trim().slice(0, 16).trim();
 
-export function newGame(title: string, questions: Question[], rules: Pick<Game, 'losePoints' | 'answerMs'>, players: Player[] = []): Game {
+/** Another round goes on from the last one's `turn`, so that a phone never takes a new question for one it pressed for. */
+export function newGame(title: string, questions: Question[], rules: Pick<Game, 'losePoints' | 'answerMs'>, players: Player[] = [], turn = 0): Game {
   return {
     title, ...rules, phase: 'lobby', players: players.map((p) => ({ ...p, score: 0 })), picker: null, chooser: null,
     board: questions, rows: [...new Set(questions.map((q) => q.row))], asked: 0, question: null,
-    turn: 0, showAt: 0, openAt: 0, up: null, dueAt: null, marks: {}, plays: 0, taps: [], settleAt: null,
+    turn, showAt: 0, openAt: 0, up: null, dueAt: null, marks: {}, beaten: [], plays: 0, taps: [], settleAt: null,
   };
 }
 
@@ -129,7 +137,7 @@ export function remove(g: Game, id: string, now: number): Game {
   const { [id]: _, ...marks } = base.marks;
   const taps = base.taps.filter((t) => t.id !== id);
   return {
-    ...base, marks, taps, settleAt: taps.length ? base.settleAt : null, players: g.players.filter((p) => p.id !== id),
+    ...base, marks, taps, beaten: base.beaten.filter((p) => p !== id), settleAt: taps.length ? base.settleAt : null, players: g.players.filter((p) => p.id !== id),
     picker: base.picker !== id ? base.picker : next === id ? null : next,
   };
 }
@@ -146,14 +154,15 @@ export function pick(g: Game, row: string, level: number, now: number): Game {
   const showAt = now + (question.picture || question.sound ? MEDIA_LEAD_MS : LEAD_MS);
   return {
     ...g, phase: 'ask', question, board: g.board.filter((q) => q !== question), asked: g.asked + 1, chooser: g.picker,
-    turn: g.turn + 1, showAt, openAt: showAt, up: null, dueAt: null, marks: {}, plays: 0, taps: [], settleAt: null,
+    turn: g.turn + 1, showAt, openAt: showAt, up: null, dueAt: null, marks: {}, beaten: [], plays: 0, taps: [], settleAt: null,
   };
 }
 
 /** Records a press. `at` is the phone's own estimate on the host's clock, kept within what is possible. */
 export function tap(g: Game, id: string, turn: number, at: number, now: number): Game {
-  if (g.phase !== 'ask' || g.up || turn !== g.turn || now < g.openAt || !Number.isFinite(at)) return g;
-  if (g.marks[id] || !g.players.some((p) => p.id === id) || g.taps.some((t) => t.id === id)) return g;
+  if (g.phase !== 'ask' || g.up === id || turn !== g.turn || now < g.openAt || !Number.isFinite(at)) return g;
+  if (g.marks[id] || !g.players.some((p) => p.id === id) || g.taps.some((t) => t.id === id) || g.beaten.includes(id)) return g;
+  if (g.up) return { ...g, beaten: [...g.beaten, id] };
   const when = Math.min(now, Math.max(at, g.openAt, now - MAX_CREDIT_MS));
   return { ...g, taps: [...g.taps, { id, at: when }], settleAt: g.settleAt ?? now + SETTLE_MS };
 }
@@ -164,7 +173,7 @@ export function tick(g: Game, now: number): Game {
   if (g.dueAt !== null && now >= g.dueAt) return endGo(g, 'late', now);
   if (g.settleAt === null || now < g.settleAt) return g;
   const first = g.taps.reduce((a, b) => (b.at < a.at ? b : a));
-  return { ...g, up: first.id, dueAt: g.answerMs ? now + g.answerMs : null, taps: [], settleAt: null };
+  return { ...g, up: first.id, dueAt: g.answerMs ? now + g.answerMs : null, beaten: g.taps.filter((t) => t !== first).map((t) => t.id), taps: [], settleAt: null };
 }
 /** When tick has something to do next. */
 export const deadline = (g: Game) => (g.phase === 'ask' ? g.dueAt ?? g.settleAt : null);
@@ -173,14 +182,14 @@ export const deadline = (g: Game) => (g.phase === 'ask' ? g.dueAt ?? g.settleAt 
 export function endGo(g: Game, mark: 'wrong' | 'late', now: number): Game {
   if (!g.up) return g;
   const next = setMark(g, g.up, mark);
-  return g.phase === 'ask' ? { ...next, up: null, dueAt: null, turn: g.turn + 1, openAt: now + REOPEN_MS } : { ...next, phase: 'pick', up: null };
+  return g.phase === 'ask' ? { ...next, up: null, dueAt: null, beaten: [], turn: g.turn + 1, openAt: now + REOPEN_MS } : { ...next, phase: 'pick', up: null };
 }
 
 /** Puts a player who ran out of time back up, for an answer the host heard in time. They are not timed again. */
 export function backIn(g: Game, id: string): Game {
   if (g.phase !== 'ask' || g.up || g.marks[id] !== 'late') return g;
   const { [id]: _, ...marks } = g.marks;
-  return { ...g, marks, players: g.players.map((p) => (p.id === id ? { ...p, score: p.score - worth(g, 'late') } : p)), up: id, taps: [], settleAt: null };
+  return { ...g, marks, players: g.players.map((p) => (p.id === id ? { ...p, score: p.score - worth(g, 'late') } : p)), up: id, beaten: [], taps: [], settleAt: null };
 }
 
 /** Shows the answer. With nobody up there is nothing to mark, so the board comes back. */
@@ -217,8 +226,18 @@ export const finish = (g: Game): Game => ({ ...g, phase: 'over', up: null });
 /** The final scores were shown too soon. */
 export const playOn = (g: Game): Game => ({ ...g, phase: 'pick' });
 
-/** What everyone else may see now. The answer is in it only once it has been shown. */
-export function viewOf(g: Game): View {
+function buzzerOf(g: Game, id: string, away: boolean): BuzzerState {
+  if (g.phase === 'over') return 'idle';
+  if (g.up === id) return 'first';
+  if (g.marks[id]) return g.marks[id];
+  if (g.beaten.includes(id)) return 'beaten';
+  if (g.taps.some((t) => t.id === id)) return 'buzzed';
+  if (away) return 'away';
+  return g.phase === 'ask' || g.phase === 'lobby' ? 'ready' : 'idle';
+}
+
+/** What everyone else may see now. The answer is in it only once it has been shown. `away` are the players not connected. */
+export function viewOf(g: Game, away: string[] = []): View {
   const { chooser: _, board, rows, question: q, taps, settleAt: __, ...shared } = g;
   return {
     ...shared,
@@ -226,6 +245,7 @@ export function viewOf(g: Game): View {
     total: g.asked + board.length,
     question: q && { row: q.row, level: q.level, text: q.text, picture: q.picture, pictureAlt: q.pictureAlt, sound: q.sound },
     heard: taps.map((t) => t.id),
+    buzzers: Object.fromEntries(g.players.map((p) => [p.id, buzzerOf(g, p.id, away.includes(p.id))])),
     answer: q && g.phase !== 'ask' ? { answer: q.answer, also: q.also, note: q.note, credit: q.credit } : null,
   };
 }

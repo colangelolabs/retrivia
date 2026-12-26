@@ -1,7 +1,7 @@
 // Getting into a hosted game, and the connection between its devices. With a Supabase project the
 // server checks the code (join_game() and the functions around it in supabase/schema.sql) and the
 // devices talk over Realtime. Without one, a game runs between the tabs of one browser.
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createClient, RealtimeClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Question } from './game';
 import type { OpenLink } from './gameRoom';
 import { cardQuestion } from './gameSetup';
@@ -48,7 +48,8 @@ const PROBLEMS: Record<string, string> = {
   wait: 'Too many wrong codes. Wait ten minutes and try again.',
 };
 
-export function supabaseGames(sb: SupabaseClient): GameServer {
+/** `socket` makes a connection for one channel, so that closing it never holds up the next one. */
+export function supabaseGames(sb: SupabaseClient, socket: () => RealtimeClient): GameServer {
   async function call<T>(name: string, args: object = {}): Promise<T> {
     const { data, error } = await sb.rpc(name, args);
     if (error) throw new Error(error.message);
@@ -102,14 +103,15 @@ export function supabaseGames(sb: SupabaseClient): GameServer {
       return data;
     },
     open(channel, onMessage, onUp) {
-      const ch = sb.channel(`game:${channel}`, { config: { broadcast: { self: false, ack: false } } });
-      let up = false;
-      ch.on('broadcast', { event: 'm' }, ({ payload }) => onMessage(payload))
-        .subscribe((status) => { up = status === 'SUBSCRIBED'; onUp(up); });
+      const line = socket();
+      const ch = line.channel(`game:${channel}`, { config: { broadcast: { self: false, ack: false } } });
+      let up = false, closed = false;
+      ch.on('broadcast', { event: 'm' }, ({ payload }) => { if (!closed) onMessage(payload); })
+        .subscribe((status) => { if (closed) return; up = status === 'SUBSCRIBED'; onUp(up); });
       return {
         // A channel that is down would send over HTTP instead, one request for every message.
         send(message) { if (up) void ch.send({ type: 'broadcast', event: 'm', payload: message }); },
-        close() { up = false; void sb.removeChannel(ch); },
+        close() { up = false; closed = true; void line.disconnect(); },
       };
     },
   };
@@ -139,7 +141,9 @@ export function localGames(): GameServer {
   };
 }
 
+const socketTo = (p: { url: string; key: string }) => () => new RealtimeClient(`${p.url.replace(/^http/, 'ws')}/realtime/v1`, { params: { apikey: p.key }, heartbeatIntervalMs: 10_000 });
+
 /** Signed in, it acts as that user, which starting a game needs. Its own sign-in handling stays off. */
 export const games: GameServer = project
-  ? supabaseGames(createClient(project.url, project.key, { accessToken: () => store.accessToken() }))
+  ? supabaseGames(createClient(project.url, project.key, { accessToken: () => store.accessToken() }), socketTo(project))
   : localGames();

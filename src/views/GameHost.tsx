@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { backIn, endGo, finish, GAME_NAME, join, judge, newGame, pick, playOn, playSound, reveal, setMark, start, tap, type Game, type Question } from '../lib/game';
 import { hostRoom, type HostRoom, type HostState } from '../lib/gameRoom';
 import { games, type Seat } from '../lib/gameServer';
@@ -7,7 +7,7 @@ import { soundPlayer } from '../lib/gameSound';
 import GamePanel, { Scores, useScreenOn } from './GamePanel';
 import GameSetup from './GameSetup';
 
-const HOST_KEY = 'retrivia.game.host';
+const HOST_KEY = 'retrivia.game.hosting';
 const USED_KEY = 'retrivia.game.used';
 /** The game lives here, answers included, so a reload carries on where it was. */
 interface Saved { seat: Seat; playing: boolean; game: Game }
@@ -42,19 +42,26 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   const [setup, setSetup] = useState(false);
   const [locked, setLocked] = useState(false);
   const [ending, setEnding] = useState(false);
+  const [playing, setPlaying] = useState(first.playing);
+  const [name, setName] = useState('');
+  const plays = useRef(first.playing);
   const room = useRef<HostRoom | null>(null);
   const seat = useRef(first.seat);
   const [player] = useState(soundPlayer);
-  const me = first.playing ? first.seat.player : null;
+  const me = playing ? first.seat.player : null;
   useScreenOn();
 
   useEffect(() => {
     const r = hostRoom(games.open, seat.current.channel, load<Saved>(HOST_KEY, first).game, (s) => {
       setState(s);
-      keep(HOST_KEY, { seat: seat.current, playing: first.playing, game: s.game });
+      keep(HOST_KEY, { seat: seat.current, playing: plays.current, game: s.game });
     });
     room.current = r;
-    return () => { r.close(); player.stop(); };
+    let hiddenAt = 0;
+    const seen = () => { if (document.visibilityState !== 'visible') hiddenAt = Date.now(); else if (Date.now() - hiddenAt > 3000) r.wake(); };
+    document.addEventListener('visibilitychange', seen);
+    window.addEventListener('online', r.wake);
+    return () => { document.removeEventListener('visibilitychange', seen); window.removeEventListener('online', r.wake); r.close(); player.stop(); };
   }, [first, player]);
 
   const view = state?.view;
@@ -71,9 +78,15 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   }, [sound, here, view?.asked, view?.plays, player, report]);
 
   if (!state || !view) return null;
-  const act = (change: (g: Game, now: number) => Game) => { player.unlock(); room.current?.act(change); };
+  const act = (change: (g: Game, now: number) => Game) => { room.current?.act(change); player.unlock(); };
   const nameOf = (id: string | null) => view.players.find((p) => p.id === id)?.name ?? '';
 
+  function playToo(e: FormEvent) {
+    e.preventDefault();
+    if (!name.trim()) return;
+    plays.current = true; setPlaying(true);
+    act((g) => join(g, first.seat.player, name));
+  }
   async function removePlayer(id: string) {
     try {
       const channel = await games.remove(id);
@@ -88,10 +101,11 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   }
 
   if (setup) {
-    return <GameSetup again used={used} report={report} onReady={async (_, settings, questions) => { act((g) => newGame(GAME_NAME, questions, rulesOf(settings), g.players)); setSetup(false); }} />;
+    return <GameSetup again used={used} report={report} onReady={async (_, settings, questions) => { act((g) => newGame(GAME_NAME, questions, rulesOf(settings), g.players, g.turn)); setSetup(false); }} />;
   }
 
   const late = view.phase === 'ask' && !view.up && view.players.find((p) => view.marks[p.id] === 'late');
+  const nobodyLeft = view.phase === 'ask' && !view.up && view.players.every((p) => view.marks[p.id]);
   const triedLast = view.phase === 'pick' ? view.players.filter((p) => view.marks[p.id]) : [];
   return (
     <main className="stack">
@@ -124,6 +138,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
             </>
           ) : (
             <div className="row">
+              {nobodyLeft && <h2 className="wide">Nobody is left to buzz</h2>}
               <button className="btn primary" type="button" onClick={() => act(reveal)}>Show the answer</button>
               {view.up && <button className="btn" type="button" onClick={() => act((g, now) => endGo(g, 'wrong', now))}>Wrong, others can buzz</button>}
               {late && <button className="btn" type="button" onClick={() => act((g) => backIn(g, late.id))}>{late.id === me ? 'You' : late.name} answered in time</button>}
@@ -146,8 +161,14 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
       )}
 
       <section className="panel">
-        <Scores view={view} me={me}>{(id) => <>{state.away.includes(id) && <small>away</small>}{id !== me && <button className="link danger" type="button" onClick={() => void removePlayer(id)}>Remove</button>}</>}</Scores>
+        <Scores view={view} me={me}>{(id) => <>{id !== me && <button className="link danger" type="button" onClick={() => void removePlayer(id)}>Remove</button>}</>}</Scores>
         {!view.players.length && <p>Nobody has joined yet.</p>}
+        {!me && view.phase !== 'over' && (
+          <form className="row" onSubmit={playToo}>
+            <label className="grow" htmlFor="host-name">You are not playing. To get a buzzer, type your name.<input type="text" id="host-name" autoComplete="nickname" maxLength={16} value={name} onChange={(e) => setName(e.target.value)} /></label>
+            <button className="btn" type="submit" disabled={!name.trim()}>Play too</button>
+          </form>
+        )}
         <label className="check"><input type="checkbox" checked={locked} onChange={(e) => lock(e.target.checked)} />Lock the game, so nobody else can join</label>
         <div className="row">
           {view.phase === 'pick' && <button className={`btn${view.asked === view.total ? ' primary' : ' quiet'}`} type="button" onClick={() => act(finish)}>Final scores</button>}
