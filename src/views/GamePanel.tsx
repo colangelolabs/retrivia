@@ -83,8 +83,8 @@ export default function GamePanel({ view, me, seat, offset, tapped, mayPick, onT
 
   const buzzer = () => {
     if (!me) return null;
-    if (view.up) return <p className={`upnow${view.up === me ? ' me' : ''}`} role="status">{view.up === me ? 'Say your answer!' : `${nameOf(view.up)} buzzed first`}{view.beaten.includes(me) && <small>You buzzed too, just after.</small>}{seconds !== null && <b>{seconds}</b>}</p>;
-    if (view.marks[me]) return <p className="upnow" role="status">{view.marks[me] === 'late' ? 'You ran out of time' : 'You missed this one'}<small>{view.players.some((p) => !view.marks[p.id]) ? 'The others can still buzz.' : 'Nobody is left to buzz.'}</small></p>;
+    if (view.up) return <p className={`upnow${view.up === me ? ' me' : ''}`} role="status">{view.up === me ? 'Say your answer!' : `${nameOf(view.up)} buzzed first`}{view.beaten.includes(me) && <small>You buzzed too, just after.</small>}{seconds === 0 ? <><b className="timeup">Time’s up</b><small>The game master decides if it was right.</small></> : seconds !== null && <b>{seconds}</b>}</p>;
+    if (view.marks[me]) return <p className="upnow" role="status">You missed this one<small>{view.players.some((p) => !view.marks[p.id]) ? 'The others can still buzz.' : 'Nobody is left to buzz.'}</small></p>;
     const heard = view.heard.includes(me);
     const sent = tapped || heard;
     const [word, why] = sent ? ['Buzzed', heard ? 'Checking who was first' : 'Sending it…'] : early ? ['Too early', 'Press again when this turns red'] : open ? ['Buzz', ''] : ['Wait', 'This turns red when you can buzz'];

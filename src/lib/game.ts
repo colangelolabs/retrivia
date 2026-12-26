@@ -22,12 +22,12 @@ export interface Question {
 export interface Player { id: string; name: string; score: number }
 /** `at` is when the buzzer was pressed, on the host's clock. */
 export interface Tap { id: string; at: number }
-/** How a player's go at a question ended. `late` ran out of time. */
-export type Mark = 'right' | 'wrong' | 'late';
+/** How a player's go at a question ended. Only the host decides that. */
+export type Mark = 'right' | 'wrong';
 /** What a player's buzzer is doing. `beaten` pressed after someone else, `idle` has nothing to press for. */
 export type BuzzerState = 'ready' | 'buzzed' | 'first' | 'beaten' | Mark | 'away' | 'idle';
 /** public/tv.js has the same words. */
-export const BUZZER_WORDS: Record<BuzzerState, string> = { ready: 'Ready', buzzed: 'Buzzed', first: 'Buzzed first', beaten: 'Too late', right: 'Right', wrong: 'Missed', late: 'Out of time', away: 'Not connected', idle: '' };
+export const BUZZER_WORDS: Record<BuzzerState, string> = { ready: 'Ready', buzzed: 'Buzzed', first: 'Buzzed first', beaten: 'Too late', right: 'Right', wrong: 'Missed', away: 'Not connected', idle: '' };
 export type Phase = 'lobby' | 'pick' | 'ask' | 'judge' | 'over';
 
 /** What is the same on the host's device and in what everyone is sent. */
@@ -40,7 +40,7 @@ interface Shared {
   picker: string | null;
   /** How long a player has to answer after buzzing first. 0 for no limit. */
   answerMs: number;
-  /** Whether a wrong answer, or running out of time, costs what the question is worth. */
+  /** Whether a wrong answer costs what the question is worth. */
   losePoints: boolean;
   /** Questions asked so far, counting the one that is up. */
   asked: number;
@@ -51,7 +51,7 @@ interface Shared {
   openAt: number;
   /** Who buzzed first and is answering. */
   up: string | null;
-  /** When they run out of time. Null with nobody up, or no limit. */
+  /** When the screens say their time is up, which decides nothing. Null with nobody up, or no limit. */
   dueAt: number | null;
   /** Everyone who has had a go at this question. They cannot buzz for it again. */
   marks: Record<string, Mark>;
@@ -133,7 +133,7 @@ function playerAfter(g: Game, id: string | null): string | null {
 
 export function remove(g: Game, id: string, now: number): Game {
   const next = playerAfter(g, id);
-  const base = g.up === id ? endGo(g, 'late', now) : g;
+  const base = g.up === id ? endGo(g, now) : g;
   const { [id]: _, ...marks } = base.marks;
   const taps = base.taps.filter((t) => t.id !== id);
   return {
@@ -167,29 +167,21 @@ export function tap(g: Game, id: string, turn: number, at: number, now: number):
   return { ...g, taps: [...g.taps, { id, at: when }], settleAt: g.settleAt ?? now + SETTLE_MS };
 }
 
-/** Lets time pass: announces who buzzed first, and ends the go of a player who has run out of time. */
+/** Lets time pass: announces who buzzed first. */
 export function tick(g: Game, now: number): Game {
   if (g.phase !== 'ask') return g;
-  if (g.dueAt !== null && now >= g.dueAt) return endGo(g, 'late', now);
   if (g.settleAt === null || now < g.settleAt) return g;
   const first = g.taps.reduce((a, b) => (b.at < a.at ? b : a));
   return { ...g, up: first.id, dueAt: g.answerMs ? now + g.answerMs : null, beaten: g.taps.filter((t) => t !== first).map((t) => t.id), taps: [], settleAt: null };
 }
 /** When tick has something to do next. */
-export const deadline = (g: Game) => (g.phase === 'ask' ? g.dueAt ?? g.settleAt : null);
+export const deadline = (g: Game) => (g.phase === 'ask' ? g.settleAt : null);
 
-/** Ends the go of whoever is up before the answer is shown, and opens the buzzers again for everyone still in. */
-export function endGo(g: Game, mark: 'wrong' | 'late', now: number): Game {
+/** Marks whoever is up wrong before the answer is shown, and opens the buzzers again for everyone still in. */
+export function endGo(g: Game, now: number): Game {
   if (!g.up) return g;
-  const next = setMark(g, g.up, mark);
+  const next = setMark(g, g.up, 'wrong');
   return g.phase === 'ask' ? { ...next, up: null, dueAt: null, beaten: [], turn: g.turn + 1, openAt: now + REOPEN_MS } : { ...next, phase: 'pick', up: null };
-}
-
-/** Puts a player who ran out of time back up, for an answer the host heard in time. They are not timed again. */
-export function backIn(g: Game, id: string): Game {
-  if (g.phase !== 'ask' || g.up || g.marks[id] !== 'late') return g;
-  const { [id]: _, ...marks } = g.marks;
-  return { ...g, marks, players: g.players.map((p) => (p.id === id ? { ...p, score: p.score - worth(g, 'late') } : p)), up: id, beaten: [], taps: [], settleAt: null };
 }
 
 /** Shows the answer. With nobody up there is nothing to mark, so the board comes back. */
