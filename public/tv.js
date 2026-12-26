@@ -216,7 +216,7 @@
     return t;
   }
   function questionBlock(small) {
-    var q = view.question, box = el('div');
+    var q = view.question, box = el('div', small ? 'small' : '');
     add(box, el('p', 'tag', q.row + ' · ' + q.level * 100));
     if (q.picture) {
       var img = el('img', 'picture');
@@ -256,7 +256,7 @@
         if (v.question.picture) loadPicture(v.question.picture, function (address) { new Image().src = address; });
       } else if (v.phase === 'ask') {
         add(main, questionBlock(!!v.up));
-        if (v.up) add(main, el('p', 'up', nameOf(v.up)), v.dueAt ? el('p', 'clock', '') : null);
+        if (v.up) add(main, add(el('p', 'up', nameOf(v.up)), v.dueAt ? el('span', 'clock', '') : null));
         else add(main, el('p', 'muted', Object.keys(v.marks).length ? 'Buzzers are open again' : 'Buzz when you know it'));
       } else if (v.phase === 'judge') {
         add(main, questionBlock(true), answerBlock(), el('p', 'big', 'Was ' + nameOf(v.up) + ' right?'));

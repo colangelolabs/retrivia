@@ -10,7 +10,7 @@ h1 span { background: #806600; padding: 0 0.3vw; }
 .big { font-size: 4vw; font-weight: bold; }
 .huge { font-size: 9vw; font-weight: bold; letter-spacing: 0.6vw; line-height: 1.1; }
 .head { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; -webkit-align-items: baseline; align-items: baseline; margin-bottom: 1.5vw; -webkit-flex: none; flex: none; }
-.main { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-justify-content: center; justify-content: center; text-align: center; }
+.main { overflow: hidden; -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-justify-content: center; justify-content: center; text-align: center; }
 .main > * { margin-bottom: 1.6vw; }
 
 button, input { font: inherit; color: inherit; border-radius: 1vw; border: 0.25vw solid #97a3bc; background: #182238; padding: 1vw 2vw; margin: 0 0.8vw 0.8vw 0; }
@@ -23,10 +23,11 @@ input { -webkit-align-self: center; align-self: center; width: 34vw; font-size: 
 .question { font-size: 4.6vw; font-weight: bold; }
 .question.long { font-size: 3.6vw; }
 .question.short { font-size: 3.2vw; }
-.picture { display: block; margin: 0 auto 1.2vw; max-width: 100%; max-height: 38vh; background: #fff; border-radius: 0.6vw; }
-.tag { display: inline-block; background: #ffd23f; color: #14203a; font-weight: bold; padding: 0.4vw 1.2vw; border-radius: 0.5vw; }
+.picture { display: block; margin: 0.8vw auto; max-width: 100%; max-height: 42vh; background: #fff; border-radius: 0.6vw; }
+.small .picture { max-height: 27vh; }
+.tag { -webkit-align-self: center; align-self: center; display: inline-block; background: #ffd23f; color: #14203a; font-weight: bold; padding: 0.4vw 1.2vw; border-radius: 0.5vw; }
 .up { font-size: 7vw; font-weight: bold; color: #ffd23f; line-height: 1.1; }
-.clock { font-size: 7vw; font-weight: bold; line-height: 1; }
+.clock { color: #e8ecf5; margin-left: 3vw; }
 .answer { font-size: 5vw; font-weight: bold; color: #6fd3a0; }
 
 table { width: 100%; border-collapse: separate; border-spacing: 0.7vw; table-layout: fixed; }

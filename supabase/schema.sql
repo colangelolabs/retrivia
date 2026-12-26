@@ -449,6 +449,11 @@ alter table public.game_code_tries enable row level security;
 alter table public.game_packs enable row level security;
 alter table public.game_media enable row level security;
 create policy "read packs for everyone or oneself" on public.game_packs for select to authenticated using (host_id is null or host_id = auth.uid());
+-- The operator adds a pack's row, with the account it is for. That account can then fill it, and nobody can add another.
+create policy "fill own pack" on public.game_packs for update to authenticated using (host_id = auth.uid()) with check (host_id = auth.uid());
+create policy "own pack media" on public.game_media for all to authenticated
+  using (exists (select 1 from public.game_packs p where p.id = pack_id and p.host_id = auth.uid()))
+  with check (exists (select 1 from public.game_packs p where p.id = pack_id and p.host_id = auth.uid()));
 
 -- Row-level security: who may see or change which rows.
 create policy "own picks" on public.card_picks for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
@@ -514,7 +519,8 @@ grant select, insert (round_id, position, card_id, result, given, helped, timed_
 
 revoke execute on all functions in schema public from public, anon, authenticated;
 grant execute on function public.bank_counts(), public.delete_account(), public.play_history(integer), public.play_stats(), public.record_review(date), public.sample_cards(text[], smallint[], integer), public.similar_cards(text), public.weekly_leaderboard() to authenticated;
-grant select (id, title, description, questions) on public.game_packs to authenticated;
+grant select (id, title, description, questions, host_id), update (questions) on public.game_packs to authenticated;
+grant select (id, pack_id), insert (id, pack_id, mime, data), delete on public.game_media to authenticated;
 grant execute on function public.start_game(text), public.remove_from_game(uuid), public.lock_game(boolean), public.end_game() to authenticated;
 -- The only functions a signed-out visitor may call.
 grant execute on function public.join_game(text), public.game_channel(uuid), public.read_game_media(uuid, uuid) to anon, authenticated;

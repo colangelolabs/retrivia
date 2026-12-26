@@ -17,16 +17,31 @@ begin
   host := public.start_game('PARTY27');
   if host ->> 'channel' is null or host ->> 'seat' is null then raise exception 'FAIL: A could not start a game: %', host; end if;
   select count(*) into n from public.game_packs where id like 'test-%';  if n <> 2 then raise exception 'FAIL: A sees % packs, not 2', n; end if;
-  foreach t in array array['games', 'game_seats', 'game_code_tries', 'game_media'] loop
+  foreach t in array array['games', 'game_seats', 'game_code_tries'] loop
     begin execute format('select count(*) from public.%I', t); ok := false; exception when insufficient_privilege then ok := true; end;
     if not ok then raise exception 'FAIL: a signed-in user read %', t; end if;
   end loop;
+
+  -- A can fill A's own pack, but not one for everyone, nor add a pack, nor read a picture outside a game.
+  update public.game_packs set questions = '[{"id": "x"}]' where id = 'test-private';  get diagnostics n = row_count; if n <> 1 then raise exception 'FAIL: A could not fill A''s pack'; end if;
+  update public.game_packs set questions = '[]' where id = 'test-open';  get diagnostics n = row_count; if n <> 0 then raise exception 'FAIL: A changed a pack for everyone'; end if;
+  insert into public.game_media (id, pack_id, mime, data) values (gen_random_uuid(), 'test-private', 'audio/mpeg', 'BBBB') returning id into mb;
+  delete from public.game_media where id = mb;  get diagnostics n = row_count; if n <> 1 then raise exception 'FAIL: A could not delete a sound'; end if;
+  begin insert into public.game_media (id, pack_id, mime, data) values (gen_random_uuid(), 'test-open', 'audio/mpeg', 'BBBB'); ok := false; exception when insufficient_privilege then ok := true; end;
+  if not ok then raise exception 'FAIL: A added to a pack for everyone'; end if;
+  begin insert into public.game_packs (id, title, questions) values ('test-new', 'New', '[]'); ok := false; exception when insufficient_privilege then ok := true; end;
+  if not ok then raise exception 'FAIL: A added a pack'; end if;
+  begin perform data from public.game_media; ok := false; exception when insufficient_privilege then ok := true; end;
+  if not ok then raise exception 'FAIL: A read a picture outside a game'; end if;
 
   -- B cannot use A's private pack, take A's code, or run A's game.
   reset role;
   perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
   set local role authenticated;
   select count(*) into n from public.game_packs where id like 'test-%';  if n <> 1 then raise exception 'FAIL: B sees % packs, not 1', n; end if;
+  update public.game_packs set questions = '[]' where id = 'test-private';  get diagnostics n = row_count; if n <> 0 then raise exception 'FAIL: B changed A''s pack'; end if;
+  delete from public.game_media where pack_id = 'test-private';  get diagnostics n = row_count; if n <> 0 then raise exception 'FAIL: B deleted A''s pictures'; end if;
+  select count(id) into n from public.game_media where pack_id = 'test-private';  if n <> 0 then raise exception 'FAIL: B sees A''s pictures'; end if;
   if public.start_game('PARTY27') ->> 'problem' is distinct from 'taken' then raise exception 'FAIL: B took A''s code'; end if;
   perform public.lock_game(true); perform public.end_game();
   if public.remove_from_game((host ->> 'player')::uuid) is not null then raise exception 'FAIL: B removed someone from A''s game'; end if;

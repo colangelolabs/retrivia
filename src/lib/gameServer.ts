@@ -11,7 +11,10 @@ import { project, store } from './store';
 /** This device's place in a game. `seat` is secret; `player` is the id the others see. */
 export interface Seat { code: string; channel: string; seat: string; player: string }
 /** Something a game can take questions from: a pack made for games, or one of the library's decks. */
-export interface QuestionSource { id: string; kind: 'pack' | 'deck'; title: string; description: string; size: number; load(): Promise<Question[]> }
+export interface QuestionSource { id: string; kind: 'pack' | 'deck'; title: string; description: string; size: number; load(): Promise<Question[]>;
+  /** On a pack kept to this account: puts in the questions, pictures and sounds of a pack file. */
+  fill?(file: PackFile, onProgress: (done: number, of: number) => void): Promise<void> }
+export interface PackFile { questions: Question[]; media: { id: string; mime: string; data: string }[] }
 
 export interface GameServer {
   start(code: string): Promise<Seat>;
@@ -58,6 +61,18 @@ export function supabaseGames(sb: SupabaseClient): GameServer {
     if (error) throw new Error(error.message);
     return data.map((c) => cardQuestion(c, title, resolveImage(c.image)));
   }
+  // The questions go in last, so a pack that stopped halfway still shows as empty.
+  async function fillPack(id: string, file: PackFile, onProgress: (done: number, of: number) => void) {
+    const check = ({ error }: { error: { message: string } | null }) => { if (error) throw new Error(error.message); };
+    if (!Array.isArray(file.questions) || !Array.isArray(file.media)) throw new Error('That is not a pack file.');
+    check(await sb.from('game_packs').update({ questions: [] }).eq('id', id));
+    check(await sb.from('game_media').delete().eq('pack_id', id));
+    for (const [i, m] of file.media.entries()) {
+      check(await sb.from('game_media').insert({ id: m.id, pack_id: id, mime: m.mime, data: m.data }));
+      onProgress(i + 1, file.media.length);
+    }
+    check(await sb.from('game_packs').update({ questions: file.questions }).eq('id', id));
+  }
   return {
     start: (code) => enter('start_game', code),
     join: (code) => enter('join_game', code),
@@ -67,12 +82,12 @@ export function supabaseGames(sb: SupabaseClient): GameServer {
     end: () => call('end_game'),
     async sources() {
       const [packs, decks] = await Promise.all([
-        sb.from('game_packs').select('id, title, description, questions').order('title'),
+        sb.from('game_packs').select('id, title, description, questions, host_id').order('title'),
         sb.from('decks').select('id, title, description, cards(count)').eq('is_library', true).eq('is_public', true).order('title'),
       ]);
       if (packs.error || decks.error) throw new Error((packs.error ?? decks.error)!.message);
       return [
-        ...packs.data.map((p): QuestionSource => ({ id: p.id, kind: 'pack', title: p.title, description: p.description, size: p.questions.length, load: async () => p.questions })),
+        ...packs.data.map((p): QuestionSource => ({ id: p.id, kind: 'pack', title: p.title, description: p.description, size: p.questions.length, load: async () => p.questions, fill: p.host_id ? (file, onProgress) => fillPack(p.id, file, onProgress) : undefined })),
         ...decks.data.map((d): QuestionSource => ({ id: d.id, kind: 'deck', title: d.title, description: d.description, size: d.cards[0]?.count ?? 0, load: () => deckQuestions(d.id, d.title) })),
       ];
     },

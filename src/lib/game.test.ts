@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { endGo, join, judge, LEAD_MS, MAX_PLAYERS, newGame, pick, remove, REOPEN_MS, reveal, setMark, SETTLE_MS, start, tap, tick, viewOf, type Game, type Question } from './game';
+import { backIn, endGo, join, judge, LEAD_MS, MAX_PLAYERS, newGame, pick, remove, REOPEN_MS, reveal, setMark, SETTLE_MS, start, tap, tick, viewOf, type Game, type Question } from './game';
 import { allowed, deal } from './gameSetup';
 
 const q = (id: string, row = 'History', level = 1, more: Partial<Question> = {}): Question => ({
@@ -96,6 +96,19 @@ describe('the time to answer', () => {
     const g = setMark(reveal(tick(buzzed(['ann']), SETTLED + 5000)), 'ann', 'right');
     expect(scores(g).Ann).toBe(300);
     expect(g.picker).toBe('ann');
+  });
+});
+
+describe('an answer the host heard in time', () => {
+  it('puts the player back up with nothing lost and no clock', () => {
+    const g = backIn(tick(buzzed(['ann'], { ...RULES, losePoints: true }), SETTLED + 5000), 'ann');
+    expect(g).toMatchObject({ phase: 'ask', up: 'ann', dueAt: null, marks: {} });
+    expect(scores(judge(reveal(g), 'right')).Ann).toBe(300);
+    expect(tick(g, SETTLED + 99_999)).toBe(g);
+  });
+  it('does nothing for someone who was wrong, or once another player is up', () => {
+    const wrong = endGo(buzzed(['ann']), 'wrong', SETTLED);
+    expect(backIn(wrong, 'ann')).toBe(wrong);
   });
 });
 
