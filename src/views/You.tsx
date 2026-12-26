@@ -151,6 +151,7 @@ export function Credits() {
         <p>Some library questions come from the <a href="https://opentdb.com" target="_blank" rel="noreferrer">Open Trivia Database</a>, used and shared under the <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">Creative Commons Attribution-ShareAlike 4.0</a> license. They are the decks published by Retrivia whose description names the Open Trivia Database. Some questions were left out and spacing was tidied; the wording is otherwise unchanged.</p>
         <p>Questions in the decks described as generated from Wikidata are built from <a href="https://www.wikidata.org" target="_blank" rel="noreferrer">Wikidata</a>, whose data is in the public domain (CC0).</p>
         <p>Flag images come from the <a href="https://github.com/lipis/flag-icons" target="_blank" rel="noreferrer">flag-icons</a> project (MIT license).</p>
+        <p>On the TV, emojis are pictures from <a href="https://github.com/googlefonts/noto-emoji" target="_blank" rel="noreferrer">Noto Emoji</a> by Google (<a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noreferrer">Apache License 2.0</a>), made smaller.</p>
       </section>
   );
 }

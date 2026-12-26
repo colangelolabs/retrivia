@@ -100,6 +100,9 @@ listed in `src/lib/subjects.ts`), a difficulty from 1 to 3, a source and a licen
   far, drawn from the `flag-icons` package. Users cannot set it yet.
 - **Word scrambles.** A question that ends in a colon, a space and capitals joined by no-break
   spaces (U+00A0) shows those letters as tiles.
+- **Emoji puzzles.** A question that ends in a colon, a space and nothing but emojis shows them large.
+  The TV draws each one from `public/emoji/<code point in hex>.webp`, because an old TV may have no
+  emojis of its own; one with no picture there shows as text.
 
 Open Trivia Database questions are licensed CC BY-SA 4.0. That allows commercial use, but it
 requires credit (given on the credits page, linked from every screen's footer) and requires that those

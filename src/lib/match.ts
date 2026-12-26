@@ -47,6 +47,12 @@ export function normalize(text: string): string {
     .join(' ');
 }
 
+/** Whether two questions are worded the same. Emojis count, because in an emoji puzzle they are the question. */
+export function sameWording(a: string, b: string): boolean {
+  const emojis = (s: string) => (s.match(/\p{Extended_Pictographic}/gu) ?? []).join('');
+  return normalize(a) === normalize(b) && emojis(a) === emojis(b);
+}
+
 function singular(s: string): string {
   return s.length > 3 && s.endsWith('s') && !s.endsWith('ss') ? s.slice(0, -1) : s;
 }

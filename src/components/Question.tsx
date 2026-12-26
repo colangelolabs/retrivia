@@ -5,8 +5,12 @@ import type { Card } from '../lib/types';
 
 /** Letters joined by no-break spaces are a word scramble, as in "Unscramble this animal: E G I R T". public/tv.js has the same test. */
 const SCRAMBLE = /^(.*:) ([A-Z](?:\u00a0[A-Z])+)$/;
-/** A question's words, with the letters of a word scramble as tiles. */
+/** "Name this movie: " and then only emojis, which show large. public/tv.js has the same test and draws them as pictures. */
+const EMOJIS = /^(.*:) ((?:\p{Extended_Pictographic}\ufe0f?)+)$/u;
+/** A question's words, with the letters of a word scramble as tiles and an emoji puzzle's emojis in a row of their own. */
 export function QuestionWords({ text }: { text: string }) {
+  const emoji = EMOJIS.exec(text);
+  if (emoji) return <>{emoji[1]}<span className="emojis">{emoji[2]}</span></>;
   const [, clue, letters] = SCRAMBLE.exec(text) ?? [];
   if (!letters) return <>{text}</>;
   return <>{clue}<span className="tiles" role="img" aria-label={letters}>{letters.split('\u00a0').map((l, i) => <i key={i}>{l}</i>)}</span></>;

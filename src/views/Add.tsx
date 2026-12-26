@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { AppData } from '../App';
-import { normalize } from '../lib/match';
+import { sameWording } from '../lib/match';
 import { store } from '../lib/store';
 import { DIFFICULTIES, SUBJECTS, subjectName } from '../lib/subjects';
 import type { SimilarCard } from '../lib/types';
@@ -62,8 +62,7 @@ export default function Add({ data }: { data: AppData }) {
   const mine = new Set(data.cards.map((c) => c.id));
   // Similar wording is only a hint ("capital of Austria" resembles "capital of Australia"), so a
   // copy is refused only when the wording is the same once case, punctuation and articles are ignored.
-  const wording = normalize(question);
-  const exact = similar.some((s) => normalize(s.question) === wording);
+  const exact = similar.some((s) => sameWording(s.question, question));
   const blocked = similar.length > 0 && (exact || !different);
 
   async function useExisting(s: SimilarCard) {

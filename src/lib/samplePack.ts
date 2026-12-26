@@ -28,6 +28,8 @@ export const SAMPLE_QUESTIONS: Question[] = [
   q('Space', 3, 'What is the name of the galaxy next to ours, visible to the naked eye?', 'Andromeda'),
   q('Word scramble', 1, 'Unscramble this pet: M\u00a0H\u00a0T\u00a0S\u00a0A\u00a0E\u00a0R', 'Hamster'),
   q('Word scramble', 2, 'Unscramble this kind of fruit: N\u00a0E\u00a0W\u00a0T\u00a0R\u00a0L\u00a0A\u00a0E\u00a0M\u00a0O', 'Watermelon'),
+  q('Emoji puzzles', 1, 'Name this sea animal: 🐴🌊', 'Seahorse', { also: ['Sea horse'] }),
+  q('Emoji puzzles', 2, 'Name this celebration: 🎂🎈🎁🎵🍫😀', 'Birthday party', { also: ['Birthday', 'A birthday'] }),
   q('Look and listen', 1, 'Which country has this flag?', 'Japan', { picture: resolveImage('flag:jp'), pictureAlt: 'A flag', credit: 'Picture: flag-icons, MIT license' }),
   q('Look and listen', 1, 'Which nursery rhyme is this?', 'Twinkle, Twinkle, Little Star', { sound: '/tv-test.wav', also: ['Baa, Baa, Black Sheep', 'The alphabet song'], note: 'All three share the tune.' }),
   q('Look and listen', 2, 'Which country has this flag?', 'Brazil', { picture: resolveImage('flag:br'), pictureAlt: 'A flag' }),
