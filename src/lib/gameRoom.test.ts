@@ -63,7 +63,8 @@ describe('twelve phones with different clocks and connections', () => {
 
   it('names the first of twelve near-simultaneous presses, whatever the connections', async () => {
     host.act((g) => start(g, () => 0));
-    await run(1000);
+    // Two lost messages in a row delay the board until the next beat.
+    await run(BEAT_MS + 1000);
     choose();
     await run(LEAD_MS + 2500);
     expect(hostNow.game.phase).toBe('ask');
