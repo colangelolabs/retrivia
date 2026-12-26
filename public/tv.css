@@ -16,7 +16,7 @@ h1 span { background: #806600; padding: 0 0.3vw; }
 button, input { font: inherit; color: inherit; border-radius: 1vw; border: 0.25vw solid #97a3bc; background: #182238; padding: 1vw 2vw; margin: 0 0.8vw 0.8vw 0; }
 button.go { background: #ffd23f; color: #14203a; border-color: #ffd23f; font-weight: bold; }
 button:focus, input:focus { outline: 0.6vw solid #8fb2ff; outline-offset: 0.3vw; }
-input { width: 34vw; font-size: 4vw; letter-spacing: 0.4vw; text-align: center; }
+input { -webkit-align-self: center; align-self: center; width: 34vw; font-size: 4vw; letter-spacing: 0.4vw; text-align: center; }
 .warn { color: #ff8a80; }
 .ok { color: #6fd3a0; }
 
