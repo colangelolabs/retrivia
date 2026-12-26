@@ -140,6 +140,8 @@ host can play too.
   `src/lib/game.ts`).
 - **After a miss**, or when the time to answer runs out, the buzzers open again for everyone who has
   not yet had a go.
+- **Every buzzer's state** (ready, buzzed first, too late, missed, not connected) is worked out on the
+  host's device and shown under each name on the TV and the phones.
 - **Getting in.** The database checks the code and hands out a Realtime channel name nobody can
   guess. A code works until the host ends the game or for 12 hours, 20 wrong codes from one network
   stop it for ten minutes, and the host can lock the game. Removing a player moves the game to a new

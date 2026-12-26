@@ -51,7 +51,7 @@ describe('who buzzed first', () => {
   });
   it('does not displace an announced player when an earlier press arrives late', () => {
     const g = buzzed(['ann']);
-    expect(tap(g, 'ben', 1, OPEN - 50, SETTLED + 300)).toBe(g);
+    expect(tap(g, 'ben', 1, OPEN - 50, SETTLED + 300)).toMatchObject({ up: 'ann', taps: [] });
   });
   it('ignores presses before the buzzers open, for another question, twice, or from a stranger', () => {
     const g = asked();
@@ -64,6 +64,23 @@ describe('who buzzed first', () => {
   it('limits how far back a phone can date its press', () => {
     expect(tap(asked(), 'ann', 1, 0, OPEN + 10_000).taps[0].at).toBe(OPEN + 8000);
     expect(tap(asked(), 'ann', 1, Infinity, OPEN + 10).taps).toHaveLength(0);
+  });
+});
+
+describe('what each buzzer is doing', () => {
+  const shown = (g: Game, away: string[] = []) => viewOf(g, away).buzzers;
+  it('tells the first press from the ones behind it, before and after it is announced', () => {
+    expect(shown(tap(asked(), 'ben', 1, OPEN, OPEN))).toEqual({ ann: 'ready', ben: 'buzzed', cat: 'ready', dan: 'ready' });
+    const g = tap(buzzed(['ann', 'ben']), 'cat', 1, SETTLED + 100, SETTLED + 100);
+    expect(shown(g, ['dan'])).toEqual({ ann: 'first', ben: 'beaten', cat: 'beaten', dan: 'away' });
+  });
+  it('makes everyone but whoever missed ready again', () => {
+    expect(shown(endGo(buzzed(['ann', 'ben']), 'wrong', SETTLED))).toEqual({ ann: 'wrong', ben: 'ready', cat: 'ready', dan: 'ready' });
+  });
+  it('keeps the marks on the board, and starts the next question clean', () => {
+    const board = judge(reveal(buzzed(['ann', 'ben'])), 'right');
+    expect(shown(board)).toMatchObject({ ann: 'right', cat: 'idle' });
+    expect(shown(pick(board, 'History', 1, SETTLED))).toMatchObject({ ann: 'ready', ben: 'ready' });
   });
 });
 

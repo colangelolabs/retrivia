@@ -12,7 +12,7 @@
   var STALE = 11000;
 
   var seat = null; // { code, channel, seat, player }
-  var view = null, newest = 0, heardAt = 0, live = false, offset = 0, samples = [];
+  var view = null, newest = 0, heardAt = 0, live = false, offset = 0, samples = [], atLeast = -Infinity;
   var line = null; // the connection
   var drawn = '', notice = '', checking = false;
   var audio = null, playing = null, sounds = {}, pictures = {}, played = '';
@@ -96,17 +96,21 @@
     };
   }
   function ping() { if (line && seat) line.send({ t: 'ping', id: seat.player, c: now(), tv: true }); }
-  function sync() { samples = []; for (var i = 0; i < 6; i++) setTimeout(ping, i * 250); }
+  function sync() { samples = []; atLeast = -Infinity; for (var i = 0; i < 6; i++) setTimeout(ping, i * 250); }
 
   function receive(m) {
     if (!m || !seat) return;
     if (m.t === 'pong' && m.id === seat.player) {
       var rtt = now() - m.c;
+      if (rtt < 0 || rtt > 1500) return; // too rough to use
       samples.push({ rtt: rtt, offset: m.h - m.c - rtt / 2 });
       if (samples.length > 8) samples.shift();
       offset = samples.reduce(function (a, b) { return b.rtt < a.rtt ? b : a; }).offset;
     } else if (m.t === 'view' && m.n > newest) {
       newest = m.n; heardAt = now(); live = true; view = m.view;
+      // A view cannot arrive before it was sent, which will do for a clock until a reading comes back.
+      atLeast = Math.max(atLeast, m.n - now());
+      if (!samples.length) { offset = atLeast; ping(); }
       draw();
     } else if (m.t === 'moved') check();
   }
@@ -207,9 +211,15 @@
 
   function nameOf(id) { for (var i = 0; i < view.players.length; i++) if (view.players[i].id === id) return view.players[i].name; return ''; }
   function ranked() { return view.players.slice().sort(function (a, b) { return b.score - a.score; }); }
-  function scores(on) {
-    var ul = el('ul', 'scores');
-    ranked().forEach(function (p) { add(ul, add(el('li', p.id === on ? 'on' : view.phase === 'ask' && view.marks[p.id] ? 'out' : '', p.name), el('b', '', p.score))); });
+  // The same words as BUZZER_WORDS in src/lib/game.ts. Each state is also a class on the player's card.
+  var STATES = { ready: 'Ready', buzzed: 'Buzzed', first: 'Buzzed first', beaten: 'Too late', right: 'Right', wrong: 'Missed', late: 'Out of time', away: 'Not connected', idle: '' };
+  /** Everyone's name, score and buzzer. The order only changes with the scores, so a card stays put while they buzz. */
+  function scores(picker) {
+    var ul = el('ul', 'scores' + (view.players.length > 6 ? ' many' : ''));
+    ranked().forEach(function (p) {
+      var state = (view.buzzers || {})[p.id] || 'idle';
+      add(ul, add(el('li', state + (p.id === picker ? ' picker' : '')), el('span', 'name', p.name), el('b', '', p.score), el('span', 'state', STATES[state] || (p.id === picker ? 'Choosing' : ''))));
+    });
     return ul;
   }
   function board() {
@@ -259,10 +269,10 @@
   function draw() {
     if (!view) return;
     var v = view, waiting = v.phase === 'ask' && hostNow() < v.showAt;
-    var state = JSON.stringify([v.phase, v.players, v.picker, v.board, v.asked, v.up, v.marks, waiting, v.answer && 1, live]);
+    var state = JSON.stringify([v.phase, v.players, v.picker, v.board, v.asked, v.up, v.marks, v.buzzers, waiting, v.answer && 1, live]);
     if (state !== drawn) {
       drawn = state;
-      var main = el('div', 'main'), foot = scores(v.phase === 'pick' ? v.picker : v.up);
+      var main = el('div', 'main'), foot = scores(v.phase === 'pick' ? v.picker : null);
       if (v.phase === 'lobby') {
         add(main, el('p', 'big', 'Join on your phone at ' + location.host), el('p', 'huge', seat.code), el('p', 'muted', v.players.length ? 'In so far:' : 'Nobody is in yet.'));
       } else if (v.phase === 'pick') {
@@ -278,7 +288,7 @@
       } else if (v.phase === 'ask') {
         add(main, questionBlock(!!v.up));
         if (v.up) add(main, add(el('p', 'up', nameOf(v.up)), v.dueAt ? el('span', 'clock', '') : null));
-        else add(main, v.question.sound ? el('p', 'tune', soundReady() ? '' : 'The sound is off on this TV') : null, el('p', 'muted', Object.keys(v.marks).length ? 'Buzzers are open again' : 'Buzz when you know it'));
+        else add(main, v.question.sound ? el('p', 'tune', soundReady() ? '' : 'The sound is off on this TV') : null, el('p', 'muted', v.players.every(function (p) { return v.marks[p.id]; }) ? 'Nobody is left to buzz' : Object.keys(v.marks).length ? 'Buzzers are open again' : 'Buzz when you know it'));
       } else if (v.phase === 'judge') {
         add(main, questionBlock(true), answerBlock(), el('p', 'big', 'Was ' + nameOf(v.up) + ' right?'));
       } else {
@@ -295,7 +305,7 @@
 
     // Plays when the question opens and each time the host asks again, and stops when someone buzzes.
     if (v.phase === 'ask' && !v.up && v.question.sound && !waiting) {
-      var key = v.asked + ':' + v.plays;
+      var key = v.showAt + ':' + v.plays;
       if (played !== key && soundReady()) { played = key; play(v.question.sound, function (err) { say(err ? 'The sound did not play. The game master can press Play it again.' : 'Now playing'); }); }
     } else stopSound();
   }
@@ -334,7 +344,7 @@
   }
 
   setInterval(function () { draw(); }, 100);
-  setInterval(ping, 25000);
+  setInterval(ping, 10000);
   setInterval(function () {
     if (seat && now() - heardAt > STALE) { live = false; heardAt = now(); check(); }
   }, 1000);

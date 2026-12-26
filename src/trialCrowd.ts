@@ -2,12 +2,12 @@
 import { createClient } from '@supabase/supabase-js';
 import { judge, newGame, pick, reveal, start } from './lib/game';
 import { guestRoom, hostRoom, type GuestRoom, type GuestState, type HostState } from './lib/gameRoom';
-import { supabaseGames } from './lib/gameServer';
+import { socketTo, supabaseGames } from './lib/gameServer';
 import { SAMPLE_QUESTIONS } from './lib/samplePack';
 import { project } from './lib/store';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const connection = () => supabaseGames(createClient(project!.url, project!.key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: `t${Math.random()}` } })).open;
+const connection = () => supabaseGames(createClient(project!.url, project!.key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: `t${Math.random()}` } }), socketTo(project!)).open;
 interface Bot { id: string; room: GuestRoom; state: GuestState | null; pressed: number }
 
 function bots(channel: string, n: number): Bot[] {
