@@ -117,10 +117,12 @@ export default function GameSetup({ again, used, onReady, onBack, report }: { ag
   const take = (id: string) => Math.min(settings.mix[id] ?? 0, left[id] ?? settings.mix[id] ?? 0);
   const total = chosen.reduce((n, id) => n + take(id), 0);
   const titleOf = (id: string) => (id === REGULAR ? 'Regular questions' : id === CLOSEST ? 'Closest guess' : id === TUNES ? TUNES_TITLE : sources?.find((s) => s.id === id)?.title ?? '');
-  const change = (id: string, by: number) => {
+  const change = (id: string, by: number, button: Element) => {
     const next = Math.max(0, Math.min((settings.mix[id] ?? 0) + by, left[id] ?? MOST, (settings.mix[id] ?? 0) + MOST - total));
     const { [id]: _, ...rest } = settings.mix;
     set({ mix: next ? { ...settings.mix, [id]: next } : rest });
+    // The button for the songs takes room from the list, which could push this row out of sight.
+    if (id === TUNES) requestAnimationFrame(() => button.scrollIntoView({ block: 'nearest' }));
   };
   const fillable = (id: string) => sources?.find((s) => s.id === id && s.fill);
   const offered = [...(sources ?? []).filter((s) => s.kind === 'pack').map((s) => s.id), REGULAR, ...(ready[CLOSEST].length || settings.mix[CLOSEST] ? [CLOSEST] : []), TUNES];
@@ -161,9 +163,9 @@ export default function GameSetup({ again, used, onReady, onBack, report }: { ag
                 {sources !== null && rows.map((id) => (
                   <div key={id} className="mixrow">
                     <span><b>{titleOf(id)}</b><small>{left[id] === undefined ? '' : `${left[id].toLocaleString()} to draw from`}</small></span>
-                    <button type="button" className="btn quiet" aria-label={`Fewer from ${titleOf(id)}`} disabled={!settings.mix[id]} onClick={() => change(id, -STEP)}>−</button>
+                    <button type="button" className="btn quiet" aria-label={`Fewer from ${titleOf(id)}`} disabled={!settings.mix[id]} onClick={(e) => change(id, -STEP, e.currentTarget)}>−</button>
                     <output>{take(id)}</output>
-                    <button type="button" className="btn quiet" aria-label={`More from ${titleOf(id)}`} disabled={total >= MOST || left[id] === 0 || (!settings.mix[id] && chosen.length >= MAX_SOURCES)} onClick={() => change(id, STEP)}>+</button>
+                    <button type="button" className="btn quiet" aria-label={`More from ${titleOf(id)}`} disabled={total >= MOST || left[id] === 0 || (!settings.mix[id] && chosen.length >= MAX_SOURCES)} onClick={(e) => change(id, STEP, e.currentTarget)}>+</button>
                     {fillable(id) && <label className="link">{fillable(id)!.size ? 'Replace its questions from a file' : 'Load its questions from a file'}<input type="file" accept=".json,application/json" disabled={filling !== ''} onChange={(e) => { const f = e.target.files?.[0]; if (f) void fill(fillable(id)!, f); e.target.value = ''; }} /></label>}
                   </div>
                 ))}
