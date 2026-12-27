@@ -13,7 +13,7 @@ const HUB_DESCRIPTION = 'Short trivia quizzes to play in your browser, with no a
  * Whether anyone can make an account. Turning it on makes the end of a quiz offer to keep the missed questions,
  * and changes what the pages say about accounts. Run supabase/seed/quizzes.sql before that.
  */
-export const SIGN_UPS_OPEN = false;
+export const SIGN_UPS_OPEN: boolean = true;
 
 const LETTERS = 'ABCD';
 

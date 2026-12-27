@@ -55,6 +55,9 @@ export interface AppData {
   report: (e: unknown) => void;
 }
 
+/** Preview copy only: stands in for signing up, and collects nothing. */
+const pretend = { signedUp: false };
+
 export default function App() {
   const [view, setView] = useState<View>(currentView);
   const [page, setPage] = useState(currentPage);
@@ -76,7 +79,7 @@ export default function App() {
   /** Adds the questions missed in a public quiz to the reviews of whoever has just signed in. If that fails, they keep waiting. */
   const keepWaiting = useCallback(async () => {
     const keys = waitingQuestions();
-    if (!keys.length) return '';
+    if (!keys.length || !pretend.signedUp) return '';
     try {
       const n = await store.keepQuestions(keys);
       forgetQuestions();
@@ -163,6 +166,20 @@ export default function App() {
         <main className="stack">{page === 'credits' ? <Credits /> : <Privacy />}<a className="btn quiet" href="#review">Back</a></main>
       ) : !loaded ? (
         <p className="empty">Loading your cards…</p>
+      ) : waiting.length ? (
+        <>
+          <form className="panel" onSubmit={(e) => { e.preventDefault(); pretend.signedUp = true; void reload(); }}>
+            <h2>{waiting.length === 1 ? 'Keep the one you missed' : `Keep the ${waiting.length} you missed`}</h2>
+            <p>Type your email address and we will send you a link that signs you in. If you are new, it makes your account too. Open it in this browser, because that is where your questions are waiting.</p>
+            <label htmlFor="email">Email<input type="text" id="email" value="you@example.com" readOnly /></label>
+            <div className="row">
+              <button className="btn primary" type="submit">Pretend to sign up</button>
+              <button className="btn quiet" type="button" onClick={() => { forgetQuestions(); setWaiting([]); }}>No thanks</button>
+            </div>
+            <p className="credit">This is a test copy. The address is made up, and nothing is sent or collected.</p>
+          </form>
+          <GameDoor mayStart={false} />
+        </>
       ) : signedOut ? (
         <>
           {!waiting.length && <GameDoor mayStart={false} />}
