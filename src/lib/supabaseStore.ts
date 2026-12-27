@@ -60,6 +60,10 @@ export function createSupabaseStore(url: string, anonKey: string): Store {
       return { id: u.id, email: u.email ?? null, username: profile?.username ?? null };
     },
 
+    async accessToken() {
+      return (await sb.auth.getSession()).data.session?.access_token ?? null;
+    },
+
     onAuthChange(fn) {
       const { data } = sb.auth.onAuthStateChange((event) => {
         // Supabase asks that nothing awaits its client inside this callback, so defer.
@@ -205,9 +209,9 @@ export function createSupabaseStore(url: string, anonKey: string): Store {
     },
 
     async packs() {
-      // Every question in a library deck has the same subject, so one of them gives the pack's.
+      // A few library decks mix subjects; those are filed under the first by name.
       const { data, error } = await sb.from('decks').select('id, title, cards(count), first:cards(subject)')
-        .eq('is_library', true).eq('is_public', true).order('title').limit(1, { referencedTable: 'first' });
+        .eq('is_library', true).eq('is_public', true).order('title').order('subject', { referencedTable: 'first' }).limit(1, { referencedTable: 'first' });
       fail(error);
       return (data ?? []).map((r: Row): Pack => ({ id: r.id, title: r.title, subject: r.first?.[0]?.subject ?? 'general', questions: r.cards?.[0]?.count ?? 0 }));
     },

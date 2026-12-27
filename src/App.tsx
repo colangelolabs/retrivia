@@ -1,10 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Logo } from './Logo';
+import { useFit } from './lib/phone';
 import { LEARNED_DAYS, buildQueue, streakOf } from './lib/srs';
 import { store } from './lib/store';
 import type { Card, Deck, Progress, User } from './lib/types';
 import Add from './views/Add';
 import Community from './views/Community';
 import Decks from './views/Decks';
+import GameDoor from './views/GameDoor';
+import GameFrame, { FrontBar } from './views/GameFrame';
+import GameHost from './views/GameHost';
+import GameJoin from './views/GameJoin';
 import Packs from './views/Packs';
 import Play from './views/Play';
 import Privacy from './views/Privacy';
@@ -24,6 +30,12 @@ type Page = (typeof PAGES)[number];
 function currentPage(): Page | null {
   const h = window.location.hash.slice(1);
   return PAGES.find((p) => p === h) ?? null;
+}
+
+/** A hosted game has its own screens: "#game" runs one, "#join" or "#join-<code>" joins one. */
+function currentGame(): { hosting: boolean; code: string } | null {
+  const m = /^#(game|join)(?:-([A-Za-z0-9]+))?$/.exec(window.location.hash);
+  return m && { hosting: m[1] === 'game', code: (m[2] ?? '').toUpperCase() };
 }
 
 function currentView(): View {
@@ -48,6 +60,7 @@ export interface AppData {
 export default function App() {
   const [view, setView] = useState<View>(currentView);
   const [page, setPage] = useState(currentPage);
+  const [game, setGame] = useState(currentGame);
   const [user, setUser] = useState<User | null>(null);
   const [decks, setDecks] = useState<Deck[]>([]);
   const [cards, setCards] = useState<Card[]>([]);
@@ -87,7 +100,7 @@ export default function App() {
   }, [reload]);
 
   useEffect(() => {
-    const onHash = () => { setView(currentView()); setPage(currentPage()); };
+    const onHash = () => { setView(currentView()); setPage(currentPage()); setGame(currentGame()); };
     window.addEventListener('hashchange', onHash);
     const tick = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => { window.removeEventListener('hashchange', onHash); window.clearInterval(tick); };
@@ -104,10 +117,21 @@ export default function App() {
   const tab = view === 'packs' ? 'decks' : view;
   const signedOut = store.mode === 'cloud' && loaded && !user;
 
+  const { zoom } = useFit();
+
+  if (game) {
+    return (
+      <GameFrame>
+        {error && <p className="notice warn" role="alert">{error}</p>}
+        {!game.hosting ? <GameJoin key={game.code} code={game.code} /> : !loaded ? <p className="empty">Loading…</p> : signedOut ? <><FrontBar /><main className="screen fill"><SignIn report={report} /></main></> : <GameHost report={report} />}
+      </GameFrame>
+    );
+  }
+
   return (
-    <div className="wrap">
+    <div className="wrap" style={{ zoom }}>
       <header className="top">
-        <h1 className="brand">Re<span>trivia</span></h1>
+        <h1 className="brand"><Logo /></h1>
         {!signedOut && (
           <nav aria-label="Sections">
             {TABS.map((v) => (
@@ -124,7 +148,10 @@ export default function App() {
       ) : !loaded ? (
         <p className="empty">Loading your cards…</p>
       ) : signedOut ? (
-        <SignIn report={report} />
+        <>
+          <GameDoor mayStart={false} />
+          <SignIn report={report} />
+        </>
       ) : (
         <>
           <section className="stats" aria-label="Your deck">
@@ -137,6 +164,7 @@ export default function App() {
             <p className="notice">Cards are saved in this browser only. Connect a Supabase project to get accounts and shared decks.</p>
           )}
           {view === 'review' && <Review data={data} queue={queue} waitingNew={waitingNew} now={now} />}
+          {view === 'review' && <GameDoor mayStart />}
           {view === 'play' && <Play data={data} />}
           {view === 'add' && <Add data={data} />}
           {tab === 'decks' && (
