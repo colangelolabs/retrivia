@@ -39,7 +39,6 @@ export interface Card {
 /** Where one user is on the review schedule for one card. Times are epoch milliseconds. */
 export interface Progress {
   card_id: string;
-  deck_id: string | null;
   due: number;
   interval: number; // days until the next review; 0 while a card is new or being relearned
   ease: number;
@@ -109,6 +108,8 @@ export interface Store {
   reviewDays(): Promise<Record<string, number>>;
   publicDecks(search: string): Promise<Deck[]>;
   packs(): Promise<Pack[]>;
+  /** The deck of every question this user has reviewed, keyed by question id. */
+  reviewedDecks(): Promise<Map<string, string>>;
   subscribe(deckId: string): Promise<void>;
   unsubscribe(deckId: string): Promise<void>;
   reportDeck(deckId: string, reason: string): Promise<void>;

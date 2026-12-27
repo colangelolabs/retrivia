@@ -7,11 +7,11 @@ export const MASTERED_PERCENT = 90;
 /** How far one user is through a pack, in questions. `started` includes the learned ones. */
 export interface PackProgress { started: number; learned: number; toMaster: number; mastered: boolean }
 
-/** Progress in each pack, keyed by pack id. It counts every reviewed question, including ones saved singly or in a pack no longer studied. */
-export function packProgress(packs: Pack[], progress: Progress[]): Map<string, PackProgress> {
+/** Progress in each pack, keyed by pack id. `deckOf` names the deck of each reviewed question. It counts every reviewed question, including ones saved singly or in a pack no longer studied. */
+export function packProgress(packs: Pack[], progress: Progress[], deckOf: Map<string, string>): Map<string, PackProgress> {
   const sums = new Map(packs.map((p) => [p.id, { started: 0, learned: 0 }]));
   for (const p of progress) {
-    const s = p.deck_id ? sums.get(p.deck_id) : undefined;
+    const s = sums.get(deckOf.get(p.card_id) ?? '');
     if (!s) continue;
     s.started += 1;
     if (p.interval >= LEARNED_DAYS) s.learned += 1;

@@ -31,7 +31,6 @@ export function createSupabaseStore(url: string, anonKey: string): Store {
 
   const toProgress = (r: Row): Progress => ({
     card_id: r.card_id,
-    deck_id: r.cards?.deck_id ?? null,
     due: Date.parse(r.due),
     interval: r.interval_days,
     ease: r.ease,
@@ -165,7 +164,7 @@ export function createSupabaseStore(url: string, anonKey: string): Store {
     async listProgress() {
       const all: Progress[] = [];
       for (let from = 0; ; from += 1000) {
-        const { data, error } = await sb.from('card_progress').select('*, cards(deck_id)').order('card_id').range(from, from + 999);
+        const { data, error } = await sb.from('card_progress').select('*').order('card_id').range(from, from + 999);
         fail(error);
         all.push(...(data ?? []).map(toProgress));
         if (!data || data.length < 1000) return all;
@@ -214,6 +213,16 @@ export function createSupabaseStore(url: string, anonKey: string): Store {
         .eq('is_library', true).eq('is_public', true).order('title').order('subject', { referencedTable: 'first' }).limit(1, { referencedTable: 'first' });
       fail(error);
       return (data ?? []).map((r: Row): Pack => ({ id: r.id, title: r.title, subject: r.first?.[0]?.subject ?? 'general', questions: r.cards?.[0]?.count ?? 0 }));
+    },
+
+    async reviewedDecks() {
+      const all = new Map<string, string>();
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await sb.from('card_progress').select('card_id, cards(deck_id)').order('card_id').range(from, from + 999);
+        fail(error);
+        for (const r of (data ?? []) as Row[]) if (r.cards) all.set(r.card_id, r.cards.deck_id);
+        if (!data || data.length < 1000) return all;
+      }
     },
 
     async subscribe(deckId) {
