@@ -41,13 +41,13 @@ function PackItem({ pack, progress, studying, data }: { pack: Pack; progress: Pa
 export default function Packs({ data }: { data: AppData }) {
   const [packs, setPacks] = useState<Pack[] | null>(null);
   const [deckOf, setDeckOf] = useState(new Map<string, string>());
+  const [failed, setFailed] = useState(false);
   const [subject, setSubject] = useState('');
   const cloud = store.mode === 'cloud';
-  const { report } = data;
 
   useEffect(() => {
-    if (cloud) Promise.all([store.packs(), store.reviewedDecks()]).then(([p, d]) => { setPacks(p); setDeckOf(d); }).catch(report);
-  }, [cloud, report]);
+    if (cloud) Promise.all([store.packs(), store.reviewedDecks()]).then(([p, d]) => { setPacks(p); setDeckOf(d); }).catch(() => setFailed(true));
+  }, [cloud]);
   const progress = useMemo(() => packProgress(packs ?? [], Object.values(data.progress), deckOf), [packs, data.progress, deckOf]);
 
   if (!cloud) {
@@ -70,7 +70,8 @@ export default function Packs({ data }: { data: AppData }) {
         <h2>Packs</h2>
         <p>Pick a theme and its questions join your reviews, up to {NEW_PER_DAY} new ones a day. A question is learned once its reviews are a month or more apart. A pack is mastered at {MASTERED_PERCENT}% learned, and slips back if you forget.</p>
       </section>
-      {packs === null && <p className="empty">Loading packs…</p>}
+      {/* Said here, because the app's own notice would follow the player into a game they host next. */}
+      {packs === null && (failed ? <p className="notice warn" role="alert">The packs could not be loaded. Reload the page to try again.</p> : <p className="empty">Loading packs…</p>)}
       {mine.length > 0 && (
         <section className="stack tight" aria-label="Packs you are studying">
           <p className="notice">Studying now</p>
