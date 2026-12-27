@@ -9,7 +9,7 @@
   padding: 12px max(16px, calc(50% - 304px)) 14px;
   color-scheme: dark; color: var(--ink); letter-spacing: -0.01em;
   --bg: #0b0a0d; --surface: #1b1a20; --ink: #f6f5f3; --muted: #a5a2ad; --line: #302e37; --mark: #f6f5f3; --mark-ink: #100c0b;
-  --again: #ff9d94; --hard: #ffc93d; --good: #4be08a; --easy: #7cc8ff;
+  --fill: #34323b; --again: #ff9d94; --hard: #ffc93d; --good: #4be08a; --easy: #7cc8ff;
   --display: Geist, "Segoe UI", system-ui, sans-serif; --body: var(--display); --mono: var(--display);
   font-family: var(--body); font-weight: 500;
 }
@@ -156,6 +156,7 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
   .mine .halo { opacity: 0 !important; }
   .playing:has(.mine) .barbtn { background: rgba(16, 12, 11, 0.14); }
   .mine, .playing:has(.mine) .top { --ink: #140d0b; --muted: #140d0b; color: #140d0b; }
+  .mine ~ .board { --ink: #140d0b; --muted: #140d0b; --good: #140d0b; --again: #140d0b; color: #140d0b; }
 }
 
 /* The question's tile turns over while everyone waits for it to open. */
