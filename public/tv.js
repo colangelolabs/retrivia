@@ -420,7 +420,7 @@
         if (v.answer) add(main, answerBlock());
         var got = v.players.filter(function (p) { return v.marks[p.id] === 'right' && p.id === v.picker; })[0];
         if (v.asked === v.total) add(main, el('p', 'big', 'That was the last question.'));
-        else add(main, el('p', 'big', (got ? got.name + (v.question.unit ? ' was closest, and' : ' got it, and') : nameOf(v.picker)) + (got ? ' chooses next' : ' chooses')), board());
+        else add(main, el('p', 'big', (got ? got.name + (!v.question.unit ? ' got it, and' : gotIt().length > 1 ? ' tied, and' : ' was closest, and') : nameOf(v.picker)) + (got ? ' chooses next' : ' chooses')), board());
       } else if (v.phase === 'ask' && waiting) {
         add(main, el('p', 'tag', v.question.row + ' · ' + v.question.level * 100), el('p', 'big', v.question.picture ? 'Get ready: a picture' : v.question.sound ? 'Get ready to listen' : v.question.unit ? 'Get ready to guess a number' : 'Get ready'));
         // Fetched while everyone waits, so it is there when the question opens.
