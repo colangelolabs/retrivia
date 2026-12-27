@@ -164,7 +164,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPi
     // A click with no press before it comes from a keyboard or a screen reader.
     return (
       <div className="buzzer">
-        <p className="line" role="status">{line}<small>{more}</small></p>
+        <p className="line" role="status">{line}{view.up && seconds ? <span className="left">{seconds}</span> : null}<small>{more}</small></p>
         <button type="button" className={`push ${look}`} aria-label={canPress ? 'Buzz' : String(word)} aria-disabled={!open || !canPress}
           onPointerDown={() => { handled.current = true; if (canPress) press(); }} onClick={() => { if (!handled.current && canPress) press(); handled.current = false; }}>
           <i className="halo" /><i className="rim" /><i className="led" /><i className="well" /><i className="side" /><i className="cap" /><i className="flash" /><span className={`say${typeof word === 'number' ? ' seconds' : ''}`}>{word}</span>

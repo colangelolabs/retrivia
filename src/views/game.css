@@ -75,8 +75,10 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .playing .heard.wrong { color: var(--again); }
 /* With the keyboard open there is room for the question and what is being typed. */
 .keys .gmbar { gap: 8px; padding: 10px; }
-.playing.keys:has(.guess) .gmbar, .keys .chiprow, .keys .screen:has(.gmbar form) .push, .keys .outcome .badge { display: none; }
-.playing.keys .screen:has(.gmbar form) .buzzer { flex: none; container-type: normal; min-height: 0; }
+.playing.keys:has(.guess) .gmbar, .keys .chiprow, .keys .screen:has(.gmbar form) .push, .snug .screen:has(.gmbar .heard) .push, .keys .outcome .badge, .line .left { display: none; }
+/* Without the button, the line above it counts down. */
+.playing.keys .screen:has(.gmbar form) .left, .playing.snug .screen:has(.gmbar .heard) .left { display: inline; margin-left: 8px; }
+.playing.keys .screen:has(.gmbar form) .buzzer, .playing.snug .screen:has(.gmbar .heard) .buzzer { flex: none; container-type: normal; min-height: 0; }
 .keys .screen:has(.gmbar form) .line small { display: none; }
 
 /* What is played. The question gives way first, and scrolls in its own box when it is very long; the buzzer takes the room that is left. */
@@ -230,6 +232,7 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .wide .in-ask > .ask, .wide .in-ask > .buzzer, .wide .in-ask > .guess { flex: 1 1 0; min-width: 0; min-height: 0; }
 .wide .gmbar { flex-direction: row; align-items: center; padding: 8px; }
 .wide .gmbar > * { flex: 1; }
+.playing.wide .question.long { font-size: 18px; }
 .wide .outcome { flex-direction: row; flex-wrap: wrap; }
 
 .snug .outcome .badge { width: 84px; height: 84px; margin-bottom: 8px; }
