@@ -126,7 +126,7 @@ export default function App() {
   return (
     <div className="wrap" style={{ zoom }}>
       <header className="top">
-        <h1 className="brand">Re<span>trivia</span></h1>
+        <h1 className="brand"><Logo /></h1>
         {!signedOut && view !== 'review' && (
           <nav aria-label="Sections">
             {VIEWS.map((v) => (
