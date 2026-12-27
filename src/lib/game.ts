@@ -69,6 +69,8 @@ interface Shared {
   beaten: string[];
   /** How many times the sound has been asked for. */
   plays: number;
+  /** Whether the TV leaves out the game's own sounds. A question's sound still plays. */
+  quiet: boolean;
 }
 
 export interface Game extends Shared {
@@ -133,7 +135,7 @@ export function newGame(title: string, questions: Question[], rules: Pick<Game, 
   return {
     title, ...rules, phase: 'lobby', players: players.map((p) => ({ ...p, score: 0 })), picker: null, chooser: null,
     board: questions, rows: [...new Set(questions.map((q) => q.row))], asked: 0, question: null,
-    turn, showAt: 0, openAt: 0, boardAt: 0, up: null, dueAt: null, marks: {}, beaten: [], plays: 0, taps: [], settleAt: null, guesses: {},
+    turn, showAt: 0, openAt: 0, boardAt: 0, up: null, dueAt: null, marks: {}, beaten: [], plays: 0, quiet: false, taps: [], settleAt: null, guesses: {},
   };
 }
 
@@ -271,6 +273,8 @@ export function setMark(g: Game, id: string, mark: Mark): Game {
 }
 
 export const playSound = (g: Game): Game => (g.question?.sound ? { ...g, plays: g.plays + 1 } : g);
+
+export const hush = (g: Game, quiet: boolean): Game => ({ ...g, quiet });
 
 export const finish = (g: Game): Game => ({ ...g, phase: 'over', up: null });
 /** The final scores were shown too soon. */

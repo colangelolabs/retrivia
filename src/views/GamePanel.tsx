@@ -46,10 +46,36 @@ function Picture({ seat, picture, alt }: { seat: Seat; picture: string; alt: str
   return src ? <img className="gamepicture" src={src} alt={alt} /> : null;
 }
 
+const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** A score that counts up or down to where it is now. */
+function Count({ to }: { to: number }) {
+  const [shown, setShown] = useState(to);
+  const from = useRef(to);
+  useEffect(() => {
+    const start = from.current;
+    if (start === to) return;
+    if (still()) { from.current = to; setShown(to); return; }
+    const at = Date.now();
+    const t = window.setInterval(() => {
+      const part = Math.min(1, (Date.now() - at) / 700);
+      from.current = part < 1 ? Math.round((start + (to - start) * (1 - (1 - part) ** 3)) / 10) * 10 : to;
+      setShown(from.current);
+      if (part === 1) window.clearInterval(t);
+    }, 50);
+    return () => window.clearInterval(t);
+  }, [to]);
+  return <>{shown}</>;
+}
+
+/** Sparks in every player's color, for whoever won the game. */
+function Burst() {
+  return <div className="burst" aria-hidden="true">{Array.from({ length: 28 }, (_, i) => <i key={i} style={{ '--c': PLAYER_COLORS[i % PLAYER_COLORS.length], '--x': `${Math.cos(i * 2.4) * (70 + (i * 37) % 110)}px`, '--y': `${Math.sin(i * 2.4) * (60 + (i * 37) % 110)}px`, '--r': `${i * 67}deg` } as CSSProperties} />)}</div>;
+}
+
 /** My own points, for the top of the screen, because the list of everyone's is not always there. */
 export function MyScore({ view, me }: { view: View; me: string | null }) {
   const player = view.players.find((p) => p.id === me);
-  return player && view.phase !== 'lobby' ? <span className="myscore" aria-label={`Your points: ${player.score}`}><i className="dot" style={inColor(view, me)} />{player.score}</span> : null;
+  return player && view.phase !== 'lobby' ? <span className="myscore" aria-label={`Your points: ${player.score}`}><i className="dot" style={inColor(view, me)} /><Count to={player.score} /></span> : null;
 }
 
 /** Everyone, best first, in two columns when there are many. `children` adds a button or two for each. */
@@ -64,7 +90,7 @@ export function PlayerList({ view, me }: { view: View; me: string | null }) {
           <i className="dot" style={inColor(view, p.id)} />
           <span className="name">{p.id !== me ? p.name : two ? 'You' : `${p.name} (you)`}</span>
           <span className={`state ${view.buzzers[p.id]}`}>{two && view.buzzers[p.id] === 'first' ? 'First' : wordFor(view, p.id)}</span>
-          <span className="n">{p.score}</span>
+          <span className="n"><Count to={p.score} /></span>
         </li>
       ))}
     </ol>
@@ -182,7 +208,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPi
       {!ending && q && (view.phase === 'ask' || view.phase === 'judge') && (
         <div key={view.asked} className="ask">
           <div className="chiprow"><span className="chip">{q.row}</span><span className="chip plain">{pointsFor(q.level)}</span><span className="count">{view.asked} / {view.total}</span></div>
-          {!shown && <p className="question">{q.picture ? 'Get ready: a picture' : q.sound ? 'Get ready to listen' : q.unit ? 'Get ready to guess a number' : 'Get ready'}</p>}
+          {!shown && <div className="tile"><i className="front">{pointsFor(q.level)}</i><p className="question">{q.picture ? 'Get ready: a picture' : q.sound ? 'Get ready to listen' : q.unit ? 'Get ready to guess a number' : 'Get ready'}</p></div>}
           {/* Loaded while everyone waits, so it is there when the question opens. */}
           {q.picture && <div className="pic" hidden={!shown}><Picture key={view.asked} seat={seat} picture={q.picture} alt={q.pictureAlt} /></div>}
           {shown && <p className={`question${q.text.length > 90 ? ' long' : ''}`}><QuestionWords text={q.text} /></p>}
@@ -215,6 +241,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPi
         </>
       )}
       {!ending && view.phase === 'pick' && view.asked === view.total && <p className="verdict">That was the last question</p>}
+      {view.phase === 'over' && won.length === 1 && <Burst />}
       {view.phase === 'over' && <p className="question">{won.length === 1 ? `${nameOf(won[0].id)} ${won[0].id === me ? 'win' : 'wins'}!` : won.length ? 'It’s a tie!' : 'The game is over.'}</p>}
     </section>
   );
