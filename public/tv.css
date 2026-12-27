@@ -51,8 +51,8 @@ input { -webkit-align-self: center; align-self: center; width: 34vw; margin: 2vw
 .guesses li { position: relative; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin-top: 0.4vw; padding: 0.3vw 1.4vw; border-radius: 1vw; font-size: 2.6vw; }
 .guesses .cap { -webkit-flex: none; flex: none; width: 1.8vw; height: 1.8vw; margin-right: 1vw; border-radius: 50%; }
 .guesses .name { -webkit-flex: 1; flex: 1; min-width: 0; font-weight: 700; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.guesses b { width: 30%; text-align: right; }
-.guesses .off { width: 27%; padding-left: 1.4vw; font-size: 2vw; opacity: 0.7; white-space: nowrap; }
+.guesses b { width: 27%; text-align: right; }
+.guesses .off { width: 31%; padding-left: 1.4vw; font-size: 2vw; opacity: 0.7; white-space: nowrap; }
 .guesses .plus { width: 6vw; text-align: right; font-weight: 700; }
 .guesses .won { background: #4be08a; color: #100c0b; }
 .guesses.many { width: 100%; }
@@ -88,7 +88,7 @@ td.none { opacity: 0.13; }
 .tick i { position: absolute; top: 0; right: 0; bottom: 0; left: 0; border: 0.35vw solid #100c0b; border-radius: 50%; opacity: 0; -webkit-animation: wave 1s 0.2s ease-out; animation: wave 1s 0.2s ease-out; }
 .tick i + i { -webkit-animation-delay: 0.42s; animation-delay: 0.42s; }
 .score .plus { display: inline-block; font-size: 9vw; font-weight: 700; letter-spacing: -0.06em; line-height: 1; vertical-align: middle; -webkit-animation: land 0.55s 0.34s cubic-bezier(0.2, 1.4, 0.4, 1) backwards; animation: land 0.55s 0.34s cubic-bezier(0.2, 1.4, 0.4, 1) backwards; }
-.score small { font-size: 3vw; letter-spacing: -0.03em; }
+.score small { padding-left: 1vw; font-size: 3vw; letter-spacing: -0.03em; }
 .verdict { font-size: 3vw; font-weight: 700; letter-spacing: -0.03em; }
 @-webkit-keyframes land { from { opacity: 0; -webkit-transform: scale(0.4); } }
 @keyframes land { from { opacity: 0; transform: scale(0.4); } }
