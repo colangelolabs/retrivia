@@ -156,6 +156,7 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
   .mine .halo { opacity: 0 !important; }
   .playing:has(.mine) .barbtn { background: rgba(16, 12, 11, 0.14); }
   .mine, .playing:has(.mine) .top { --ink: #140d0b; --muted: #140d0b; color: #140d0b; }
+  .mine ~ .board { --ink: #140d0b; --muted: #140d0b; --good: #140d0b; --again: #140d0b; color: #140d0b; }
 }
 
 /* The question's tile turns over while everyone waits for it to open. */
