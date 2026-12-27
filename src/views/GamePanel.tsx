@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { QuestionWords } from '../components/Question';
 import { pointsFor, wordFor, type View } from '../lib/game';
 import { games, type Seat } from '../lib/gameServer';
@@ -9,7 +9,7 @@ const EARLY_MS = 500;
 /** In the order people join. public/tv.css has the same ones as k0 to k11. */
 const PLAYER_COLORS = ['#ff7a5c', '#4fc3ff', '#c3ea5c', '#c99bff', '#ffc93d', '#3fe0ac', '#ff8fc4', '#8fa8ff', '#ff9f3f', '#6fe6ea', '#f2f0ea', '#e0b58a'];
 /** Sets --c to a player's color, for what is drawn in it. */
-const inColor = (view: View, id: string | null) => ({ '--c': PLAYER_COLORS[Math.max(0, view.players.findIndex((p) => p.id === id)) % PLAYER_COLORS.length] }) as CSSProperties;
+export const inColor = (view: View, id: string | null) => ({ '--c': PLAYER_COLORS[Math.max(0, view.players.findIndex((p) => p.id === id)) % PLAYER_COLORS.length] }) as CSSProperties;
 
 /** Keeps the screen on while a game is open, where the browser can. */
 export function useScreenOn() {
@@ -53,18 +53,17 @@ export function MyScore({ view, me }: { view: View; me: string | null }) {
 }
 
 /** Everyone, best first, in two columns when there are many. `children` adds a button or two for each. */
-export function PlayerList({ view, me, children }: { view: View; me: string | null; children?: (id: string) => ReactNode }) {
+export function PlayerList({ view, me }: { view: View; me: string | null }) {
   const ranked = [...view.players].sort((a, b) => b.score - a.score);
-  const two = !children && ranked.length > 3;
+  const two = ranked.length > 3;
   return (
-    <ol className={`board${children ? ' does-more' : two ? ' two' : ''}${view.phase === 'ask' ? ' asking' : ''}`} aria-label="Scores">
+    <ol className={`board${two ? ' two' : ''}${view.phase === 'ask' ? ' asking' : ''}`} aria-label="Scores">
       {ranked.map((p) => (
         <li key={p.id}>
           <span className="rank">{ranked.findIndex((o) => o.score === p.score) + 1}</span>
           <i className="dot" style={inColor(view, p.id)} />
           <span className="name">{p.id !== me ? p.name : two ? 'You' : `${p.name} (you)`}</span>
           <span className={`state ${view.buzzers[p.id]}`}>{two && view.buzzers[p.id] === 'first' ? 'First' : wordFor(view, p.id)}</span>
-          {children?.(p.id)}
           <span className="n">{p.score}</span>
         </li>
       ))}

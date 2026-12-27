@@ -215,7 +215,10 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .playing .board li { min-width: 0; min-height: 34px; padding: 4px 0; gap: 9px; }
 .board.two .name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .board.two:not(.asking) .state, .board.two.asking .n { display: none; }
-.does { display: flex; gap: 14px; }
+.who { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.who button { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 44px; padding: 4px 12px; border: 2px solid transparent; border-radius: 14px; background: #1f1d24; color: var(--ink); font: inherit; font-size: 16px; font-weight: 700; text-align: left; }
+.who button[aria-pressed="true"] { border-color: var(--ink); }
+.who .name { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 /* A phone held sideways: the buzzer beside the question. */
 .wide .top { min-height: 0; }
@@ -235,8 +238,6 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .snug .screen:has(.gmbar form) .push { --d: min(76cqw, 100cqh - 30px, 330px); }
 .keys .guess { gap: 6px; }
 .keys .guess .readout { display: none; }
-.playing .board.does-more { gap: 2px; }
-.board.does-more .state { display: none; }
 .guesses.two { display: grid; grid-template-columns: 1fr 1fr; }
 .guesses.two li { padding: 6px 8px; }
 .guesses.two small { display: none; }
