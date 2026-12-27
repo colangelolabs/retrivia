@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { QuestionWords } from '../components/Question';
-import { pointsFor, wordFor, type View } from '../lib/game';
+import { earned, pointsFor, wordFor, type View } from '../lib/game';
 import { games, type Seat } from '../lib/gameServer';
 import { useRoom } from './GameFrame';
 import { Guesses, GuessEntry, type Sent } from './GameGuess';
@@ -119,11 +119,12 @@ function together(ids: string[], me: string | null, nameOf: (id: string) => stri
  * whoever got it. The host's phone gets `onSkip`, which a tap anywhere here calls.
  */
 function Outcome({ view, me, nameOf, onSkip }: { view: View; me: string | null; nameOf: (id: string) => string; onSkip?: () => void }) {
-  const got = view.players.filter((p) => view.marks[p.id] === 'right').map((p) => p.id);
+  const got = view.players.filter((p) => earned(view.marks[p.id], 1)).map((p) => p.id);
   const mine = me !== null && got.includes(me);
-  const points = pointsFor(view.question?.level ?? 0);
+  const points = earned(view.marks[got[0]], view.question?.level ?? 0);
+  const half = view.marks[got[0]] === 'half';
   const names = together(got, me, nameOf);
-  const line = !got.length ? 'Nobody got it' : !view.question?.unit ? `${names} got it` : got.length > 1 ? `${names} tied` : `${names} ${mine ? 'were' : 'was'} closest`;
+  const line = !got.length ? 'Nobody got it' : !view.question?.unit ? `${names} got ${half ? 'half' : 'it'}` : got.length > 1 ? `${names} tied` : `${names} ${mine ? 'were' : 'was'} closest`;
   const only = view.players.find((p) => p.id === got[0]);
   return (
     <div className={`outcome${got.length ? ' won' : ''}`} style={inColor(view, mine ? me : got[0] ?? null)} role="status" onClick={onSkip}>
@@ -156,7 +157,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPi
   const shown = q !== null && now >= view.showAt;
   const open = now >= view.openAt;
   const won = view.players.filter((p) => view.players.every((o) => o.score <= p.score));
-  const got = view.players.filter((p) => view.marks[p.id] === 'right');
+  const got = view.players.filter((p) => earned(view.marks[p.id], 1));
   const mine = got.some((p) => p.id === me);
   /** While the question is open, whoever missed it last. */
   const missed = view.phase === 'ask' ? Object.keys(view.marks).at(-1) ?? null : null;
@@ -208,7 +209,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPi
       {!ending && q && (view.phase === 'ask' || view.phase === 'judge') && (
         <div key={view.asked} className="ask">
           <div className="chiprow"><span className="chip">{q.row}</span><span className="chip plain">{pointsFor(q.level)}</span><span className="count">{view.asked} / {view.total}</span></div>
-          {!shown && <div className="tile"><i className="front">{pointsFor(q.level)}</i><p className="question">{q.picture ? 'Get ready: a picture' : q.sound ? 'Get ready to listen' : q.unit ? 'Get ready to guess a number' : 'Get ready'}</p></div>}
+          {!shown && <div className="tile"><i className="front">{pointsFor(q.level)}</i><p className="question">{q.picture ? 'Get ready: a picture' : q.sound || q.tune ? 'Get ready to listen' : q.unit ? 'Get ready to guess a number' : 'Get ready'}</p></div>}
           {/* Loaded while everyone waits, so it is there when the question opens. */}
           {q.picture && <div className="pic" hidden={!shown}><Picture key={view.asked} seat={seat} picture={q.picture} alt={q.pictureAlt} /></div>}
           {shown && <p className={`question${q.text.length > 90 ? ' long' : ''}`}><QuestionWords text={q.text} /></p>}
@@ -217,7 +218,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPi
       {view.phase === 'ask' && (!q?.unit ? buzzer() : me && open && <GuessEntry key={view.turn} unit={q.unit} points={pointsFor(q.level)} sent={guess} onGuess={onGuess} />)}
       {!ending && view.answer && view.phase !== 'over' && (
         <div className="answer">
-          {view.phase === 'pick' && Object.keys(view.marks).length > 0 && <p className="result" role="status">{!got.length ? 'Nobody got it' : q?.unit ? `Closest: ${gotNames}, ${pointsFor(q.level)} points${got.length > 1 ? ' each' : ''}` : `${gotNames} got it: ${pointsFor(q?.level ?? 0)} points`}</p>}
+          {view.phase === 'pick' && Object.keys(view.marks).length > 0 && <p className="result" role="status">{!got.length ? 'Nobody got it' : q?.unit ? `Closest: ${gotNames}, ${pointsFor(q.level)} points${got.length > 1 ? ' each' : ''}` : `${gotNames} got ${view.marks[got[0].id] === 'half' ? 'half' : 'it'}: ${earned(view.marks[got[0].id], q?.level ?? 0)} points`}</p>}
           <p className="a">{view.answer.answer}</p>
           {view.answer.also.length > 0 && <p className="hook">Also right: {view.answer.also.join(', ')}</p>}
           {view.answer.note && <p className="hook">{view.answer.note}</p>}

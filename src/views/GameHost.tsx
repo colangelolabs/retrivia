@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { correct, endGo, finish, GAME_NAME, guess, hush, join, judge, newGame, pick, playOn, playSound, reveal, skip, start, tap, toBoard, type Game, type Question, type View } from '../lib/game';
+import { correct, drop, endGo, finish, GAME_NAME, guess, hush, join, judge, newGame, pick, playOn, playSound, reveal, skip, start, tap, toBoard, type Clip, type Game, type Mark, type Question, type View } from '../lib/game';
 import { hostRoom, type HostRoom, type HostState } from '../lib/gameRoom';
 import { games, type Seat } from '../lib/gameServer';
 import type { GameSettings } from '../lib/gameSetup';
 import { soundPlayer } from '../lib/gameSound';
-import { hear, type Heard } from '../lib/heard';
+import { hear, hearTune, type Heard } from '../lib/heard';
 import { oneTap, stay } from '../lib/phone';
+import { playerAddress } from '../lib/tunes';
 import { Bar } from './GameFrame';
 import GamePanel, { inColor, MyScore, PlayerList, Scores, useScreenOn } from './GamePanel';
 import GameSetup from './GameSetup';
@@ -44,22 +45,40 @@ export default function GameHost({ report }: { report: (e: unknown) => void }) {
 }
 
 const HEARD: Record<Exclude<Heard, 'right'>, string> = { close: 'That is close. Tap Right or Wrong to go on.', wrong: 'No match. Tap Wrong to go on, or Right to count it anyway.' };
+/** What the host is told about a typed answer. `mark` is the button to go on with. */
+interface Advice { mark: Mark | null; close: boolean; says: string }
+function advise(said: string, q: Question): Advice {
+  if (!q.artist) {
+    const heard = hear(said, q);
+    return { mark: heard === 'close' ? null : heard, close: heard === 'close', says: heard === 'right' ? '' : HEARD[heard] };
+  }
+  const { song, artist } = hearTune(said, q.answer, q.artist);
+  if (song === 'right' && artist === 'right') return { mark: 'right', close: false, says: '' };
+  if (song === 'right' || artist === 'right') {
+    const [got, other, how] = song === 'right' ? ['song', 'artist', artist] : ['artist', 'song', song];
+    return { mark: 'half', close: true, says: `That is the ${got}. The ${other} is ${how === 'close' ? 'close' : 'not a match'}.` };
+  }
+  const close = song === 'close' || artist === 'close';
+  return { mark: close ? null : 'wrong', close, says: close ? 'That is close. You decide.' : 'No match for the song or the artist.' };
+}
+/** The marks a host can give, with the words on their buttons. */
+const marksFor = (q: Question | null): [Mark, string][] => (q?.artist ? [['right', 'Both'], ['half', 'Just one'], ['wrong', 'Wrong']] : [['right', 'Right'], ['wrong', 'Wrong']]);
 
 /**
  * For the host while a player is up: marks them, with or without checking what they said first. A right answer
  * counts at once, and the mark can be changed on the board. The host may be playing, so any other check never
  * shows the answer, and what is typed stays on this phone.
  */
-function Verdict({ question, name, once, onRight, onWrong, onReveal }: { question: Question; name: string | null; once: (act: () => void) => void; onRight: () => void; onWrong: () => void; onReveal: () => void }) {
+function Verdict({ question, name, once, onMark, onReveal }: { question: Question; name: string | null; once: (act: () => void) => void; onMark: (mark: Mark) => void; onReveal: () => void }) {
   const [said, setSaid] = useState('');
-  const [heard, setHeard] = useState<Exclude<Heard, 'right'> | null>(null);
+  const [heard, setHeard] = useState<Advice | null>(null);
   const field = useRef<HTMLInputElement>(null);
   function check(e: FormEvent) {
     e.preventDefault();
     if (!said.trim()) return;
     once(() => {
-      const result = hear(said, question);
-      if (result === 'right') { onRight(); return; }
+      const result = advise(said, question);
+      if (result.mark === 'right') { onMark('right'); return; }
       setHeard(result);
       // Puts the keyboard away, so the buttons are in sight.
       field.current?.blur();
@@ -76,10 +95,9 @@ function Verdict({ question, name, once, onRight, onWrong, onReveal }: { questio
         <input ref={field} type="text" className="grow" aria-label={name ? `What ${name} said` : 'What you said'} placeholder={name ? `What did ${name} say?` : 'What did you say?'} autoFocus autoComplete="off" autoCapitalize="none" spellCheck={false} enterKeyHint="go" maxLength={80} value={said} onChange={(e) => type(e.target.value)} />
         <button className="btn" type="submit" disabled={!said.trim()} {...stay}>Check</button>
       </form>
-      {heard && <p className={`heard ${heard}`} role="status">{HEARD[heard]}</p>}
-      <div className="row">
-        <button className={`btn${heard === 'close' ? ' primary' : ''}`} type="button" {...stay} onClick={() => once(onRight)}>Right</button>
-        <button className={`btn${heard ? ' primary' : ''}`} type="button" {...stay} onClick={() => once(onWrong)}>Wrong</button>
+      {heard && <p className={`heard ${heard.close ? 'close' : 'wrong'}`} role="status">{heard.says}</p>}
+      <div className={`row${question.artist ? ' tight' : ''}`}>
+        {marksFor(question).map(([mark, word]) => <button key={mark} className={`btn${heard && (heard.mark ?? mark) === mark ? ' primary' : ''}`} type="button" {...stay} onClick={() => once(() => onMark(mark))}>{word}</button>)}
         <button className="btn quiet" type="button" {...stay} onClick={() => once(onReveal)}>Show answer</button>
       </div>
     </>
@@ -89,6 +107,21 @@ function Verdict({ question, name, once, onRight, onWrong, onReveal }: { questio
 function closest(view: View): string {
   const names = view.players.filter((p) => view.marks[p.id] === 'right').map((p) => p.name);
   return names.length > 1 ? `${names.join(' and ')} tied` : names.length ? `${names[0]} was closest` : 'Nobody gets the points';
+}
+
+/**
+ * Where a song plays: YouTube's own player, untouched and with nothing over it, as YouTube's rules ask. It shows
+ * the title, so it is kept away from the buzzer, for a host who plays along without looking.
+ */
+function Tune({ clip, playing }: { clip: Clip; playing: number }) {
+  const src = playerAddress(clip);
+  return (
+    <section className="tune" aria-label="Song">
+      {!src ? <p className="msg err">This song has no video to play. Skip it.</p>
+        : playing ? <iframe key={playing} title="YouTube player" src={src} allow="autoplay; encrypted-media" />
+        : <p>The song plays up here, with its title. No peeking!</p>}
+    </section>
+  );
 }
 
 const rulesOf = (s: GameSettings) => ({ losePoints: s.losePoints, answerMs: s.answerSeconds * 1000 });
@@ -108,6 +141,8 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   const seat = useRef(first.seat);
   const [player] = useState(soundPlayer);
   const [once] = useState(() => oneTap());
+  /** The turn whose song has been played, and how often. */
+  const [song, setSong] = useState({ turn: 0, times: 0 });
   const me = playing ? first.seat.player : null;
   useScreenOn();
 
@@ -173,6 +208,10 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   // After a closest guess anyone can be given the points, such as a player whose phone gave out.
   const markable = (id: string) => (view.phase === 'pick' || (view.phase === 'judge' && guessing)) && (guessing || !!view.marks[id]);
   const done = view.phase === 'pick' && view.asked === view.total;
+  const marks = marksFor(state.game.question);
+  // Taken away as soon as someone is up, which stops the music.
+  const clip = view.phase === 'ask' && !view.up ? state.game.question?.clip : undefined;
+  const heardSong = song.turn === view.turn ? song.times : 0;
   const { host } = window.location;
 
   if (menu === 'players') {
@@ -195,7 +234,8 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
           </div>
           {who && (
             <div className="dock">
-              {markable(who.id) && <button className="btn" type="button" onClick={() => press((g, now) => correct(g, who.id, right ? 'wrong' : 'right', now))}>{guessing ? (right ? 'Take the points' : 'Give the points') : right ? 'Mark it wrong' : 'Mark it right'}</button>}
+              {markable(who.id) && view.question?.tune && marks.filter(([mark]) => mark !== view.marks[who.id]).map(([mark, word]) => <button key={mark} className="btn" type="button" onClick={() => press((g, now) => correct(g, who.id, mark, now))}>{word}</button>)}
+              {markable(who.id) && !view.question?.tune && <button className="btn" type="button" onClick={() => press((g, now) => correct(g, who.id, right ? 'wrong' : 'right', now))}>{guessing ? (right ? 'Take the points' : 'Give the points') : right ? 'Mark it wrong' : 'Mark it right'}</button>}
               {who.id !== me && <button className="btn danger" type="button" onClick={() => once(() => { setChosen(null); void removePlayer(who.id); })}>Remove {who.name}</button>}
               {!markable(who.id) && who.id === me && <p>You have no result to correct yet.</p>}
             </div>
@@ -253,8 +293,9 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
           </>
         ) : (
           <>
+            {clip && <Tune clip={clip} playing={heardSong} />}
             <GamePanel view={view} me={me} seat={seat.current} offset={0} tapped={false} guess={me && state.game.guesses[me] ? { value: state.game.guesses[me].value, arrived: true } : null} mayPick onTap={(at) => me && act((g, now) => tap(g, me, g.turn, at, now))} onGuess={(value) => me && act((g, now) => guess(g, me, g.turn, value, now, now))} onPick={(row, level) => press((g, now) => pick(g, row, level, now))} onSkip={() => press(skip)} />
-            <Scores view={view} me={me} extra={view.phase === 'ask' ? 90 : 1} />
+            <Scores view={view} me={me} extra={view.phase === 'ask' ? (clip ? 320 : 90) : 1} />
           </>
         )}
 
@@ -282,14 +323,19 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
               </>
             ) : view.phase === 'judge' ? (
               <>
-                <h2>{view.up === me ? 'Were you right? Ask the room.' : `Was ${nameOf(view.up)} right?`}</h2>
+                <h2>{view.up === me ? 'Were you right? Ask the room.' : view.question?.tune ? `What did ${nameOf(view.up)} get?` : `Was ${nameOf(view.up)} right?`}</h2>
                 <div className="row">
-                  <button className="btn primary" type="button" onClick={() => press((g, now) => judge(g, 'right', now))}>Right</button>
-                  <button className="btn" type="button" onClick={() => press((g, now) => judge(g, 'wrong', now))}>Wrong</button>
+                  {marks.map(([mark, word]) => <button key={mark} className={`btn${mark === 'right' ? ' primary' : ''}`} type="button" onClick={() => press((g, now) => judge(g, mark, now))}>{word}</button>)}
                 </div>
               </>
             ) : view.up && state.game.question ? (
-              <Verdict key={view.turn} question={state.game.question} name={view.up === me ? null : nameOf(view.up)} once={once} onRight={() => act((g, now) => judge(reveal(g, now), 'right', now))} onWrong={() => act((g, now) => endGo(g, now, view.players.filter((p) => view.buzzers[p.id] === 'away').map((p) => p.id)))} onReveal={() => act(reveal)} />
+              <Verdict key={view.turn} question={state.game.question} name={view.up === me ? null : nameOf(view.up)} once={once} onMark={(mark) => act((g, now) => (mark === 'wrong' ? endGo(g, now, view.players.filter((p) => view.buzzers[p.id] === 'away').map((p) => p.id)) : judge(reveal(g, now), mark, now)))} onReveal={() => act(reveal)} />
+            ) : clip ? (
+              <div className="row tight">
+                <button className={`btn${heardSong ? '' : ' primary'}`} type="button" onClick={() => once(() => setSong({ turn: view.turn, times: heardSong + 1 }))}>{heardSong ? 'Play it again' : 'Play the song'}</button>
+                <button className="btn" type="button" onClick={() => press(reveal)}>Show answer</button>
+                <button className="btn quiet" type="button" onClick={() => press(drop)}>Skip song</button>
+              </div>
             ) : (
               <>
                 {Object.keys(view.marks).length > 0 && <h2>Wait for another buzz, or show the answer to go on</h2>}

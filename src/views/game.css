@@ -73,6 +73,20 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .heard.right { color: var(--good); }
 .playing .heard.close { color: var(--hard); }
 .playing .heard.wrong { color: var(--again); }
+/* Four buttons on one line. */
+.playing .gmbar .tight { gap: 6px; }
+.playing .gmbar .tight .btn { padding: 12px 6px; font-size: 15px; letter-spacing: -0.02em; }
+/* YouTube asks for at least 200 by 200 pixels, with nothing over it. The buzzer is kept well below it, for a host who plays without looking. */
+.tune { height: 210px; display: grid; place-items: center; color: var(--muted); text-align: center; }
+.tune iframe { display: block; width: min(100%, 374px); height: 100%; border: 0; background: #000; }
+.snug .tune { height: 200px; }
+.playing .tune ~ .game > .buzzer { min-height: 130px; }
+.playing.snug .tune ~ .game > .buzzer { min-height: 104px; }
+.snug .tune ~ .game .push { --d: min(76cqw, 100cqh - 30px, 330px); }
+.snug .tune ~ .game .chiprow, .snug .tune ~ .game .line small { display: none; }
+.wide .screen:has(.tune) { display: grid; grid-template: minmax(0, 1fr) auto / 1fr 1fr; gap: 8px 12px; }
+.wide .screen:has(.tune) > :is(.gmbar, .notice) { grid-column: 1 / -1; }
+.playing.wide .tune ~ .game.in-ask { flex-direction: column; }
 /* With the keyboard open there is room for the question and what is being typed. */
 .keys .gmbar { gap: 8px; padding: 10px; }
 .playing.keys:has(.guess) .gmbar, .keys .chiprow, .keys .screen:has(.gmbar form) .push, .snug .screen:has(.gmbar .heard) .push, .keys .outcome .badge, .line .left { display: none; }
@@ -111,6 +125,7 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .state { font-size: 14px; color: var(--muted); text-align: right; }
 .state.ready, .state.right { color: var(--good); }
 .state.buzzed, .state.first { color: var(--ink); font-weight: 700; }
+.state.half { color: var(--hard); }
 .state.wrong { color: var(--again); }
 
 /* The buzzer: a lit push button in a metal rim. wait, open, in and out are what it can look like. */
@@ -227,6 +242,7 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .guesses small { font-size: 14px; opacity: 0.7; }
 .guesses .won { background: var(--good); color: #0b0a0d; }
 
+.own { display: flex; flex-direction: column; gap: 12px; }
 .mixrow { display: grid; grid-template-columns: 1fr 48px 3ch 48px; gap: 8px; align-items: center; }
 .mixrow small { display: block; color: var(--muted); }
 .playing .mixrow .btn { padding: 10px 0; text-align: center; }
