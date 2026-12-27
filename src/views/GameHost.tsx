@@ -223,8 +223,8 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
             )}
             <label className="check"><input type="checkbox" checked={locked} onChange={(e) => lock(e.target.checked)} />Lock the game to new players</label>
             <div className="row">
-              <button className="btn quiet" type="button" onClick={() => once(() => void share())}>Share the link</button>
-              {view.phase === 'pick' && !done && <button className="btn quiet" type="button" onClick={() => press(finish)}>Finish with the scores now</button>}
+              {!ending && <button className="btn quiet" type="button" onClick={() => once(() => void share())}>Share the link</button>}
+              {view.phase === 'pick' && !done && !ending && <button className="btn quiet" type="button" onClick={() => press(finish)}>Finish with the scores now</button>}
               {ending
                 ? <><button className="btn danger" type="button" onClick={() => once(() => { room.current?.end(); onEnd(); })}>End it for everyone</button><button className="btn quiet" type="button" onClick={() => once(() => setEnding(false))}>Keep playing</button></>
                 : <button className="btn quiet" type="button" onClick={() => once(() => setEnding(true))}>End the game</button>}
