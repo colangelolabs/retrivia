@@ -40,8 +40,18 @@ export function suggestCode(): string {
   return String(100_000 + n);
 }
 
+const CODE_KEY = 'retrivia.game.code';
+/** This phone's code, the same for every game it starts, so that a TV or a player already holding it is never left with an old one. */
+export function ownCode(): string {
+  let code = '';
+  try { code = localStorage.getItem(CODE_KEY) ?? ''; } catch { /* a new one each time will do */ }
+  if (!code) keepCode(code = suggestCode());
+  return code;
+}
+export function keepCode(code: string) { try { localStorage.setItem(CODE_KEY, code); } catch { /* same */ } }
+
 const PROBLEMS: Record<string, string> = {
-  code: 'No game has that code. Check it with the game master.',
+  code: 'No game is open with that code. Check it with the game master.',
   full: 'That game is full.',
   locked: 'The game master has locked this game.',
   taken: 'That code is in use. Choose another.',
@@ -128,10 +138,12 @@ export function localGames(): GameServer {
     async lock() {},
     async end() {},
     async sources() {
-      const SAMPLE_QUESTIONS = (await import('./samplePack')).SAMPLE_QUESTIONS.filter((q) => q.row !== 'Food');
-      return [{ id: 'sample', kind: 'pack', title: 'Sample pack', description: 'A few easy questions to try a game with.', size: SAMPLE_QUESTIONS.length, load: async () => SAMPLE_QUESTIONS },
-        // Test copy only: as many categories as the live library, with made-up questions.
-        ...["Animals", "Art", "Art and music class", "Biology", "Board Games", "Books", "Books from school", "Cartoon & Animations", "Celebrities", "Chemical elements", "Chemistry and the periodic table", "Civics", "College electives", "Comics", "Computer science", "Computers", "Currencies of the world", "Daily additions: Art and theatre", "Daily additions: Maths", "Daily additions: Mythology", "Daily additions: Politics and society", "Daily additions: Sports", "Daily additions: Technology", "Disney movies", "Earth and space", "Economics and personal finance", "English class", "Famous books and their authors", "Famous paintings", "FIFA World Cup winners", "Film", "Flags of the world", "Gadgets", "General Knowledge", "Geography", "Grade school", "History", "Japanese Anime & Manga", "Math class", "Mathematics", "Music", "Musicals & Theatres", "Mythology", "Nobel Prize in Literature", "Operas and musicals", "Physics", "Politics", "Psychology", "Science & Nature", "Spanish class", "Sports", "Television", "US geography", "US history", "US state capitals", "Vehicles", "Video Games", "Word scramble", "World capitals", "World history"].map((title, i): QuestionSource => ({ id: `deck${i}`, kind: 'deck', title, description: '', size: 6, load: async () => [1, 2, 3, 1, 2, 3].map((level, n) => ({ id: `t${i}-${n}`, row: title, level, text: title === 'Word scramble' ? 'Unscramble this kind of thing: W\u00a0M\u00a0W\u00a0M\u00a0A\u00a0O\u00a0M\u00a0W\u00a0Q\u00a0M\u00a0W' : `Test question ${n + 1}?`, answer: 'A rather long test answer to see that it fits', also: ['Another test answer', 'And one more test answer'], note: 'A test note with a few words, as long as a usual one in the library.', picture: null, pictureAlt: '', sound: null, credit: 'Question: Open Trivia Database, CC BY-SA 4.0' })) }))];
+      const { SAMPLE_QUESTIONS } = await import('./samplePack');
+      // Test copy only: as many packs as a full New Year's setup has.
+      const stub = (id: string, kind: 'pack' | 'deck', title: string, size: number): QuestionSource => ({ id, kind, title, description: 'Made up, to look at the setup screen.', size, load: async () => SAMPLE_QUESTIONS });
+      return [stub('christmas', 'pack', 'Christmas', 115), stub('closest', 'pack', 'Closest guess', 70), stub('rebus', 'pack', 'Rebus puzzles', 82),
+        ...['Punch Drunks', 'Disorder in the Court', 'In the Sweet Pie and Pie', 'An Ache in Every Stake', 'A Plumbing We Will Go', 'Violent Is the Word for Curly', 'Healthy, Wealthy and Dumb', 'Calling All Curs', 'Half-Wits Holiday', 'Men in Black'].map((t, i) => stub(`s${i}`, 'pack', `Stooges: ${t}`, 12)),
+        ...Array.from({ length: 62 }, (_, i) => stub(`d${i}`, 'deck', `Subject ${i + 1}`, 60))];
     },
     async media(_, ref) { return ref; },
     open(channel, onMessage, onUp) {
@@ -143,10 +155,9 @@ export function localGames(): GameServer {
   };
 }
 
-export const socketTo = (p: { url: string; key: string }) => () => new RealtimeClient(`${p.url.replace(/^http/, 'ws')}/realtime/v1`, { params: { apikey: p.key }, heartbeatIntervalMs: 10_000 });
+const socketTo = (p: { url: string; key: string }) => () => new RealtimeClient(`${p.url.replace(/^http/, 'ws')}/realtime/v1`, { params: { apikey: p.key }, heartbeatIntervalMs: 10_000 });
 
 /** Signed in, it acts as that user, which starting a game needs. Its own sign-in handling stays off. */
 export const games: GameServer = project
-  // The trial copy does not check codes, because the database does not know about games yet. Not for merging.
-  ? { ...localGames(), open: supabaseGames(createClient(project.url, project.key, { accessToken: () => store.accessToken() }), socketTo(project)).open, start: async (code) => ({ code, channel: `trial-${code}`, seat: crypto.randomUUID(), player: crypto.randomUUID() }), join: async (code) => ({ code, channel: `trial-${code}`, seat: crypto.randomUUID(), player: crypto.randomUUID() }) }
+  ? supabaseGames(createClient(project.url, project.key, { accessToken: () => store.accessToken() }), socketTo(project))
   : localGames();

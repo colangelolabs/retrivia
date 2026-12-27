@@ -1,56 +1,107 @@
 /* Hosted games, on the players' and the host's phones. The TV has its own page and styles (public/tv.css). */
 @font-face { font-family: Geist; font-weight: 500; font-display: swap; src: url(/fonts/geist-500.woff) format("woff"); }
 @font-face { font-family: Geist; font-weight: 700; font-display: swap; src: url(/fonts/geist-700.woff) format("woff"); }
+/* The whole window and no more: GameFrame.tsx sets its height to what is in sight. What may not fit scrolls inside its own box (.fill, .ask), with the buttons always below it.
+   --z is the zoom that GameFrame.tsx puts on it, which lengths in vw and vh have to be divided by. */
 .playing {
-  color-scheme: dark; isolation: isolate; min-height: 100vh; color: var(--ink); letter-spacing: -0.01em;
+  user-select: none; -webkit-user-select: none;
+  position: fixed; left: 0; right: 0; isolation: isolate; display: flex; flex-direction: column; gap: 10px; overflow: hidden; touch-action: manipulation;
+  padding: 12px max(16px, calc(50% - 304px)) 14px;
+  color-scheme: dark; color: var(--ink); letter-spacing: -0.01em;
   --bg: #0b0a0d; --surface: #1b1a20; --ink: #f6f5f3; --muted: #a5a2ad; --line: #302e37; --mark: #f6f5f3; --mark-ink: #100c0b;
-  --again: #ff9d94; --hard: #ffc93d; --good: #4be08a; --easy: #7cc8ff;
+  --fill: #34323b; --again: #ff9d94; --hard: #ffc93d; --good: #4be08a; --easy: #7cc8ff;
   --display: Geist, "Segoe UI", system-ui, sans-serif; --body: var(--display); --mono: var(--display);
   font-family: var(--body); font-weight: 500;
 }
-body:has(.playing) { background: #0b0a0d; overflow-x: hidden; } /* the light around the buzzer is wider than a phone */
-.playing::before { content: ""; position: fixed; z-index: -2; inset: 0; background: linear-gradient(#1c1a22, #0d0c10 60%, #08080a); }
+.playing > * { flex: none; }
+html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; background: #0b0a0d; }
+.playing::before { content: ""; position: absolute; z-index: -2; inset: 0; background: linear-gradient(#1c1a22, #0d0c10 60%, #08080a); }
+.playing .screen { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; margin: 0; }
+.playing .screen > * { flex: none; }
+.playing .screen > .fill { flex: 1 1 0; }
+.playing .fill { min-height: 0; margin: 0 -4px; padding: 0 4px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; overscroll-behavior: contain; }
+.playing .fill > * { flex: none; }
+.playing * { scrollbar-width: thin; scrollbar-color: #4a4654 transparent; }
+.playing .top { flex-wrap: nowrap; align-items: center; min-height: 40px; }
+.playing .top .row { flex-wrap: nowrap; }
 .playing .brand svg { display: block; }
-.playing .top a { color: var(--muted); font-size: 15px; text-decoration: none; }
+.barbtn { padding: 10px 14px; border: 0; border-radius: 999px; background: #2a2830; color: var(--ink); font-size: 15px; font-weight: 700; line-height: 1.2; text-decoration: none; white-space: nowrap; }
+.myscore { display: flex; align-items: center; gap: 9px; font-size: 17px; font-weight: 700; }
+.keys .top, .keys .aside, .keys .choice, .keys form.screen h2 { display: none; }
+
+.playing h2 { margin: 0; font: 700 28px/1.1 var(--display); letter-spacing: -0.035em; overflow-wrap: anywhere; }
+.playing :where(p, label, legend, .pick, .notice, .msg, select) { font-size: 16px; }
+.playing .verdict { font-size: 20px; }
+.playing .credit { font-size: 13px; }
+.playing .screen p { margin: 0; }
+.playing .screen > p, .playing .fill > p, .dock p, .invite p { color: var(--muted); }
+.screen > p b, .invite b { color: var(--ink); }
 .playing .panel { border: 0; border-radius: 22px; }
-.playing .panel h2 { letter-spacing: -0.03em; overflow-wrap: anywhere; }
+.playing a:not(.barbtn, .btn) { color: var(--ink); }
 .playing .btn { border: 0; border-radius: 999px; background: #34323b; padding: 12px 20px; font-weight: 700; }
 .playing .btn.primary { background: var(--ink); color: var(--mark-ink); }
 .playing .btn.danger { background: #4a2523; color: var(--again); }
-.playing .btn:active { transform: scale(0.97); }
+.playing .btn:active, .barbtn:active, .choice:active { transform: scale(0.97); }
 .playing :is(input:not([type="checkbox"]), select) { border: 0; border-radius: 14px; background: #2a2830; padding: 12px 14px; font-size: 17px; }
-.playing .panel a { color: var(--ink); }
-.playing .pick { border-color: transparent; background: #2a2830; }
+.playing input { user-select: text; -webkit-user-select: text; }
+.playing input[type="checkbox"] { flex: none; width: 24px; height: 24px; }
+.playing label.check { min-height: 32px; }
+.playing .pick { border-color: transparent; background: #2a2830; padding: 9px 15px; }
 .playing .pick[aria-pressed="true"] { background: var(--mark); font-weight: 700; }
-.game { touch-action: manipulation; }
-.gamecode { font: 700 54px/1.1 var(--display) !important; letter-spacing: 0.03em; color: var(--ink) !important; overflow-wrap: anywhere; }
-.gamepicture { display: block; width: auto; max-width: 100%; max-height: 24vh; margin: 0 auto; border-radius: 10px; background: #fff; }
-.gmbar { position: sticky; z-index: 2; bottom: 10px; box-shadow: 0 10px 34px rgba(0, 0, 0, 0.6); }
-.gmbar .wide { flex-basis: 100%; }
-.gmbar .heard { margin: 0; font-weight: 700; }
-.heard.right { color: var(--good); }
-.heard.close { color: var(--hard); }
-.heard.wrong { color: var(--again); }
-/* With the phone's keyboard open there is only room for the question and the host's buttons. */
-@media (max-height: 460px) {
-  .playing:has(.gmbar input:focus) .top { display: none; }
-  .gmbar:has(input:focus) { gap: 8px; bottom: 6px; padding: 10px 12px; }
-  .gmbar:has(input:focus) .btn { padding: 9px 13px; font-size: 15px; }
-  .gmbar:has(input:focus) .row { gap: 8px; }
-  .playing:has(.guess input:focus) .top, .playing:has(.guess input:focus) .gmbar { display: none; }
-}
+.playing .link { padding: 6px 0; font-size: 15px; }
+.dock { display: flex; align-items: center; gap: 14px; }
+.playing .dock .btn { flex: 1; padding: 16px 20px; text-align: center; font-size: 18px; }
+/* A part of the setup that opens on a screen of its own. */
+.choice { position: relative; display: block; width: 100%; padding: 14px 40px 14px 16px; border: 0; border-radius: 18px; background: #1f1d24; color: var(--ink); text-align: left; }
+.choice b { display: block; font-size: 18px; letter-spacing: -0.02em; }
+.choice small { display: block; color: var(--muted); font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+.choice::after { content: ""; position: absolute; right: 20px; top: 50%; width: 9px; height: 9px; border: solid var(--muted); border-width: 2.5px 2.5px 0 0; transform: translateY(-50%) rotate(45deg); }
 
-.playing .qcard { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 6px 4px; }
+.invite { text-align: center; }
+.gamecode { font: 700 56px/1.15 var(--display) !important; letter-spacing: 0.03em; color: var(--ink) !important; overflow-wrap: anywhere; }
+.ask > .pic { flex: 0 1 calc(24vh / var(--z)); min-height: 64px; display: flex; justify-content: center; }
+.ask > .pic[hidden] { display: none; }
+.gamepicture { display: block; width: auto; height: 100%; max-width: 100%; object-fit: contain; border-radius: 10px; }
+.gmbar { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 22px; background: var(--surface); }
+.playing .gmbar h2 { font-size: 18px; line-height: 1.2; letter-spacing: -0.02em; }
+.gmbar .row { gap: 8px; }
+.gmbar form.row { flex-wrap: nowrap; }
+.gmbar form.row .grow { min-width: 0; }
+.playing .gmbar .btn { flex: 1 0 auto; padding: 12px 10px; font-size: 16px; text-align: center; }
+.playing .gmbar form .btn { flex: none; padding: 12px 18px; }
+.gmbar .heard { font-weight: 700; }
+.heard.right { color: var(--good); }
+.playing .heard.close { color: var(--hard); }
+.playing .heard.wrong { color: var(--again); }
+/* With the keyboard open there is room for the question and what is being typed. */
+.keys .gmbar { gap: 8px; padding: 10px; }
+.playing.keys:has(.guess) .gmbar, .keys .chiprow, .keys .screen:has(.gmbar form) .push, .snug .screen:has(.gmbar .heard) .push, .keys .outcome .badge, .line .left { display: none; }
+/* Without the button, the line above it counts down. */
+.playing.keys .screen:has(.gmbar form) .left, .playing.snug .screen:has(.gmbar .heard) .left { display: inline; margin-left: 8px; }
+.playing.keys .screen:has(.gmbar form) .buzzer, .playing.snug .screen:has(.gmbar .heard) .buzzer { flex: none; container-type: normal; min-height: 0; }
+.keys .screen:has(.gmbar form) .line small { display: none; }
+
+/* What is played. The question gives way first, and scrolls in its own box when it is very long; the buzzer takes the room that is left. */
+.playing .screen > .game { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.game > * { flex: none; }
+.game > :is(.ask, .answer) { padding-bottom: 4px; } /* room for the tail of a g */
+.game > .ask { flex: 0 1 auto; min-height: 60px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+.ask > * { flex: none; }
+.game > .answer { flex: 0 1 auto; min-height: 44px; overflow-y: auto; }
+.playing .answer { border: 0; padding-top: 0; gap: 6px; }
+.game > .answer:has(.guesses) { min-height: 120px; }
+.snug .in-pick .answer .hook, .snug .in-pick .answer .credit { display: none; }
 .playing .chip, .playing .count { padding: 0; border: 0; background: none; color: var(--muted); font: 500 15px/1.3 var(--body); letter-spacing: 0; text-transform: none; }
-.playing .question { font-size: clamp(21px, 6vw, 28px); line-height: 1.12; letter-spacing: -0.035em; }
-.playing .question.long { font-size: clamp(18px, 4.8vw, 23px); letter-spacing: -0.02em; }
-.playing .answer { border: 0; }
+.playing .question { font-size: clamp(21px, 6vw / var(--z), 28px); line-height: 1.12; letter-spacing: -0.035em; }
+.playing .question.long { font-size: clamp(18px, 4.8vw / var(--z), 23px); letter-spacing: -0.02em; }
 .playing .answer .result { margin: 0; font-size: 18px; font-weight: 700; }
 .playing .answer .a { font-size: 30px; font-weight: 700; line-height: 1.1; letter-spacing: -0.04em; }
-.pickrow { display: grid; grid-template-columns: 1fr repeat(3, min(66px, 15.5vw)); gap: 8px; align-items: center; }
-.pickrow span { font-size: clamp(14px, 4.2vw, 17px); font-weight: 700; overflow-wrap: anywhere; }
-.playing .pickrow .btn { padding: 13px 0; text-align: center; font-size: 17px; }
-.playing .pickrow .btn:disabled { background: none; opacity: 0.25; }
+.game > .pickrows { flex: 1 1 0; min-height: calc(var(--n) * 38px); max-height: calc(var(--n) * 64px); display: grid; grid-auto-rows: 1fr; gap: 7px; }
+.pickrow { display: grid; grid-template-columns: 1fr repeat(3, min(66px, 15.5vw / var(--z))); gap: 8px; align-items: center; }
+.pickrow span { font-size: 16px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.playing .pickrow .btn { height: 100%; padding: 0; text-align: center; font-size: 17px; }
+.playing .pickrow .btn:disabled { background: none; opacity: 1; }
+.playing .pickrow .btn[data-left="0"] { opacity: 0.2; }
 
 .playing .board li { align-items: center; padding: 9px 0; border: 0; }
 .playing .board .rank { display: none; }
@@ -63,12 +114,11 @@ body:has(.playing) { background: #0b0a0d; overflow-x: hidden; } /* the light aro
 .state.wrong { color: var(--again); }
 
 /* The buzzer: a lit push button in a metal rim. wait, open, in and out are what it can look like. */
-.buzzer { display: flex; flex-direction: column; align-items: center; gap: 22px; padding-bottom: 12px; }
+.game > .buzzer { flex: 1 1 0; min-height: 170px; container-type: size; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; }
 .line { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.3; text-align: center; }
 .line small { display: block; min-height: 1.3em; color: var(--muted); font-size: 15px; font-weight: 500; }
-.push { --d: min(74vw, 40vh, 320px); position: relative; display: block; flex: none; width: var(--d); height: var(--d); margin: 0 auto; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; font: inherit; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
-/* The host's buttons need room under it. */
-main:has(.gmbar) .push { --d: min(66vw, 32vh, 280px); }
+.push { --d: min(66vw / var(--z), 28vh / var(--z), 320px); position: relative; display: block; flex: none; width: var(--d); height: var(--d); margin: 0 auto; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; font: inherit; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+@supports (width: 1cqh) { .push { --d: min(76cqw, 100cqh - 64px, 330px); } }
 .push i { position: absolute; display: block; border-radius: 50%; pointer-events: none; }
 .push .halo { inset: -34%; background: radial-gradient(circle, var(--c) 30%, transparent 68%); opacity: 0; transition: opacity 0.25s; }
 .push .rim { inset: 0; background: conic-gradient(from 210deg, #26252b, #8a8894, #33313a, #151417, #2b2a31, #a4a2ae, #3a3842, #1a191d, #26252b); box-shadow: 0 22px 44px rgba(0, 0, 0, 0.6), 0 4px 10px rgba(0, 0, 0, 0.5); }
@@ -100,17 +150,39 @@ main:has(.gmbar) .push { --d: min(66vw, 32vh, 280px); }
 .push.in .say.seconds { font-size: calc(var(--d) * 0.42); }
 
 /* A first buzz fills the phone with the player's color, as it does the TV. */
-.spill { position: fixed; z-index: -1; left: 50%; top: 50%; width: 60vmax; height: 60vmax; margin: -30vmax 0 0 -30vmax; border-radius: 50%; background: var(--c); transform: scale(0); opacity: 0; }
+.spill { position: fixed; z-index: -1; left: 50%; top: 50%; width: calc(60vmax / var(--z)); height: calc(60vmax / var(--z)); margin: calc(-30vmax / var(--z)) 0 0 calc(-30vmax / var(--z)); border-radius: 50%; background: var(--c); transform: scale(0); opacity: 0; }
 @supports selector(:has(*)) {
   .mine .spill { opacity: 1; transform: scale(3); transition: transform 0.6s cubic-bezier(0.3, 0, 0.2, 1); }
   .mine .halo { opacity: 0 !important; }
-  .mine, .playing:has(.mine) .top, .playing:has(.mine) > main > .link { --ink: #140d0b; --muted: #140d0b; color: #140d0b; }
+  .playing:has(.mine) .barbtn { background: rgba(16, 12, 11, 0.14); }
+  .mine, .playing:has(.mine) .top { --ink: #140d0b; --muted: #140d0b; color: #140d0b; }
+  .mine ~ .board { --ink: #140d0b; --muted: #140d0b; --good: #140d0b; --again: #140d0b; color: #140d0b; }
 }
 
+/* The question's tile turns over while everyone waits for it to open. */
+.tile { position: relative; align-self: flex-start; }
+.playing .tile .question { padding: 14px 18px; border-radius: 16px; background: var(--ink); color: var(--mark-ink); font-size: 20px; animation: turn-up 0.22s 0.42s ease-out backwards; }
+.tile .front { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 16px; background: #34323b; font: 700 26px/1 var(--display); opacity: 0; animation: turn-away 0.18s 0.24s ease-in backwards; }
+@keyframes turn-away { from { opacity: 1; } to { opacity: 1; transform: scaleX(0); } }
+@keyframes turn-up { from { transform: scaleX(0); } }
+
+/* The first buzz knocks the buzzer of whoever has it, once. The button itself stays where it can be pressed. */
+.mine.in-ask .line, .mine.in-ask .say { animation: jolt 0.34s ease-out; }
+@keyframes jolt { 15% { translate: -7px 4px; } 38% { translate: 5px -3px; } 62% { translate: -2px 1px; } }
+
+.in-over { position: relative; }
+.playing .screen > .in-over { justify-content: center; }
+.playing .in-over .question { font-size: 40px; letter-spacing: -0.045em; line-height: 1; text-align: center; overflow-wrap: anywhere; }
+.burst { position: absolute; z-index: -1; top: 50%; left: 50%; width: 0; height: 0; }
+.burst i { position: absolute; width: 5px; height: 16px; margin: -8px 0 0 -2px; border-radius: 4px; background: var(--c); opacity: 0; animation: spark 1.5s 0.2s cubic-bezier(0.1, 0.7, 0.3, 1); }
+@keyframes spark { from { opacity: 1; transform: none; } 60% { opacity: 1; } to { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--r)); } }
+.in-over .question { animation: land 0.55s cubic-bezier(0.2, 1.4, 0.4, 1) backwards; }
+
 /* How a question ended. The player who got it keeps their color all over the phone, and everyone else sees it in the badge. */
-.outcome { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 5vh 0 12px; text-align: center; }
+.outcome { display: flex; flex-direction: column; align-items: center; gap: 6px; justify-content: center; text-align: center; }
+.game > .outcome { flex: 1 1 0; min-height: 0; overflow: hidden; }
 .outcome p { margin: 0; }
-.outcome .badge { position: relative; width: 112px; height: 112px; margin-bottom: 16px; border-radius: 50%; background: #2a2830; color: var(--muted); }
+.outcome .badge { flex: none; position: relative; width: 112px; height: 112px; margin-bottom: 16px; border-radius: 50%; background: #2a2830; color: var(--muted); }
 .outcome .badge i { position: absolute; inset: 0; border-radius: 50%; opacity: 0; }
 .outcome .badge svg { position: absolute; inset: 0; fill: none; stroke: currentColor; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 40; }
 .outcome .who { font-size: 25px; font-weight: 700; line-height: 1.15; letter-spacing: -0.035em; overflow-wrap: anywhere; }
@@ -128,6 +200,7 @@ main:has(.gmbar) .push { --d: min(66vw, 32vh, 280px); }
 .won .points { animation: land 0.55s 0.38s cubic-bezier(0.2, 1.4, 0.4, 1) backwards; }
 .won :is(.total, .a) { animation: arrive 0.4s 0.62s ease-out backwards; }
 .mine .won .badge { background: #140d0b; color: var(--c); }
+.mine .won .btn { background: #140d0b; color: #f6f5f3; }
 .mine .won .badge i { box-shadow: 0 0 0 3px #140d0b; }
 @keyframes land { from { opacity: 0; transform: scale(0.4); } }
 @keyframes spread { from { opacity: 0.8; transform: none; } to { opacity: 0; transform: scale(2.3); } }
@@ -154,8 +227,6 @@ main:has(.gmbar) .push { --d: min(66vw, 32vh, 280px); }
 .guesses small { font-size: 14px; opacity: 0.7; }
 .guesses .won { background: var(--good); color: #0b0a0d; }
 
-.mix { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
-.mix legend { font-weight: 700; font-size: 14px; padding: 0; margin-bottom: 6px; }
 .mixrow { display: grid; grid-template-columns: 1fr 48px 3ch 48px; gap: 8px; align-items: center; }
 .mixrow small { display: block; color: var(--muted); }
 .playing .mixrow .btn { padding: 10px 0; text-align: center; }
@@ -163,8 +234,36 @@ main:has(.gmbar) .push { --d: min(66vw, 32vh, 280px); }
 .mixrow .link { grid-column: 1 / -1; justify-self: start; }
 .mixrow input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .mixrow .link:focus-within { outline: 3px solid var(--easy); }
-.panel summary { cursor: pointer; font-weight: 700; }
-.panel summary ~ .row { margin-top: 8px; }
-.panel summary ~ .row .grow { min-width: 0; overflow-wrap: anywhere; }
-.panel details .stack { padding-top: 12px; }
-@media (pointer: coarse) { .wrap:has(.game) { padding-bottom: 56px; } }
+
+/* Everyone, under the game or on the menu. */
+.board.two { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
+.playing .board li { min-width: 0; min-height: 34px; padding: 4px 0; gap: 9px; }
+.board.two .name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.board.two:not(.asking) .state, .board.two.asking .n { display: none; }
+.people { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.people button { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 44px; padding: 4px 12px; border: 2px solid transparent; border-radius: 14px; background: #1f1d24; color: var(--ink); font: inherit; font-size: 16px; font-weight: 700; text-align: left; }
+.people button[aria-pressed="true"] { border-color: var(--ink); }
+.people .name { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* A phone held sideways: the buzzer beside the question. */
+.wide .top { min-height: 0; }
+.wide .barbtn { padding: 6px 12px; }
+.playing.wide .screen > .game.in-ask { flex-direction: row; align-items: stretch; }
+.wide .in-ask > .ask, .wide .in-ask > .buzzer, .wide .in-ask > .guess { flex: 1 1 0; min-width: 0; min-height: 0; }
+.wide .gmbar { flex-direction: row; align-items: center; padding: 8px; }
+.wide .gmbar > * { flex: 1; }
+.playing.wide .question.long { font-size: 18px; }
+.wide .outcome { flex-direction: row; flex-wrap: wrap; }
+
+.snug .outcome .badge { width: 84px; height: 84px; margin-bottom: 8px; }
+.snug .outcome .points { font-size: 60px; }
+.snug .in-judge > .ask { display: none; }
+/* The game master has the most to fit: the question, the buzzer and what someone said. */
+.snug .screen:has(.gmbar form) .buzzer { min-height: 104px; }
+.snug .screen:has(.gmbar form) .line small { display: none; }
+.snug .screen:has(.gmbar form) .push { --d: min(76cqw, 100cqh - 30px, 330px); }
+.keys .guess { gap: 6px; }
+.keys .guess .readout { display: none; }
+.guesses.two { display: grid; grid-template-columns: 1fr 1fr; }
+.guesses.two li { padding: 6px 8px; }
+.guesses.two small { display: none; }

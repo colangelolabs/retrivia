@@ -1,20 +1,20 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { Question } from '../lib/game';
 import { allowed, cardQuestion, CLOSEST, deal, DEFAULT_SETTINGS, MAX_SOURCES, REGULAR, splitClosest, type GameSettings } from '../lib/gameSetup';
-import { cleanCode, games, suggestCode, type QuestionSource } from '../lib/gameServer';
+import { cleanCode, games, keepCode, ownCode, type QuestionSource } from '../lib/gameServer';
 import { resolveImage } from '../lib/images';
 import { store } from '../lib/store';
 import { DIFFICULTIES, SUBJECTS, subjectName } from '../lib/subjects';
 import type { BankCount } from '../lib/types';
+import { Bar, FrontBar } from './GameFrame';
 
-const SETTINGS_KEY = 'retrivia.game.settings.check3';
+const SETTINGS_KEY = 'retrivia.game.settings';
 const STEP = 5;
 const MOST = 60;
 const ANSWER_SECONDS = [5, 10, 15, 0];
 
 function savedSettings(): GameSettings | null {
-  // For the trial copy only: the first time, the new kinds of question are in the mix.
-  try { const raw = localStorage.getItem(SETTINGS_KEY), old = '{"hostName":"Host"}'; return raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : old ? { ...DEFAULT_SETTINGS, ...JSON.parse(old), mix: {} } : null; } catch { return null; }
+  try { const raw = localStorage.getItem(SETTINGS_KEY); return raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : null; } catch { return null; }
 }
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
@@ -29,13 +29,15 @@ async function regularQuestions(s: GameSettings): Promise<Question[]> {
  * Everything the host chooses before a game. `again` is set for another round with the same players,
  * who keep the code they joined with. `used` holds the questions already asked on this device.
  */
-export default function GameSetup({ again, used, onReady, report }: { again: boolean; used: ReadonlySet<string>; onReady: (code: string, settings: GameSettings, questions: Question[]) => Promise<void>; report: (e: unknown) => void }) {
+export default function GameSetup({ again, used, onReady, onBack, report }: { again: boolean; onBack?: () => void; used: ReadonlySet<string>; onReady: (code: string, settings: GameSettings, questions: Question[]) => Promise<void>; report: (e: unknown) => void }) {
   const [settings, setSettings] = useState<GameSettings>(() => savedSettings() ?? DEFAULT_SETTINGS);
   const [sources, setSources] = useState<QuestionSource[] | null>(null);
   const [loaded, setLoaded] = useState<Record<string, Question[]>>({});
   const [counts, setCounts] = useState<BankCount[]>([]);
-  const [code, setCode] = useState(suggestCode);
+  const [code, setCode] = useState(ownCode);
   const [busy, setBusy] = useState(false);
+  /** One screen each, so that none has to scroll. */
+  const [page, setPage] = useState<'start' | 'questions' | 'kinds' | 'rules'>('start');
   const [problem, setProblem] = useState('');
   const [filling, setFilling] = useState('');
   const set = (change: Partial<GameSettings>) => setSettings((s) => ({ ...s, ...change }));
@@ -48,8 +50,8 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
       setSettings((s) => {
         const mix = Object.fromEntries(Object.entries(s.mix).filter(([id]) => known.has(id)));
         if (Object.keys(mix).length) return { ...s, mix };
-        const pack = found.find((x) => x.kind === 'pack');
-        return { ...s, mix: pack ? { [pack.id]: 20, [CLOSEST]: 5 } : { [REGULAR]: 20 } };
+        const pack = found.find((x) => x.kind === 'pack' && x.size > 0);
+        return { ...s, mix: pack ? { [pack.id]: 10, ...(bank.length ? { [REGULAR]: 10 } : {}) } : { [REGULAR]: 20 } };
       });
     }).catch(report);
   }, [report]);
@@ -104,67 +106,99 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
       }))));
       if (!board.length) throw new Error('Those choices leave no questions. Add another source or level.');
       await onReady(cleanCode(code), settings, board);
+      if (!again) keepCode(cleanCode(code));
     } catch (err) { setProblem(err instanceof Error ? err.message : 'Something went wrong. Try again.'); } finally { setBusy(false); }
   }
 
+  const names = (list: string[], none: string) => (list.length ? list.join(', ') : none);
+  const rules = [names(DIFFICULTIES.filter((d) => settings.levels.includes(d.id)).map((d) => d.name), 'Every level'), settings.answerSeconds ? `${settings.answerSeconds} seconds to answer` : 'No time limit', settings.losePoints ? 'a miss loses points' : 'a miss costs nothing'].join(', ');
+  const kinds = [names(settings.subjects.map(subjectName), 'Any subject'), settings.pictures ? 'pictures' : 'no pictures', settings.sounds ? 'tunes' : 'no tunes'].join(', ');
+  const count = `${total} ${total === 1 ? 'question' : 'questions'}`;
+
+  if (page !== 'start') {
+    return (
+      <>
+        <Bar />
+        <div className="screen">
+          {page === 'questions' && (
+            <>
+              <h2>Questions</h2>
+              <div className="mix fill" role="group" aria-label="Questions from">
+                {sources === null && <p role="status">Loading the packs…</p>}
+                {sources !== null && rows.map((id) => (
+                  <div key={id} className="mixrow">
+                    <span><b>{titleOf(id)}</b><small>{left[id] === undefined ? '' : `${left[id].toLocaleString()} to draw from`}</small></span>
+                    <button type="button" className="btn quiet" aria-label={`Fewer from ${titleOf(id)}`} disabled={!settings.mix[id]} onClick={() => change(id, -STEP)}>−</button>
+                    <output>{take(id)}</output>
+                    <button type="button" className="btn quiet" aria-label={`More from ${titleOf(id)}`} disabled={total >= MOST || left[id] === 0 || (!settings.mix[id] && chosen.length >= MAX_SOURCES)} onClick={() => change(id, STEP)}>+</button>
+                    {fillable(id) && <label className="link">{fillable(id)!.size ? 'Replace its questions from a file' : 'Load its questions from a file'}<input type="file" accept=".json,application/json" disabled={filling !== ''} onChange={(e) => { const f = e.target.files?.[0]; if (f) void fill(fillable(id)!, f); e.target.value = ''; }} /></label>}
+                  </div>
+                ))}
+              </div>
+              {filling && <p role="status">{filling}</p>}
+              {problem && <p className="msg err" role="alert">{problem}</p>}
+              {more.length > 0 && (chosen.length >= MAX_SOURCES ? <p>{MAX_SOURCES} is the most for one game. Take one down to 0 to add another.</p> : (
+                <select aria-label="Add a category" value="" onChange={(e) => change(e.target.value, STEP)}>
+                  <option value="">Add a category…</option>
+                  {more.map((s) => <option key={s.id} value={s.id}>{s.title} ({s.size})</option>)}
+                </select>
+              ))}
+              <button type="button" className="choice" onClick={() => setPage('kinds')}><span><b>Kinds and subjects</b><small>{kinds}</small></span></button>
+            </>
+          )}
+          {page === 'rules' && (
+            <>
+              <h2>Rules</h2>
+              <div className="fill">
+                <fieldset className="picks">
+                  <legend>Difficulty</legend>
+                  {DIFFICULTIES.map((d) => <button key={d.id} type="button" className="pick" aria-pressed={settings.levels.includes(d.id)} onClick={() => set({ levels: toggle(settings.levels, d.id) })}>{d.name}</button>)}
+                  <p className="msg plain">{settings.levels.length ? '' : 'All three. '}Easy is worth 100, medium 200 and hard 300.</p>
+                </fieldset>
+                <fieldset className="picks">
+                  <legend>Time to answer after buzzing</legend>
+                  {ANSWER_SECONDS.map((n) => <button key={n} type="button" className="pick" aria-pressed={settings.answerSeconds === n} onClick={() => set({ answerSeconds: n })}>{n ? `${n} seconds` : 'No limit'}</button>)}
+                </fieldset>
+                <label className="check"><input type="checkbox" checked={settings.losePoints} onChange={(e) => set({ losePoints: e.target.checked })} />A wrong answer loses the points</label>
+              </div>
+            </>
+          )}
+          {page === 'kinds' && (
+            <>
+              <h2>Kinds and subjects</h2>
+              <label className="check"><input type="checkbox" checked={settings.pictures} onChange={(e) => set({ pictures: e.target.checked })} />Picture questions</label>
+              <label className="check"><input type="checkbox" checked={settings.sounds} onChange={(e) => set({ sounds: e.target.checked })} />Questions with a tune</label>
+              <p>Subjects for the regular questions. Choose none for any.</p>
+              <div className="fill"><div className="picks">{SUBJECTS.map((s) => <button key={s.id} type="button" className="pick" aria-pressed={settings.subjects.includes(s.id)} onClick={() => set({ subjects: toggle(settings.subjects, s.id) })}>{s.name}</button>)}</div></div>
+            </>
+          )}
+          <div className="dock"><button className="btn primary" type="button" onClick={() => setPage(page === 'kinds' ? 'questions' : 'start')}>Done</button><p role="status">{count}</p></div>
+        </div>
+      </>
+    );
+  }
+
   return (
-    <form className="panel" onSubmit={submit}>
-      <h2>{again ? 'Another round' : 'Start a game'}</h2>
-      {/* For the trial copy only. */}
-      <p><b>Trial copy 4, Saturday night.</b> New: when someone gets it, every screen shows who and the points before the board comes back. Tap it on the game master’s phone to go on sooner.</p>
-      <p>Everyone joins on their own phone. Show the board on a TV or laptop if you have one.</p>
-      {!again && (
-        <div className="pair">
-          <label htmlFor="game-code">Code to join <input type="text" id="game-code" required minLength={4} maxLength={16} autoComplete="off" autoCapitalize="characters" value={code} onChange={(e) => setCode(e.target.value)} /></label>
-          <label htmlFor="host-name">Your name <input type="text" id="host-name" maxLength={16} autoComplete="off" placeholder="Empty if not playing" value={settings.hostName} onChange={(e) => set({ hostName: e.target.value })} /></label>
+    <>
+      {again ? <Bar><button className="barbtn" type="button" onClick={onBack}>Back to the scores</button></Bar> : <FrontBar />}
+      <form className="screen" onSubmit={submit}>
+        <div className="fill">
+          <h2>{again ? 'Another round' : 'Start a game'}</h2>
+          {!again && (
+            <div className="pair">
+              <label htmlFor="game-code">Code to join <input type="text" id="game-code" required minLength={4} maxLength={12} autoComplete="off" autoCapitalize="characters" value={code} onChange={(e) => setCode(e.target.value)} /></label>
+              <label htmlFor="host-name">Your name <input type="text" id="host-name" maxLength={16} autoComplete="off" placeholder="Empty if not playing" value={settings.hostName} onChange={(e) => set({ hostName: e.target.value })} /></label>
+            </div>
+          )}
+          <button type="button" className="choice" onClick={() => setPage('questions')}><span><b>Questions</b><small>{sources === null ? 'Loading the packs…' : names(chosen.filter(take).map((id) => `${take(id)} ${titleOf(id)}`), 'None yet')}</small></span></button>
+          <button type="button" className="choice" onClick={() => setPage('rules')}><span><b>Rules</b><small>{rules}</small></span></button>
+          {problem && <p className="msg err" role="alert">{problem}</p>}
         </div>
-      )}
-      <fieldset className="mix">
-        <legend>Questions from</legend>
-        {sources === null && <p role="status">Loading the packs…</p>}
-        {sources !== null && rows.map((id) => (
-          <div key={id} className="mixrow">
-            <span><b>{titleOf(id)}</b><small>{left[id] === undefined ? '' : `${left[id].toLocaleString()} to draw from`}</small></span>
-            <button type="button" className="btn quiet" aria-label={`Fewer from ${titleOf(id)}`} disabled={!settings.mix[id]} onClick={() => change(id, -STEP)}>−</button>
-            <output>{take(id)}</output>
-            <button type="button" className="btn quiet" aria-label={`More from ${titleOf(id)}`} disabled={total >= MOST || left[id] === 0 || (!settings.mix[id] && chosen.length >= MAX_SOURCES)} onClick={() => change(id, STEP)}>+</button>
-            {fillable(id) && <label className="link">{fillable(id)!.size ? 'Replace its questions from a file' : 'Load its questions from a file'}<input type="file" accept=".json,application/json" disabled={filling !== ''} onChange={(e) => { const f = e.target.files?.[0]; if (f) void fill(fillable(id)!, f); e.target.value = ''; }} /></label>}
-          </div>
-        ))}
-        {filling && <p role="status">{filling}</p>}
-        {more.length > 0 && (chosen.length >= MAX_SOURCES ? <p className="msg plain">{MAX_SOURCES} is the most for one game. Take one down to 0 to add another.</p> : (
-          <select aria-label="Add a category" value="" onChange={(e) => change(e.target.value, STEP)}>
-            <option value="">Add a category…</option>
-            {more.map((s) => <option key={s.id} value={s.id}>{s.title} ({s.size})</option>)}
-          </select>
-        ))}
-      </fieldset>
-      <fieldset className="picks">
-        <legend>Difficulty</legend>
-        {DIFFICULTIES.map((d) => <button key={d.id} type="button" className="pick" aria-pressed={settings.levels.includes(d.id)} onClick={() => set({ levels: toggle(settings.levels, d.id) })}>{d.name}</button>)}
-        <p className="msg plain">{settings.levels.length ? '' : 'All three. '}Easy is worth 100, medium 200 and hard 300.</p>
-      </fieldset>
-      <fieldset className="picks">
-        <legend>Time to answer after buzzing</legend>
-        {ANSWER_SECONDS.map((n) => <button key={n} type="button" className="pick" aria-pressed={settings.answerSeconds === n} onClick={() => set({ answerSeconds: n })}>{n ? `${n} seconds` : 'No limit'}</button>)}
-      </fieldset>
-      <label className="check"><input type="checkbox" checked={settings.losePoints} onChange={(e) => set({ losePoints: e.target.checked })} />A wrong answer loses the points</label>
-      <details>
-        <summary>More choices</summary>
-        <div className="stack">
-          <label className="check"><input type="checkbox" checked={settings.pictures} onChange={(e) => set({ pictures: e.target.checked })} />Picture questions</label>
-          <label className="check"><input type="checkbox" checked={settings.sounds} onChange={(e) => set({ sounds: e.target.checked })} />Questions with a tune</label>
-          <fieldset className="picks">
-            <legend>Subjects for the regular questions</legend>
-            {SUBJECTS.map((s) => <button key={s.id} type="button" className="pick" aria-pressed={settings.subjects.includes(s.id)} onClick={() => set({ subjects: toggle(settings.subjects, s.id) })}>{s.name}</button>)}
-          </fieldset>
+        <div className="dock">
+          <button className="btn primary" type="submit" disabled={busy || !total || sources === null}>{again ? 'Deal the next round' : 'Open the game'}</button>
+          <p role="status">{count}</p>
         </div>
-      </details>
-      <div className="row">
-        <button className="btn primary" type="submit" disabled={busy || !total || sources === null}>{again ? 'Deal the next round' : 'Open the game'}</button>
-        <p className="msg plain" role="status">{total} {total === 1 ? 'question' : 'questions'}</p>
-      </div>
-      {problem && <p className="msg err" role="alert">{problem}</p>}
-    </form>
+      </form>
+    </>
   );
 }

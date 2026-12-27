@@ -132,9 +132,13 @@ history of every review.
 
 ### Hosted games
 
-One person signs in, starts a game from the Play tab and chooses its code. Everyone else joins from
-their phone at `#join` with that code and a name, and a TV or laptop shows the board at `/tv`. The
-host can play too.
+One person signs in, starts a game from the Play tab and chooses its code. Everyone else taps Join a
+game on the front page, with that code, a name and no account, and a TV or laptop opens the TV screen
+(`/tv`) from there. The host can play too.
+
+Every screen fits its window without scrolling (`src/views/GameFrame.tsx`), also with a keyboard open and
+in a phone browser that asks for computer versions of sites. When the host ends the game, the TV and
+every phone say so and offer the next one.
 
 - **The host's device runs the game.** It holds the questions and answers, and sends the others only
   what they may see: the answer goes out when the host shows it. The game is kept in the host's
@@ -147,7 +151,7 @@ host can play too.
   decides whether an answer was right.
 - **Checking an answer.** The host can type what the player said, and the phone says right, close or no
   match without showing the answer, because the host may be playing. A right answer
-  counts at once, and the mark can be changed on the board; for the rest the host decides
+  counts at once, and the mark can be changed from the menu; for the rest the host decides
   (`src/lib/heard.ts`). What is typed stays on the host's device.
 - **After a miss** the buzzers open again for everyone who has
   not yet had a go.
@@ -162,11 +166,19 @@ host can play too.
   lists them apart from the pack they come in.
 - **Every buzzer's state** (ready, buzzed first, too late, missed, not connected) is worked out on the
   host's device and shown under each name on the TV and the phones.
+- **Sounds.** The TV plays a short sound for a chosen tile, a buzz (each player has a note of their own), a right
+  answer, a miss, the time running out and the winner. `public/tv-sounds.js` computes them, so there are no
+  recordings. The host can turn them off in the game menu, they wait while a question's own sound plays, and
+  a TV that cannot play them carries on without. Browsers want one press on the TV's page before any sound.
 - **Getting in.** The database checks the code and hands out a Realtime channel name nobody can
   guess. A code works until the host ends the game or for 12 hours, 20 wrong codes from one network
   stop it for ten minutes, and the host can lock the game. Removing a player moves the game to a new
   channel. Someone already in the game could still send false messages to it, such as a buzz in
   another player's name, or read the guesses other phones send: the protection is against people who are not in it.
+- **The code** stays the same from one game to the next on the host's device until the host changes it, so
+  a TV that remembers it needs nothing typed. A TV that hears from no game says why and offers to take another code.
+- **On a phone** a browser set to show computer versions of sites shrinks every page. The app draws itself
+  larger to make up for it (`src/lib/phone.ts`). The game's pages offer to install the app where the browser can.
 - **Where the questions come from.** A host mixes regular questions, library decks and packs made for
   games. Those packs are rows in `game_packs`, with pictures and sounds in `game_media`, which can be
   read only from inside a game. A pack with a `host_id` is kept to that account, which fills it from a

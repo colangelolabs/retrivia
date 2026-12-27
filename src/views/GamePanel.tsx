@@ -1,14 +1,15 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { QuestionWords } from '../components/Question';
 import { pointsFor, wordFor, type View } from '../lib/game';
 import { games, type Seat } from '../lib/gameServer';
+import { useRoom } from './GameFrame';
 import { Guesses, GuessEntry, type Sent } from './GameGuess';
 
 const EARLY_MS = 500;
 /** In the order people join. public/tv.css has the same ones as k0 to k11. */
 const PLAYER_COLORS = ['#ff7a5c', '#4fc3ff', '#c3ea5c', '#c99bff', '#ffc93d', '#3fe0ac', '#ff8fc4', '#8fa8ff', '#ff9f3f', '#6fe6ea', '#f2f0ea', '#e0b58a'];
 /** Sets --c to a player's color, for what is drawn in it. */
-const inColor = (view: View, id: string | null) => ({ '--c': PLAYER_COLORS[Math.max(0, view.players.findIndex((p) => p.id === id)) % PLAYER_COLORS.length] }) as CSSProperties;
+export const inColor = (view: View, id: string | null) => ({ '--c': PLAYER_COLORS[Math.max(0, view.players.findIndex((p) => p.id === id)) % PLAYER_COLORS.length] }) as CSSProperties;
 
 /** Keeps the screen on while a game is open, where the browser can. */
 export function useScreenOn() {
@@ -45,22 +46,72 @@ function Picture({ seat, picture, alt }: { seat: Seat; picture: string; alt: str
   return src ? <img className="gamepicture" src={src} alt={alt} /> : null;
 }
 
-export function Scores({ view, me, children }: { view: View; me: string | null; children?: (id: string) => ReactNode }) {
+const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** A score that counts up or down to where it is now. */
+function Count({ to }: { to: number }) {
+  const [shown, setShown] = useState(to);
+  const from = useRef(to);
+  useEffect(() => {
+    const start = from.current;
+    if (start === to) return;
+    if (still()) { from.current = to; setShown(to); return; }
+    const at = Date.now();
+    const t = window.setInterval(() => {
+      const part = Math.min(1, (Date.now() - at) / 700);
+      from.current = part < 1 ? Math.round((start + (to - start) * (1 - (1 - part) ** 3)) / 10) * 10 : to;
+      setShown(from.current);
+      if (part === 1) window.clearInterval(t);
+    }, 50);
+    return () => window.clearInterval(t);
+  }, [to]);
+  return <>{shown}</>;
+}
+
+/** Sparks in every player's color, for whoever won the game. */
+function Burst() {
+  return <div className="burst" aria-hidden="true">{Array.from({ length: 28 }, (_, i) => <i key={i} style={{ '--c': PLAYER_COLORS[i % PLAYER_COLORS.length], '--x': `${Math.cos(i * 2.4) * (60 + (i * i * 5) % 31 * 4)}px`, '--y': `${Math.sin(i * 2.4) * (50 + (i * i * 5) % 31 * 4)}px`, '--r': `${i * 67}deg` } as CSSProperties} />)}</div>;
+}
+
+/** My own points, for the top of the screen, because the list of everyone's is not always there. */
+export function MyScore({ view, me }: { view: View; me: string | null }) {
+  const player = view.players.find((p) => p.id === me);
+  return player && view.phase !== 'lobby' ? <span className="myscore" aria-label={`Your points: ${player.score}`}><i className="dot" style={inColor(view, me)} /><Count to={player.score} /></span> : null;
+}
+
+/** Everyone, best first, in two columns when there are many. `children` adds a button or two for each. */
+export function PlayerList({ view, me }: { view: View; me: string | null }) {
   const ranked = [...view.players].sort((a, b) => b.score - a.score);
+  const two = ranked.length > 3;
   return (
-    <ol className="board" aria-label="Scores">
+    <ol className={`board${two ? ' two' : ''}${view.phase === 'ask' ? ' asking' : ''}`} aria-label="Scores">
       {ranked.map((p) => (
         <li key={p.id}>
           <span className="rank">{ranked.findIndex((o) => o.score === p.score) + 1}</span>
           <i className="dot" style={inColor(view, p.id)} />
-          <span className="name">{p.name}{p.id === me && ' (you)'}</span>
-          <span className={`state ${view.buzzers[p.id]}`}>{wordFor(view, p.id)}</span>
-          {children?.(p.id)}
-          <span className="n">{p.score}</span>
+          <span className="name">{p.id !== me ? p.name : two ? 'You' : `${p.name} (you)`}</span>
+          <span className={`state ${view.buzzers[p.id]}`}>{two && view.buzzers[p.id] === 'first' ? 'First' : wordFor(view, p.id)}</span>
+          <span className="n"><Count to={p.score} /></span>
         </li>
       ))}
     </ol>
   );
+}
+
+/** The players under a game's screen, left out where there is no room for them: the question and the buttons come first. */
+export function Scores({ view, me, extra = 0 }: { view: View; me: string | null; extra?: number }) {
+  const { height, keys, wide } = useRoom();
+  const n = view.players.length;
+  const list = (n > 3 ? Math.ceil(n / 2) : n) * 34;
+  const rows = view.board.filter((r) => r.left.some(Boolean)).length;
+  const choosing = view.phase === 'pick' && view.asked < view.total;
+  // What the rest of the screen takes at least.
+  const rest = view.phase === 'ask' ? (view.question?.picture ? 580 : 490) + extra : view.phase === 'judge' ? 9999 : choosing ? 250 + rows * 46 : 0;
+  return n > 0 && !keys && !wide && height >= rest + list ? <PlayerList view={view} me={me} /> : null;
+}
+
+/** "You and Bob": whoever holds the phone comes first. */
+function together(ids: string[], me: string | null, nameOf: (id: string) => string) {
+  return [...ids].sort((a, b) => Number(b === me) - Number(a === me)).map(nameOf).join(' and ');
 }
 
 /**
@@ -71,7 +122,7 @@ function Outcome({ view, me, nameOf, onSkip }: { view: View; me: string | null; 
   const got = view.players.filter((p) => view.marks[p.id] === 'right').map((p) => p.id);
   const mine = me !== null && got.includes(me);
   const points = pointsFor(view.question?.level ?? 0);
-  const names = got.map(nameOf).join(' and ');
+  const names = together(got, me, nameOf);
   const line = !got.length ? 'Nobody got it' : !view.question?.unit ? `${names} got it` : got.length > 1 ? `${names} tied` : `${names} ${mine ? 'were' : 'was'} closest`;
   const only = view.players.find((p) => p.id === got[0]);
   return (
@@ -109,7 +160,8 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPi
   const mine = got.some((p) => p.id === me);
   /** While the question is open, whoever missed it last. */
   const missed = view.phase === 'ask' ? Object.keys(view.marks).at(-1) ?? null : null;
-  const gotNames = got.map((p) => nameOf(p.id)).join(' and ');
+  const rows = view.board.filter((r) => r.left.some(Boolean));
+  const gotNames = together(got.map((p) => p.id), me, nameOf);
   const seconds = view.dueAt === null ? null : Math.max(0, Math.ceil((view.dueAt - now) / 1000));
 
   // On the press itself, not the release. Pressing before the buzzers open costs half a second.
@@ -120,8 +172,6 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPi
   }
   const early = now - offset < lockedUntil;
 
-  // A new question or the board is read from the top, wherever the last one was scrolled to.
-  useEffect(() => { window.scrollTo(0, 0); }, [view.phase, view.asked, ending]);
   useEffect(() => { if (ending && mine) navigator.vibrate?.([40, 70, 140]); }, [ending, mine]);
 
   const buzzer = () => {
@@ -140,7 +190,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPi
     // A click with no press before it comes from a keyboard or a screen reader.
     return (
       <div className="buzzer">
-        <p className="line" role="status">{line}<small>{more}</small></p>
+        <p className="line" role="status">{line}{view.up && seconds ? <span className="left">{seconds}</span> : null}<small>{more}</small></p>
         <button type="button" className={`push ${look}`} aria-label={canPress ? 'Buzz' : String(word)} aria-disabled={!open || !canPress}
           onPointerDown={() => { handled.current = true; if (canPress) press(); }} onClick={() => { if (!handled.current && canPress) press(); handled.current = false; }}>
           <i className="halo" /><i className="rim" /><i className="led" /><i className="well" /><i className="side" /><i className="cap" /><i className="flash" /><span className={`say${typeof word === 'number' ? ' seconds' : ''}`}>{word}</span>
@@ -150,19 +200,19 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPi
   };
 
   return (
-    <section className={`qcard game${(view.phase === 'ask' && me && view.up === me) || (ending && mine) ? ' mine' : ''}`} style={inColor(view, me)} aria-live="polite">
+    <section className={`game in-${view.phase}${ending ? ' ending' : ''}${(view.phase === 'ask' && me && view.up === me) || (ending && mine) ? ' mine' : ''}`} style={inColor(view, me)} aria-live="polite">
       <i className="spill" />
       {view.phase === 'lobby' && <p className="question">{me ? `You are in, ${view.players.find((p) => p.id === me)?.name}. The game starts soon.` : 'Waiting for everyone to join.'}</p>}
 
       {ending && <Outcome key={view.boardAt} view={view} me={me} nameOf={nameOf} onSkip={onSkip} />}
-      {!ending && q && view.phase !== 'lobby' && view.phase !== 'over' && (
-        <>
+      {!ending && q && (view.phase === 'ask' || view.phase === 'judge') && (
+        <div key={view.asked} className="ask">
           <div className="chiprow"><span className="chip">{q.row}</span><span className="chip plain">{pointsFor(q.level)}</span><span className="count">{view.asked} / {view.total}</span></div>
-          {!shown && <p className="question">{q.picture ? 'Get ready: a picture' : q.sound ? 'Get ready to listen' : q.unit ? 'Get ready to guess a number' : 'Get ready'}</p>}
+          {!shown && <div className="tile"><i className="front">{pointsFor(q.level)}</i><p className="question">{q.picture ? 'Get ready: a picture' : q.sound ? 'Get ready to listen' : q.unit ? 'Get ready to guess a number' : 'Get ready'}</p></div>}
           {/* Loaded while everyone waits, so it is there when the question opens. */}
-          {q.picture && <div hidden={!shown}><Picture key={view.asked} seat={seat} picture={q.picture} alt={q.pictureAlt} /></div>}
+          {q.picture && <div className="pic" hidden={!shown}><Picture key={view.asked} seat={seat} picture={q.picture} alt={q.pictureAlt} /></div>}
           {shown && <p className={`question${q.text.length > 90 ? ' long' : ''}`}><QuestionWords text={q.text} /></p>}
-        </>
+        </div>
       )}
       {view.phase === 'ask' && (!q?.unit ? buzzer() : me && open && <GuessEntry key={view.turn} unit={q.unit} points={pointsFor(q.level)} sent={guess} onGuess={onGuess} />)}
       {!ending && view.answer && view.phase !== 'over' && (
@@ -177,17 +227,21 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPi
       )}
 
       {!ending && view.phase === 'pick' && view.asked < view.total && (
-        <div className="stack tight">
+        <>
           <p className="verdict">{view.picker === me ? 'Your turn to choose' : `${nameOf(view.picker)} chooses`}</p>
-          {(view.picker === me || mayPick) && view.board.filter((r) => r.left.some(Boolean)).map((r) => (
-            <div key={r.row} className="pickrow">
-              <span>{r.row}</span>
-              {r.left.map((n, i) => <button key={i} type="button" className="btn" disabled={!n} aria-label={`${r.row} for ${pointsFor(i + 1)}`} onClick={() => onPick(r.row, i + 1)}>{pointsFor(i + 1)}</button>)}
-            </div>
-          ))}
-        </div>
+          {/* The others see the board too, but only the one who chooses can press. */}
+          <div className={`pickrows${view.picker === me || mayPick ? '' : ' watch'}`} style={{ '--n': rows.length } as CSSProperties}>
+            {rows.map((r) => (
+              <div key={r.row} className="pickrow">
+                <span>{r.row}</span>
+                {r.left.map((n, i) => <button key={i} type="button" className="btn" disabled={!n || !(view.picker === me || mayPick)} data-left={n} aria-label={`${r.row} for ${pointsFor(i + 1)}`} onClick={() => onPick(r.row, i + 1)}>{pointsFor(i + 1)}</button>)}
+              </div>
+            ))}
+          </div>
+        </>
       )}
       {!ending && view.phase === 'pick' && view.asked === view.total && <p className="verdict">That was the last question</p>}
+      {view.phase === 'over' && won.length === 1 && <Burst />}
       {view.phase === 'over' && <p className="question">{won.length === 1 ? `${nameOf(won[0].id)} ${won[0].id === me ? 'win' : 'wins'}!` : won.length ? 'It’s a tie!' : 'The game is over.'}</p>}
     </section>
   );

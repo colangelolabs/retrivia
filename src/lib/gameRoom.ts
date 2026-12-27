@@ -22,7 +22,9 @@ export type HostMessage =
   | { t: 'view'; n: number; view: View }
   | { t: 'pong'; id: string; c: number; h: number }
   /** The game moved to a new channel, or ended: ask the server for a seat again. */
-  | { t: 'moved' };
+  | { t: 'moved' }
+  /** The host has ended the game. A device that misses this finds out by asking the server. */
+  | { t: 'ended' };
 
 export const BEAT_MS = 4000;
 const RESEND_MS = 350;
@@ -59,6 +61,8 @@ export interface HostRoom {
   moveWithout(id: string, channel: string): void;
   /** Connects afresh, for a phone that has been in another app: its old connection may be dead without knowing. */
   wake(): void;
+  /** Tells everyone that the game has ended, a few times, and closes. */
+  end(): void;
   close(): void;
 }
 
@@ -72,6 +76,7 @@ export function hostRoom(open: OpenLink, channel: string, first: Game, own: stri
   let repeat: typeof timer;
   const seen = new Map(first.players.map((p) => [p.id, now()]));
   const tvs = new Map<string, number>();
+  let ended = false;
   let link = connect(channel);
 
   function connect(to: string): Link {
@@ -83,6 +88,7 @@ export function hostRoom(open: OpenLink, channel: string, first: Game, own: stri
   /** The host's own player is never heard from here. */
   const isAway = (id: string) => id !== own && !recent(seen, id);
   function publish() {
+    if (ended) return;
     const view = viewOf(game, game.players.map((p) => p.id).filter(isAway));
     if (up) link.send({ t: 'view', n: now(), view });
     onChange({ game, view, up, tvs: [...tvs.keys()].filter((id) => recent(tvs, id)).length });
@@ -134,6 +140,7 @@ export function hostRoom(open: OpenLink, channel: string, first: Game, own: stri
   const beat = setInterval(() => {
     if (!up && now() - upSince > STALE_MS) wake(); else publish();
   }, BEAT_MS);
+  function stop() { clearInterval(beat); clearTimeout(timer); clearTimeout(repeat); }
   publish();
   arm();
   return {
@@ -149,7 +156,15 @@ export function hostRoom(open: OpenLink, channel: string, first: Game, own: stri
       link = connect(to);
       act((g, t) => remove(g, id, t));
     },
-    close() { clearInterval(beat); clearTimeout(timer); clearTimeout(repeat); link.close(); },
+    end() {
+      ended = true;
+      stop();
+      const say = () => link.send({ t: 'ended' });
+      say();
+      setTimeout(say, 300);
+      setTimeout(() => { say(); link.close(); }, 1000);
+    },
+    close() { stop(); if (!ended) link.close(); },
   };
 }
 
@@ -157,6 +172,8 @@ export interface GuestState {
   view: View | null;
   /** False when nothing has been heard from the host for a while. */
   live: boolean;
+  /** The host has ended the game, and nothing more will come. */
+  ended: boolean;
   /** The turn this phone has pressed for, or 0. */
   tapped: number;
   /** The last closest guess sent from here, and the turn it was for. It has arrived once the view's `guessed` holds its `n`. */
@@ -177,7 +194,7 @@ export interface GuestRoom {
 
 /** `reseat` asks the server which channel this device's seat is good for: null means it has none any more. */
 export function guestRoom(open: OpenLink, channel: string, me: { id: string; name: string }, reseat: () => Promise<string | null>, onChange: (s: GuestState | null) => void, now: () => number = Date.now): GuestRoom {
-  let state: GuestState = { view: null, live: false, tapped: 0, guess: null, offset: 0 };
+  let state: GuestState = { view: null, live: false, ended: false, tapped: 0, guess: null, offset: 0 };
   let up = false;
   let heardAt = now();
   let newest = 0;
@@ -220,6 +237,7 @@ export function guestRoom(open: OpenLink, channel: string, me: { id: string; nam
       if (!samples.length) ping();
       set({ view, live: true, offset: samples.length ? state.offset : atLeast });
     } else if (m.t === 'moved') void check();
+    else if (m.t === 'ended' && !closed) { set({ ended: true }); close(); }
   }
   /** Finds out where the game is now, and reconnects there. */
   async function check() {
