@@ -100,7 +100,7 @@ export interface View extends Shared {
   /** How many questions of each level are left in each row. */
   board: { row: string; left: number[] }[];
   total: number;
-  question: Pick<Question, 'row' | 'level' | 'text' | 'picture' | 'pictureAlt' | 'sound'> & { /** Null for a question to buzz for. */ unit: string | null; /** A song plays on the host's phone. */ tune: boolean } | null;
+  question: Pick<Question, 'row' | 'level' | 'text' | 'picture' | 'pictureAlt' | 'sound'> & { /** Null for a question to buzz for. */ unit: string | null; /** A song plays on the host's phone. */ tune: boolean; /** The song and the artist each count. */ both: boolean } | null;
   /** Everyone whose press has arrived, so a phone knows to stop sending it. */
   heard: string[];
   buzzers: Record<string, BuzzerState>;
@@ -316,7 +316,7 @@ export function viewOf(g: Game, away: string[] = []): View {
     ...shared,
     board: rows.map((row) => ({ row, left: [1, 2, 3].map((l) => board.filter((x) => x.row === row && x.level === l).length) })),
     total: g.asked + board.length,
-    question: q && { row: q.row, level: q.level, text: q.text, picture: q.picture, pictureAlt: q.pictureAlt, sound: q.sound, unit: q.closest?.unit ?? null, tune: !!q.clip },
+    question: q && { row: q.row, level: q.level, text: q.text, picture: q.picture, pictureAlt: q.pictureAlt, sound: q.sound, unit: q.closest?.unit ?? null, tune: !!q.clip, both: !!q.artist },
     heard: taps.map((t) => t.id),
     buzzers: Object.fromEntries(g.players.map((p) => [p.id, buzzerOf(g, p.id, away.includes(p.id))])),
     answer: q && g.phase !== 'ask' ? { answer: q.answer, also: q.also, note: q.note, credit: q.credit } : null,

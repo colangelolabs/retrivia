@@ -578,7 +578,7 @@
         if (v.asked === v.total) add(main, el('p', 'big', 'That was the last question.'));
         else add(main, el('p', 'big', (got ? got.name + (half(got) ? ' got half, and' : !v.question.unit ? ' got it, and' : gotIt().length > 1 ? ' tied, and' : ' was closest, and') : nameOf(v.picker)) + (got ? ' chooses next' : ' chooses')), board());
       } else if (v.phase === 'ask' && waiting) {
-        add(main, tile(v.question, v.question.picture ? 'Get ready: a picture' : v.question.sound || v.question.tune ? 'Get ready to listen' : v.question.unit ? 'Get ready to guess a number' : 'Get ready'));
+        add(main, tile(v.question, v.question.picture ? 'Get ready: a picture' : v.question.both ? 'Listen for the song and the artist' : v.question.sound || v.question.tune ? 'Get ready to listen' : v.question.unit ? 'Get ready to guess a number' : 'Get ready'));
         // Fetched while everyone waits, so it is there when the question opens.
         if (v.question.sound && audio) loadSound(v.question.sound, function () {});
         if (v.question.picture) loadPicture(v.question.picture, function (address) { new Image().src = address; });
@@ -586,12 +586,12 @@
       } else if (v.phase === 'ask') {
         add(main, questionBlock(!!v.up));
         if (v.question.unit) add(main, el('p', 'rule', 'Type a number on your phone. The closest guess wins ' + v.question.level * 100 + '.'), el('p', 'muted', Object.keys(v.guessed).length + ' of ' + online() + ' guesses are in'));
-        else if (v.up) add(main, bigName(nameOf(v.up)), v.dueAt ? add(el('div', 'time'), el('i')) : null, v.dueAt ? el('p', 'clock', '') : null);
-        else add(main, v.question.sound ? el('p', 'tune', soundReady() ? '' : 'The sound is off on this TV') : null, missed ? el('p', 'rule', nameOf(missed) + ' missed') : null, el('p', 'muted', missed ? 'Everyone else can buzz' : 'Buzz when you know it'));
+        else if (v.up) add(main, bigName(nameOf(v.up)), v.question.both ? el('p', 'rule', 'Say the song and the artist') : null, v.dueAt ? add(el('div', 'time'), el('i')) : null, v.dueAt ? el('p', 'clock', '') : null);
+        else add(main, v.question.sound ? el('p', 'tune', soundReady() ? '' : 'The sound is off on this TV') : null, missed ? el('p', 'rule', nameOf(missed) + ' missed') : null, v.question.both ? el('p', 'rule', 'Buzz, then say both out loud') : null, el('p', 'muted', v.question.both ? 'Know just one? It’s half the points.' : missed ? 'Everyone else can buzz' : 'Buzz when you know it'));
       } else if (v.phase === 'judge' && v.question.unit) {
         add(main, questionBlock(true), answerBlock(), guesses());
       } else if (v.phase === 'judge') {
-        add(main, questionBlock(true), answerBlock(), el('p', 'big', 'Was ' + nameOf(v.up) + ' right?'));
+        add(main, questionBlock(true), answerBlock(), el('p', 'big', v.question.both ? 'What did ' + nameOf(v.up) + ' get?' : 'Was ' + nameOf(v.up) + ' right?'));
       } else {
         var ol = el('ol', 'final'), order = ranked(), won = winner();
         order.forEach(function (p, i) { if (p.id !== won) add(ol, el('li', '', placeOf(order, i) + '. ' + p.name + ' ' + p.score)); });

@@ -180,13 +180,13 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPi
     const heard = view.heard.includes(me);
     const canPress = !view.up && !view.marks[me] && !tapped && !heard;
     const [look, word, line, more] =
-      view.up === me ? seconds === 0 ? ['in', 'Time’s up', 'Did you get it?', mayPick ? 'Mark it below to go on.' : 'The game master decides.'] : ['in', seconds ?? 'Go', 'You’re first. Say your answer!']
-      : view.up ? [view.beaten.includes(me) ? 'out' : 'wait', view.beaten.includes(me) ? 'Too late' : 'Wait', seconds === 0 ? `Time’s up for ${nameOf(view.up)}` : `${nameOf(view.up)} buzzed first`, view.beaten.includes(me) ? 'You buzzed too, just after.' : '']
+      view.up === me ? seconds === 0 ? ['in', 'Time’s up', 'Did you get it?', mayPick ? 'Mark it below to go on.' : 'The game master decides.'] : ['in', seconds ?? 'Go', q?.both ? 'Say the song and the artist!' : 'You’re first. Say your answer!', q?.both ? 'Out loud. Just one is half the points.' : '']
+      : view.up ? [view.beaten.includes(me) ? 'out' : 'wait', view.beaten.includes(me) ? 'Too late' : 'Wait', seconds === 0 ? `Time’s up for ${nameOf(view.up)}` : `${nameOf(view.up)} buzzed first`, view.beaten.includes(me) ? 'You buzzed too, just after.' : q?.both ? 'They say the song and the artist.' : '']
       : view.marks[me] ? ['out missed', 'Missed', view.losePoints ? `You missed this one: −${pointsFor(q?.level ?? 0)}` : 'You missed this one', 'The others can still buzz.']
       : !canPress ? ['in', 'Buzzed', heard ? 'Checking who was first' : 'Sending it…']
       : early ? ['out', 'Too early', 'Press again when it lights up']
       : missed ? [open ? 'open' : 'wait', open ? 'Buzz' : 'Wait', `${nameOf(missed)} missed`, 'Press if you know it.']
-      : open ? ['open', 'Buzz', 'Press when you know it']
+      : open ? ['open', 'Buzz', q?.both ? 'Press, then say the song and the artist' : 'Press when you know it', q?.both ? 'Know just one? It’s half the points.' : '']
       : ['wait', 'Wait', 'It lights up when you can buzz'];
     // A click with no press before it comes from a keyboard or a screen reader.
     return (
@@ -209,7 +209,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPi
       {!ending && q && (view.phase === 'ask' || view.phase === 'judge') && (
         <div key={view.asked} className="ask">
           <div className="chiprow"><span className="chip">{q.row}</span><span className="chip plain">{pointsFor(q.level)}</span><span className="count">{view.asked} / {view.total}</span></div>
-          {!shown && <div className="tile"><i className="front">{pointsFor(q.level)}</i><p className="question">{q.picture ? 'Get ready: a picture' : q.sound || q.tune ? 'Get ready to listen' : q.unit ? 'Get ready to guess a number' : 'Get ready'}</p></div>}
+          {!shown && <div className="tile"><i className="front">{pointsFor(q.level)}</i><p className="question">{q.picture ? 'Get ready: a picture' : q.both ? 'Listen for the song and the artist' : q.sound || q.tune ? 'Get ready to listen' : q.unit ? 'Get ready to guess a number' : 'Get ready'}</p></div>}
           {/* Loaded while everyone waits, so it is there when the question opens. */}
           {q.picture && <div className="pic" hidden={!shown}><Picture key={view.asked} seat={seat} picture={q.picture} alt={q.pictureAlt} /></div>}
           {shown && <p className={`question${q.text.length > 90 ? ' long' : ''}`}><QuestionWords text={q.text} /></p>}
