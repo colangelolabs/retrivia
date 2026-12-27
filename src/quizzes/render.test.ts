@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { resolveImage } from '../lib/images';
+import { checkAnswer } from '../lib/match';
 import { quizzes } from './index';
-import { answerText, cardsOf, esc, flagCodes, quizPath, SITE, siteFiles } from './render';
+import { keepKey, keptCards, seedSql } from './keep';
+import { answerText, cardsOf, esc, flagCodes, hubPage, quizPage, quizPath, SITE, siteFiles } from './render';
 
 const files = siteFiles();
 const pages = Object.entries(files).filter(([name]) => name.endsWith('.html'));
@@ -69,5 +71,35 @@ describe('generated pages', () => {
       expect(files['sitemap.xml']).toContain(`<loc>${SITE}${quizPath(quiz)}</loc>`);
       expect(files['quizzes.html']).toContain(`href="${quizPath(quiz)}"`);
     }
+  });
+});
+
+describe('keeping missed questions', () => {
+  const all = quizzes.flatMap(cardsOf);
+
+  it('gives every question a key of its own that the app can turn into a card', () => {
+    expect(new Set(all.map(keepKey)).size).toBe(all.length);
+    for (const c of keptCards().values()) {
+      expect(c.answer, c.question).toBeTruthy();
+      expect(c.question, 'needs the choices to make sense').not.toMatch(/which of these/i);
+      if (c.image) expect(resolveImage(c.image), c.image).not.toBeNull();
+    }
+  });
+
+  it('accepts the answer that the card itself gives', () => {
+    for (const c of keptCards().values()) expect(checkAnswer(c.answer, c.answer, c.alternatives, c.question).kind, c.question).toBe('correct');
+  });
+
+  it('has the same questions in the seed file', async () => {
+    await expect(seedSql()).toMatchFileSnapshot('../../supabase/seed/quizzes.sql');
+  });
+
+  it('offers it only when accounts are open', () => {
+    for (const quiz of quizzes) {
+      expect(quizPage(quiz, false)).not.toContain('data-do="keep"');
+      expect(quizPage(quiz, true)).toContain('data-do="keep"');
+      expect(quizPage(quiz, true)).not.toContain('New accounts aren’t open yet');
+    }
+    expect(hubPage(false)).toContain('New accounts aren’t open yet');
   });
 });

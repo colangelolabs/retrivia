@@ -3,6 +3,9 @@ import type { BankCount, Card, Deck, PlayStat, Progress, RoundAnswer, RoundSumma
 
 type Row = Record<string, any>;
 
+/** The account that owns the built-in library. */
+const LIBRARY = '00000000-0000-4000-8000-000000000001';
+
 function fail(error: { message: string } | null): void {
   if (error) throw new Error(error.message);
 }
@@ -233,6 +236,22 @@ export function createSupabaseStore(url: string, anonKey: string): Store {
 
     async unpickCard(cardId) {
       fail((await sb.from('card_picks').delete().eq('card_id', cardId).eq('user_id', await uid())).error);
+    },
+
+    async keepQuestions(keys) {
+      const find = async (column: 'question' | 'image', values: string[]) => {
+        if (!values.length) return [];
+        const { data, error } = await sb.from('cards').select('id, question, image, decks!inner(owner_id)').eq('decks.owner_id', LIBRARY).in(column, values);
+        fail(error);
+        return (data ?? []).map((r: Row) => [r[column], r.id] as const);
+      };
+      // The library can ask the same thing twice, so keep one card for each key.
+      const ids = new Map([
+        ...await find('image', keys.filter((k) => k.startsWith('flag:'))),
+        ...await find('question', keys.filter((k) => !k.startsWith('flag:'))),
+      ]);
+      if (ids.size) fail((await sb.from('card_picks').upsert([...ids.values()].map((card_id) => ({ card_id })), { onConflict: 'user_id,card_id', ignoreDuplicates: true })).error);
+      return ids.size;
     },
 
     async similarCards(question) {

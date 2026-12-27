@@ -111,6 +111,8 @@ export interface Store {
   pickedCards(): Promise<Card[]>;
   pickCard(cardId: string): Promise<void>;
   unpickCard(cardId: string): Promise<void>;
+  /** Puts questions missed in a public quiz into this user's reviews, by their keys (src/quizzes/keep.ts). Returns how many were found. */
+  keepQuestions(keys: string[]): Promise<number>;
   similarCards(question: string): Promise<SimilarCard[]>;
   sampleCards(subjects: string[], difficulties: number[], count: number): Promise<Card[]>;
   bankCounts(): Promise<BankCount[]>;

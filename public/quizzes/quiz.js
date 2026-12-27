@@ -1,5 +1,6 @@
 // Turns the answers under a public quiz into a game: pick a choice, see the score, and go again with the
-// ones you missed. The pages work without it, and nothing is stored or sent.
+// ones you missed. The pages work without it. Nothing is sent, and nothing is stored unless someone asks to keep
+// the questions they missed: then the app, on the same site, finds the list (src/lib/kept.ts).
 (() => {
   const quiz = document.querySelector('.quiz');
   const cards = [...quiz.querySelectorAll('.qcard')];
@@ -7,6 +8,8 @@
   const score = quiz.querySelector('.score');
   const finish = quiz.querySelector('.finish');
   const reveal = tools.querySelector('[data-do="reveal"]');
+  const offer = finish.querySelector('.offer');
+  const missedEver = new Set(); // since the page was opened, so a good second round does not empty the list
   let round = cards;
   const results = new Map(); // card -> whether it was answered right, for the cards of this round
 
@@ -26,6 +29,32 @@
       ? 'The ones you missed are the ones worth another try, while the answers are fresh.'
       : 'All of them. The real test is whether you still know them next week.';
     finish.querySelector('button').textContent = missed ? `Go again with the ${plural(missed)} you missed` : 'Play it all again';
+    finish.querySelector('.missed').replaceChildren(...round.filter((card) => !results.get(card)).map(missedItem));
+    if (!offer) return;
+    offer.hidden = !missedEver.size;
+    offer.querySelector('h3').textContent = `Keep the ${plural(missedEver.size)} you missed`;
+    offer.querySelector('button').textContent = missedEver.size === 1 ? 'Keep it' : `Keep these ${missedEver.size}`;
+  }
+
+  /** The question and its answer, or its flag. */
+  function missedItem(card) {
+    const item = document.createElement('li');
+    const flag = card.querySelector(`[data-choice="${card.dataset.answer}"] img`);
+    const answer = flag ? flag.cloneNode() : Object.assign(document.createElement('b'), { textContent: card.querySelector('.answer .a').textContent });
+    item.append(Object.assign(document.createElement('span'), { textContent: card.querySelector('.question').textContent }), answer);
+    return item;
+  }
+
+  function keep() {
+    const KEY = 'retrivia.kept';
+    try {
+      const before = JSON.parse(localStorage.getItem(KEY) ?? 'null')?.keys ?? [];
+      localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), keys: [...new Set([...before, ...[...missedEver].map((card) => card.dataset.keep)])] }));
+    } catch {
+      offer.querySelector('.credit').textContent = 'This browser does not let the page save anything, so the questions cannot be kept.';
+      return;
+    }
+    location.assign('/#review');
   }
 
   function settle(card, picked) {
@@ -33,6 +62,7 @@
     const answer = card.dataset.answer;
     const right = picked?.dataset.choice === answer;
     results.set(card, right);
+    if (!right) missedEver.add(card);
     for (const b of buttons(card)) {
       b.disabled = true;
       if (b.dataset.choice === answer) b.classList.add('right');
@@ -65,6 +95,7 @@
     if (!button) return;
     if (button.dataset.choice) return settle(button.closest('.qcard'), button);
     if (button.dataset.do === 'print') return window.print();
+    if (button.dataset.do === 'keep') return keep();
     if (button.dataset.do === 'reveal') {
       const show = reveal.textContent.startsWith('Show');
       deal(cards);
