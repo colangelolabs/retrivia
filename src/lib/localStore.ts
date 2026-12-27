@@ -27,6 +27,7 @@ export function createLocalStore(): Store {
   return {
     mode: 'local',
     async user() { return { id: 'local', email: null, username: null }; },
+    async accessToken() { return null; },
     onAuthChange() { return () => {}; },
     async signIn() { throw new Error('Accounts need a Supabase project. See the README.'); },
     async signInWithPassword() { throw new Error('Accounts need a Supabase project. See the README.'); },

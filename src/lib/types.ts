@@ -79,6 +79,8 @@ export interface LeaderRow { username: string; reviews: number }
 export interface Store {
   mode: 'local' | 'cloud';
   user(): Promise<User | null>;
+  /** What proves to the server who is signed in, or null when nobody is. */
+  accessToken(): Promise<string | null>;
   onAuthChange(fn: () => void): () => void;
   /** Emails a one-time sign-in link. */
   signIn(email: string): Promise<void>;
