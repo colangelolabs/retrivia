@@ -102,6 +102,18 @@ export function createLocalStore(): Store {
     async pickedCards() { return []; },
     async pickCard() {},
     async unpickCard() {},
+    async keepQuestions(keys) {
+      const cards = (await import('../quizzes/keep')).keptCards();
+      const found = keys.map((k) => cards.get(k)).filter((c) => c !== undefined);
+      const d = read();
+      let deck = d.decks.find((k) => k.title === 'From the quizzes');
+      if (!deck) d.decks.push(deck = { id: id(), owner_id: 'local', title: 'From the quizzes', description: '', is_public: false, owned: true, subscribed: false, card_count: 0, owner_name: null });
+      const { id: deck_id } = deck;
+      const have = new Set(d.cards.filter((c) => c.deck_id === deck_id).map((c) => c.image ?? c.question));
+      d.cards.push(...found.filter((c) => !have.has(c.image ?? c.question)).map((c) => ({ ...c, id: id(), deck_id, source: 'retrivia', license: '', distractors: [], created_at: new Date().toISOString() })));
+      write(d);
+      return found.length;
+    },
     async similarCards(question) {
       const q = normalize(question);
       const d = read();

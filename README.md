@@ -76,7 +76,7 @@ Everything in the app needs an account, so search engines see only its first scr
 `/quizzes` are for people without one. They are plain HTML written at build time by
 `scripts/quizPages.ts`, with every question and answer in the page itself; `public/quizzes/quiz.js`
 adds the scoring, the second go at missed questions and the printed answer key. Nothing a visitor
-does there is stored or sent.
+does there is sent, and nothing is stored unless they ask to keep the questions they missed.
 
 - **To add a quiz**, copy a content file in `src/quizzes/` and list it in `index.ts`. The address, link
   preview, structured data and sitemap entry follow from it, and `npm test` checks them.
@@ -84,6 +84,10 @@ does there is stored or sent.
   check, shown at the foot of the page. Facts that change, such as capitals, need checking again.
 - **The questions are written for these pages.** Open Trivia Database questions are CC BY-SA and would
   bring that license with them.
+- **Keeping missed questions** is off until `SIGN_UPS_OPEN` in `src/quizzes/render.ts` is true. The end of a
+  quiz then offers it. Pressing the button saves a list in the browser (`src/lib/kept.ts`) and opens the app;
+  the next sign-in there puts those questions in that person's reviews, as saved questions from the bank.
+  `supabase/seed/quizzes.sql` adds the ones the bank does not have, and a test keeps it equal to the quizzes.
 - Titles stay within 60 characters and descriptions within 160, which is about what search results show.
 
 ### Data model

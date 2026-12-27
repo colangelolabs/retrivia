@@ -5,6 +5,8 @@ export interface FlagChoice {
   alt: string;
 }
 
+export const isFlag = (c: string | FlagChoice): c is FlagChoice => typeof c !== 'string';
+
 export interface QuizCard {
   q: string;
   choices: (string | FlagChoice)[];
@@ -15,6 +17,11 @@ export interface QuizCard {
   hook: string;
   /** Pages the facts were checked against. */
   sources: string[];
+  /**
+   * What differs when the question is reviewed in the app, where there are no choices to pick from. Where the
+   * question bank already asks the same thing in other words, `question` holds the bank's wording.
+   */
+  keep?: { question?: string; answer?: string; note?: string; alternatives?: string[] };
 }
 
 export interface QuizGroup {

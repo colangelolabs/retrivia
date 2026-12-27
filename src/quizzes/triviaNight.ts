@@ -70,6 +70,7 @@ export const triviaNight: Quiz = {
       choices: ['Vatican City', 'Monaco', 'San Marino'], answer: 0,
       why: 'It is the smallest by area and by population, with under a thousand residents, and all of it is inside Rome.',
       hook: 'San Marino is also inside Italy, but it is in the hills, away from Rome.',
+      keep: { alternatives: ['Vatican', 'Holy See'] },
       sources: [wiki('Vatican_City')],
     },
     {
@@ -91,6 +92,7 @@ export const triviaNight: Quiz = {
       choices: ['Vincent van Gogh', 'Paul Gauguin', 'Claude Monet'], answer: 0,
       why: 'The friend was Paul Gauguin, and the ear came after a quarrel with him in December 1888.',
       hook: 'Gauguin got the flowers and then the fight.',
+      keep: { alternatives: ['Van Gogh'] },
       sources: [wiki('Vincent_van_Gogh')],
     },
     {

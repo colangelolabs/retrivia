@@ -1,0 +1,88 @@
+-- The questions of the public quiz pages, for people who keep the ones they missed.
+-- Written by seedSql in src/quizzes/keep.ts: after changing a quiz, run "npm test -- -u".
+-- Run it after the other files here. It leaves out questions the library already has, so it can be run again.
+insert into public.decks (owner_id, title, description, is_public, is_library)
+select '00000000-0000-4000-8000-000000000001', 'From the quizzes', 'Questions from the quizzes at retrivia.app/quizzes.', true, true
+where not exists (select 1 from public.decks where owner_id = '00000000-0000-4000-8000-000000000001' and title = 'From the quizzes');
+
+insert into public.cards (deck_id, question, answer, note, alternatives, subject, difficulty, image, source, license)
+select d.id, v.question, v.answer, v.note, v.alternatives, v.subject, v.difficulty, v.image, 'retrivia', ''
+from public.decks d, (values
+('Whose flag is this?', 'Ireland', 'Read from the pole: the Emerald Isle puts its green first.', '{}'::text[], 'geography', 2, 'flag:ie'),
+('Whose flag is this?', 'New Zealand', 'The smaller country has fewer stars.', '{}'::text[], 'geography', 2, 'flag:nz'),
+('Whose flag is this?', 'Poland', 'Poland has snow on top.', '{}'::text[], 'geography', 2, 'flag:pl'),
+('Whose flag is this?', 'Luxembourg', 'Lux is Latin for light, and Luxembourg has the lighter blue.', '{}'::text[], 'geography', 2, 'flag:lu'),
+('Whose flag is this?', 'Iceland', 'Ice is blue, and so is Iceland’s background.', '{}'::text[], 'geography', 2, 'flag:is'),
+('Whose flag is this?', 'Mexico', 'No eagle? Italy.', '{}'::text[], 'geography', 2, 'flag:mx'),
+('Whose flag is this?', 'Niger', 'Niger reaches into the Sahara, so look for the sun.', '{}'::text[], 'geography', 2, 'flag:ne'),
+('Whose flag is this?', 'Liberia', 'Liberia is the lone star.', '{}'::text[], 'geography', 2, 'flag:lr'),
+('Whose flag is this?', 'Puerto Rico', 'R for Rico, R for red stripes.', '{}'::text[], 'geography', 2, 'flag:pr'),
+('Whose flag is this?', 'Philippines', 'The sunnier country has the sun on its flag.', '{}'::text[], 'geography', 2, 'flag:ph'),
+('Whose flag is this?', 'Colombia', 'C for Colombia, C for clear.', '{}'::text[], 'geography', 2, 'flag:co'),
+('Whose flag is this?', 'Slovenia', 'Turn the V in Slovenia upside down and you have a mountain.', '{}'::text[], 'geography', 2, 'flag:si'),
+('Whose flag is this?', 'Guinea', 'Guinea reads like a traffic light from the top: red, yellow, green.', '{}'::text[], 'geography', 2, 'flag:gn'),
+('Whose flag is this?', 'Qatar', 'Bahrain’s five points stand for the five pillars of Islam. If there are more than five, it is Qatar.', '{}'::text[], 'geography', 2, 'flag:qa'),
+('Whose flag is this?', 'Yemen', 'Egypt has the eagle, Iraq has the inscription, Yemen has neither.', '{}'::text[], 'geography', 2, 'flag:ye'),
+('Whose flag is this?', 'Latvia', 'Latvia, less white.', '{}'::text[], 'geography', 2, 'flag:lv'),
+('Whose flag is this?', 'Chad', 'Chad is the darker shade.', '{}'::text[], 'geography', 2, 'flag:td'),
+('The fifth-largest country in the world. The country France shares its longest border with. The only one in the Americas that speaks Portuguese.', 'Brazil', 'France’s longest border is in the rainforest.', '{}'::text[], 'general', 2, null),
+('Home of the only parrot that can’t fly. Called Aotearoa in Māori. The first country to give all women the vote.', 'New Zealand', 'The bird that stayed on the ground and the country that went first.', '{}'::text[], 'general', 2, null),
+('Home of the Komodo dragon. Where Krakatoa blew up in 1883. The country the Spice Islands belong to.', 'Indonesia', 'Dragons, volcano, spice: if it sounds like an adventure film with islands, try Indonesia.', '{}'::text[], 'general', 2, null),
+('Eleven time zones. The deepest lake in the world. The longest river in Europe.', 'Russia', 'When a question says “largest” or “longest” on land, check Russia first.', '{}'::text[], 'general', 2, null),
+('Where Paddington Bear comes from. Home of the Nazca Lines. Home of Machu Picchu.', 'Peru', 'Paddington is a spectacled bear, and that is where they live.', '{}'::text[], 'general', 2, null),
+('The smallest country in the world. Completely surrounded by one city. Guarded by Swiss soldiers.', 'Vatican City', 'San Marino is also inside Italy, but it is in the hills, away from Rome.', array['Vatican', 'Holy See'], 'general', 2, null),
+('A red dragon on its flag. A national day on March 1. The one part of the UK missing from the Union Jack.', 'Wales', 'The dragon was left out of the Union Jack.', '{}'::text[], 'general', 2, null),
+('Carved David. Painted the ceiling of the Sistine Chapel. Designed the dome of St. Peter’s.', 'Michelangelo', 'Statue, ceiling, dome: if it is huge, it is Michelangelo.', '{}'::text[], 'general', 2, null),
+('Painted The Starry Night while staying in an asylum. Painted sunflowers for a friend’s visit. Cut his own ear.', 'Vincent van Gogh', 'Gauguin got the flowers and then the fight.', array['Van Gogh'], 'general', 2, null),
+('Shakespeare’s longest play. Set at Elsinore, in Denmark. The one with Ophelia in it.', 'Hamlet', 'Macbeth is Scotland, Lear is Britain, Hamlet is Denmark.', '{}'::text[], 'general', 2, null),
+('Number 1 on the periodic table. The most common element in the universe. Its name means “water-maker”.', 'Hydrogen', 'Hydro is water, as in hydrant.', '{}'::text[], 'general', 2, null),
+('Named after the Sun. The second most common element in the universe. Boils at a lower temperature than any other.', 'Helium', 'Helios was the Greek Sun, and helium was found there first.', '{}'::text[], 'general', 2, null),
+('About 78% of the air. Atomic number 7. In laughing gas, along with oxygen.', 'Nitrogen', '7 is its number and 78 is its share of the air.', '{}'::text[], 'general', 2, null),
+('What your hair is made of. What your nails are made of. What a rhino’s horn is made of.', 'Keratin', 'Rhino horn is the same stuff as a fingernail.', '{}'::text[], 'general', 2, null),
+('The heaviest organ inside your body. The one that makes bile. The one that can grow back.', 'The liver', 'It delivers the bile, and you can’t live without it.', '{}'::text[], 'general', 2, null),
+('What is the capital of Australia?', 'Canberra', 'Sydney can’t, Melbourne can’t, Canberra can.', '{}'::text[], 'geography', 2, null),
+('What is the capital of Canada?', 'Ottawa', 'It sits where English-speaking Ontario meets French-speaking Quebec: a peace offering between the two.', '{}'::text[], 'geography', 2, null),
+('What is the name of the capital of Turkey?', 'Ankara', 'Angora is the old name for Ankara. Picture an Angora goat in parliament.', '{}'::text[], 'geography', 2, null),
+('What is the capital of Brazil?', 'Brasília', 'The capital is named after the country, so you only need one word.', '{}'::text[], 'geography', 2, null),
+('What is the capital of Switzerland?', 'Bern', 'Local legend says the city was named after a bear. Bear, Bern.', '{}'::text[], 'geography', 2, null),
+('What is the capital of New Zealand?', 'Wellington', 'A well belongs in the middle of the village.', '{}'::text[], 'geography', 2, null),
+('What is the capital of Morocco?', 'Rabat', 'Casablanca got the movie. Rabat got the government.', '{}'::text[], 'geography', 2, null),
+('What is the capital of the United Arab Emirates?', 'Abu Dhabi', 'The capital comes first in the alphabet: Abu Dhabi, then Dubai.', '{}'::text[], 'geography', 2, null),
+('What is the capital of Vietnam?', 'Hanoi', 'The north won the war, and the northern capital kept the job.', '{}'::text[], 'geography', 2, null),
+('What is the capital of Nigeria?', 'Abuja', 'Lagos is at the edge, Abuja is in the middle.', '{}'::text[], 'geography', 2, null),
+('What is the capital of Pakistan?', 'Islamabad', 'The capital is the city that was built to be one.', '{}'::text[], 'geography', 2, null),
+('What is the capital of Kazakhstan?', 'Astana', 'Astana means “capital city” in Kazakh.', '{}'::text[], 'geography', 2, null),
+('What is the capital of Myanmar?', 'Naypyidaw', 'Yangon? Nay. Naypyidaw.', '{}'::text[], 'geography', 2, null),
+('What is the capital of Tanzania?', 'Dodoma', 'Both start with D. Dodoma is the one in the middle of the country.', '{}'::text[], 'geography', 2, null),
+('What is the capital of Côte d''Ivoire?', 'Yamoussoukro', 'The president took the capital home with him.', '{}'::text[], 'geography', 2, null),
+('What is the capital of Equatorial Guinea?', 'Ciudad de la Paz', 'The name means “City of Peace”: a quiet spot in the forest, far from the sea.', '{}'::text[], 'geography', 2, null),
+('What is the capital of Indonesia?', 'Jakarta', 'No decree, no move.', '{}'::text[], 'geography', 2, null),
+('Which city does the Dutch constitution call the capital?', 'Amsterdam', 'Amsterdam has the title. The Hague has the work.', '{}'::text[], 'geography', 2, null),
+('What is the constitutional capital of Bolivia?', 'Sucre', 'Sucre is French for sugar: the sweet title without the power.', '{}'::text[], 'geography', 2, null),
+('Which city holds Sri Lanka’s parliament?', 'Sri Jayawardenepura Kotte', 'When you are stuck, pick the longest name.', array['Kotte'], 'geography', 2, null),
+('South Africa’s capitals are Pretoria, Cape Town and which other city?', 'Bloemfontein', 'One city for each branch of government. Bloemfontein has the judiciary.', '{}'::text[], 'geography', 2, null),
+('Which president was the first to live in the White House?', 'John Adams', 'Washington got the city. Adams got the house.', '{}'::text[], 'history', 1, null),
+('Which president is the teddy bear named after?', 'Theodore Roosevelt', 'Teddy was his nickname, and he is said to have disliked it.', array['Teddy Roosevelt'], 'history', 1, null),
+('Who was the only US President to be elected four times?', 'Franklin D. Roosevelt', 'Franklin has the four: FDR, first letter F.', array['FDR'], 'history', 1, null),
+('Who was the tallest president?', 'Abraham Lincoln', 'Tallest and shortest are exactly a foot apart.', array['Lincoln'], 'history', 1, null),
+('Who is the only president to resign?', 'Richard Nixon', 'Johnson and Clinton were impeached and stayed. Nixon left before the vote.', array['Nixon'], 'history', 1, null),
+('On Mount Rushmore, who is next to George Washington?', 'Thomas Jefferson', 'The first three are in order of office. Lincoln is out of line at the end.', array['Jefferson'], 'history', 1, null),
+('In which state were the most presidents born?', 'Virginia', 'Only one of the first five was born somewhere else: John Adams, in Massachusetts.', '{}'::text[], 'history', 1, null),
+('What does federal law call Presidents’ Day?', 'Washington’s Birthday', 'It is the birthday that is never on the birthday.', '{}'::text[], 'history', 2, null),
+('How often does the holiday fall on Washington’s actual birthday, February 22?', 'Never', 'It misses by a day at best.', '{}'::text[], 'history', 2, null),
+('Four presidents were born in February: Washington, Lincoln, William Henry Harrison and who else?', 'Ronald Reagan', 'Two famous for the holiday, one for the shortest term, one from Hollywood.', array['Reagan'], 'history', 2, null),
+('Who was the youngest person to become president?', 'Theodore Roosevelt', 'Listen for the verb: Roosevelt became, Kennedy was elected.', array['Teddy Roosevelt'], 'history', 2, null),
+('Who is on the $10 bill, though he was never president?', 'Alexander Hamilton', 'The two bills without a president are the 10 and the 100: a one followed by zeros.', array['Hamilton'], 'history', 2, null),
+('Who was the first president to serve two terms that weren’t back to back?', 'Grover Cleveland', 'He is counted twice, as the 22nd president and the 24th.', array['Cleveland'], 'history', 2, null),
+('Which two presidents died on the same day, July 4, 1826?', 'Adams and Jefferson', 'The second and third presidents went together.', array['Jefferson and Adams', 'John Adams and Thomas Jefferson', 'Thomas Jefferson and John Adams'], 'history', 2, null),
+('Who became president without ever winning an election for president or vice president?', 'Gerald Ford', 'Two resignations, no elections.', array['Ford'], 'history', 3, null),
+('Which president served the shortest time?', 'William Henry Harrison', 'One month, and the longest day count a month can have.', '{}'::text[], 'history', 3, null),
+('Which president later became chief justice of the Supreme Court?', 'William Howard Taft', 'Taft took both.', array['Taft'], 'history', 3, null),
+('Which president’s first language was not English?', 'Martin Van Buren', 'The “Van” in Van Buren is the clue.', array['Van Buren'], 'history', 3, null),
+('Who is the only president with a PhD?', 'Woodrow Wilson', 'Professor Wilson: he taught before he ran for anything.', array['Wilson'], 'history', 3, null),
+('Who is the only president who never married?', 'James Buchanan', 'B for Buchanan, B for bachelor.', array['Buchanan'], 'history', 3, null)
+) as v(question, answer, note, alternatives, subject, difficulty, image)
+where d.owner_id = '00000000-0000-4000-8000-000000000001' and d.title = 'From the quizzes'
+  and not exists (
+    select 1 from public.cards c join public.decks l on l.id = c.deck_id
+    where l.owner_id = '00000000-0000-4000-8000-000000000001' and case when v.image is null then c.question = v.question else c.image = v.image end);

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Logo } from './Logo';
+import { forgetQuestions, waitingQuestions } from './lib/kept';
 import { useFit } from './lib/phone';
 import { LEARNED_DAYS, buildQueue, streakOf } from './lib/srs';
 import { store } from './lib/store';
@@ -70,29 +71,48 @@ export default function App() {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
   const [now, setNow] = useState(() => Date.now());
+  const [waiting, setWaiting] = useState(waitingQuestions);
+  const [keptNote, setKeptNote] = useState('');
 
   const report = useCallback((e: unknown) => setError(e instanceof Error ? e.message : 'Something went wrong. Try again.'), []);
 
+  /** Adds the questions missed in a public quiz to the reviews of whoever has just signed in. If that fails, they keep waiting. */
+  const keepWaiting = useCallback(async () => {
+    const keys = waitingQuestions();
+    if (!keys.length) return '';
+    try {
+      const n = await store.keepQuestions(keys);
+      forgetQuestions();
+      setWaiting([]);
+      setKeptNote(n === keys.length ? `Added to your reviews: ${n === 1 ? 'the question' : `the ${n} questions`} you missed.` : `Added to your reviews: ${n} of the ${keys.length} questions you missed. The rest are not in the question bank.`);
+      return '';
+    } catch (e) {
+      return e instanceof Error ? e.message : 'The questions you missed could not be added. Reload the page to try again.';
+    }
+  }, []);
+
   const reload = useCallback(async () => {
+    let problem = '';
     try {
       const u = await store.user();
       setUser(u);
       if (!u) {
         setDecks([]); setCards([]); setPicked(new Set()); setProgressMap({}); setDays({});
       } else {
+        problem = await keepWaiting();
         const d = await store.listDecks();
         const [c, picks, p, dy] = await Promise.all([store.listCards(d.map((x) => x.id)), store.pickedCards(), store.listProgress(), store.reviewDays()]);
         const have = new Set(c.map((x) => x.id));
         setDecks(d); setCards([...c, ...picks.filter((x) => !have.has(x.id))]); setPicked(new Set(picks.map((x) => x.id))); setDays(dy);
         setProgressMap(Object.fromEntries(p.map((x) => [x.card_id, x])));
       }
-      setError('');
+      setError(problem);
     } catch (e) {
       report(e);
     } finally {
       setLoaded(true);
     }
-  }, [report]);
+  }, [keepWaiting, report]);
 
   useEffect(() => {
     void reload();
@@ -149,8 +169,9 @@ export default function App() {
         <p className="empty">Loading your cards…</p>
       ) : signedOut ? (
         <>
-          <GameDoor mayStart={false} />
-          <SignIn report={report} />
+          {!waiting.length && <GameDoor mayStart={false} />}
+          <SignIn report={report} waiting={waiting.length} onForget={() => { forgetQuestions(); setWaiting([]); }} />
+          {!!waiting.length && <GameDoor mayStart={false} />}
         </>
       ) : (
         <>
@@ -163,6 +184,7 @@ export default function App() {
           {store.mode === 'local' && view === 'review' && (
             <p className="notice">Cards are saved in this browser only. Connect a Supabase project to get accounts and shared decks.</p>
           )}
+          {view === 'review' && keptNote && <p className="msg" role="status">{keptNote}</p>}
           {view === 'review' && <Review data={data} queue={queue} waitingNew={waitingNew} now={now} />}
           {view === 'review' && <GameDoor mayStart />}
           {view === 'play' && <Play data={data} />}

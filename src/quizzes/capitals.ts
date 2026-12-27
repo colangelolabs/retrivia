@@ -32,6 +32,7 @@ export const capitals: Quiz = {
         q: 'What is the capital of Turkey?', choices: ['Ankara', 'Istanbul', 'Izmir'], answer: 0,
         why: 'Ankara replaced Istanbul in October 1923, days before the republic was declared.',
         hook: 'Angora is the old name for Ankara. Picture an Angora goat in parliament.',
+        keep: { question: 'What is the name of the capital of Turkey?' },
         sources: [wiki('Ankara')],
       },
       {
@@ -106,6 +107,7 @@ export const capitals: Quiz = {
         q: 'What is the capital of Ivory Coast?', choices: ['Abidjan', 'Yamoussoukro', 'Bouaké'], answer: 1,
         why: 'President Félix Houphouët-Boigny moved the capital to his birthplace in 1983. Most business is still done in Abidjan.',
         hook: 'The president took the capital home with him.',
+        keep: { question: "What is the capital of Côte d'Ivoire?" },
         sources: [wiki('Yamoussoukro')],
       },
       {
@@ -138,12 +140,14 @@ export const capitals: Quiz = {
         q: 'Which city holds Sri Lanka’s parliament?', choices: ['Colombo', 'Sri Jayawardenepura Kotte', 'Kandy'], answer: 1,
         why: 'Kotte, right beside Colombo, has been the legislative capital since 1982. The president and the courts are still in Colombo.',
         hook: 'When you are stuck, pick the longest name.',
+        keep: { alternatives: ['Kotte'] },
         sources: [wiki('Sri_Jayawardenepura_Kotte'), wiki('List_of_countries_with_multiple_capitals')],
       },
       {
         q: 'South Africa has three capitals. Which of these isn’t one?', choices: ['Pretoria', 'Johannesburg', 'Cape Town', 'Bloemfontein'], answer: 1,
         why: 'Pretoria has the government, Cape Town has parliament and Bloemfontein has the judiciary. Johannesburg has none of them.',
         hook: 'One city for each branch of government, and nothing left for Johannesburg.',
+        keep: { question: 'South Africa’s capitals are Pretoria, Cape Town and which other city?', answer: 'Bloemfontein', note: 'One city for each branch of government. Bloemfontein has the judiciary.' },
         sources: [wiki('List_of_countries_with_multiple_capitals')],
       },
     ] },

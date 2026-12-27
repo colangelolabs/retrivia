@@ -50,6 +50,9 @@ that record and need weeks of data before they mean anything.
 
 ## Before opening sign-ups
 
+- **Turn on keeping missed quiz questions.** Run `supabase/seed/quizzes.sql`, then set `SIGN_UPS_OPEN` in
+  `src/quizzes/render.ts` in the change that opens sign-ups. The waiting list is in one browser, so a
+  sign-in link opened in another one, such as a mail app's own, does not find it.
 - **Sending email.** Sign-in links currently go through Supabase's built-in
   sender, which is limited to a few messages an hour. A sending service is
   needed, and the domain's SPF record then has to allow it.
