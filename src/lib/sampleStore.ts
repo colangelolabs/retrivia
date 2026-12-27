@@ -1,7 +1,8 @@
-import { createLocalStore } from './localStore';
-import type { Card, Deck, Pack, Progress, Store } from './types';
+import { createSupabaseStore } from './supabaseStore';
+import type { Store } from './types';
 
-// Made-up progress over the real pack names and sizes, to look at the Packs screen signed out. Not for merging.
+// The app's own signed-in store, answered by a made-up server in this page. Not for merging.
+// ?packs=fail or ?packs=slow breaks or delays only the Packs screen's requests; ?load=fail or ?load=slow every request.
 const PACKS: [string, string, number][] = [
   ['Animals', 'science', 59], ['Art', 'arts', 42], ['Board Games', 'games', 54], ['Books', 'literature', 96], ['Cartoon & Animations', 'film-tv', 82],
   ['Celebrities', 'pop-culture', 44], ['Chemical elements', 'science', 183], ['Comics', 'pop-culture', 69], ['Computers', 'technology', 125], ['Currencies of the world', 'geography', 174],
@@ -35,29 +36,61 @@ const PACKS: [string, string, number][] = [
   ['World history', 'history', 35],
 ].sort((a, b) => String(a[0]).localeCompare(String(b[0]))) as [string, string, number][];
 const DONE: Record<string, [number, number]> = { 'Flags of the world': [120, 64], 'US state capitals': [49, 46], 'World capitals': [20, 0], 'FIFA World Cup winners': [9, 5] };
-const packs: Pack[] = PACKS.map(([title, subject, questions]) => ({ id: title, title, subject, questions }));
+const URL_ = 'https://sample.supabase.co';
+const ME = '11111111-1111-4111-8111-111111111111';
+const LIB = '00000000-0000-4000-8000-000000000001';
 const studying = new Set(['Flags of the world', 'US state capitals', 'World capitals']);
+const day = 86_400_000;
+const iso = (t: number) => new Date(t).toISOString();
+const mode = new URLSearchParams(window.location.search);
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-const cardsOf = (p: Pack): Card[] => Array.from({ length: p.questions }, (_, i) => ({
-  id: `${p.id}-${i}`, deck_id: p.id, question: `Sample question ${i + 1} from ${p.title}`, answer: `Answer ${i + 1}`, note: '', alternatives: [], subject: p.subject, difficulty: 2,
+const deck = ([title, , n]: [string, string, number]) => ({ id: title, owner_id: LIB, title, description: '', is_public: true, is_library: true, cards: [{ count: n }], owner: { username: 'Retrivia' } });
+const cards = ([title, subject, n]: [string, string, number]) => Array.from({ length: n }, (_, i) => ({
+  id: `${title}#${i}`, deck_id: title, question: `Sample question ${i + 1} from ${title}`, answer: `Answer ${i + 1}`, note: '', alternatives: [], subject, difficulty: (i % 3) + 1,
   image: null, source: 'retrivia', license: '', distractors: [], created_at: '2026-12-13T00:00:00Z',
 }));
 const now = Date.now();
-const progress: Progress[] = Object.entries(DONE).flatMap(([id, [started, learned]]) => Array.from({ length: started }, (_, i) => ({
-  card_id: `${id}-${i}`, deck_id: id, due: now + 5 * 86_400_000, interval: i < learned ? 38 : 6, ease: 2.5, reps: 3, lapses: 0, last: now, first_seen: now - 30 * 86_400_000,
+const progress = Object.entries(DONE).flatMap(([id, [started, learned]]) => Array.from({ length: started }, (_, i) => ({
+  user_id: ME, card_id: `${id}#${i}`, due: iso(now + 5 * day), interval_days: i < learned ? 38 : 6, ease: 2.5, reps: 3, lapses: 0, last_reviewed: iso(now), first_seen: iso(now - 30 * day),
 })));
 
-export const sampleStore: Store = {
-  ...createLocalStore(),
-  mode: 'cloud',
-  async user() { return { id: 'sample', email: null, username: 'sample' }; },
-  async listDecks() {
-    return packs.filter((p) => studying.has(p.id)).map((p): Deck => ({ id: p.id, owner_id: 'library', title: p.title, description: '', is_public: true, owned: false, subscribed: true, card_count: p.questions, owner_name: 'Retrivia' }));
-  },
-  async listCards(ids) { return packs.filter((p) => ids.includes(p.id)).flatMap(cardsOf); },
-  async listProgress() { return progress; },
-  async reviewDays() { return {}; },
-  async packs() { return packs; },
-  async subscribe(id) { studying.add(id); },
-  async unsubscribe(id) { studying.delete(id); },
+/** What the made-up server was asked, newest last, for reading in the page. */
+export const asked: string[] = [];
+
+async function answer(url: URL, init: RequestInit): Promise<Response> {
+  const path = url.pathname.replace('/rest/v1/', '');
+  const select = url.searchParams.get('select') ?? '';
+  const method = init.method ?? 'GET';
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+  const forPacks = select.includes('first:') || select === 'card_id,cards(deck_id)';
+  const how = mode.get('load') ?? (forPacks ? mode.get('packs') : null);
+  asked.push(`${method} ${path}?${decodeURIComponent(url.searchParams.toString())}`);
+  if (how === 'slow') await wait(12_000);
+  if (how === 'fail') return json({ message: 'The made-up server failed.' }, 400);
+  const from = Number(url.searchParams.get('offset') ?? 0);
+  const page = <T,>(rows: T[]) => json(rows.slice(from, from + Number(url.searchParams.get('limit') ?? 1000)));
+  if (path === 'profiles') return json({ username: 'sample' });
+  if (path === 'deck_subscriptions') {
+    if (method === 'POST') { studying.add(JSON.parse(String(init.body)).deck_id); return json(null, 201); }
+    if (method === 'DELETE') { studying.delete((url.searchParams.get('deck_id') ?? '').slice(3)); return new Response(null, { status: 204 }); }
+    return json(PACKS.filter((p) => studying.has(p[0])).map((p) => ({ decks: deck(p) })));
+  }
+  if (path === 'decks') return json(url.searchParams.has('owner_id') ? [] : PACKS.map((p) => ({ ...deck(p), first: [{ subject: p[1] }] })));
+  if (path === 'cards') return page(PACKS.filter((p) => studying.has(p[0])).flatMap(cards));
+  if (path === 'card_progress') return page(forPacks ? progress.map((p) => ({ card_id: p.card_id, cards: { deck_id: p.card_id.split('#')[0] } })) : progress);
+  return json([]);
+}
+
+const real = window.fetch.bind(window);
+window.fetch = (input, init = {}) => {
+  const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+  return url.origin === URL_ ? answer(url, input instanceof Request ? input : init) : real(input, init);
 };
+const part = (o: object) => btoa(JSON.stringify(o)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+const exp = Math.floor(now / 1000) + 30 * 86_400;
+const token = `${part({ alg: 'HS256', typ: 'JWT' })}.${part({ sub: ME, exp, role: 'authenticated' })}.c2FtcGxl`;
+localStorage.setItem('sb-sample-auth-token', JSON.stringify({ access_token: token, refresh_token: 'sample', token_type: 'bearer', expires_in: 30 * 86_400, expires_at: exp, user: { id: ME, email: null, aud: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: iso(now) } }));
+Object.assign(window, { asked });
+
+export const sampleStore: Store = createSupabaseStore(URL_, 'sample');
