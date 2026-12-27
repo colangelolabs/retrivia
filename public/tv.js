@@ -247,7 +247,7 @@
 
   /** Everyone's name, score and a button that does what theirs does. Cards are kept, and only move when the scores change. */
   function drawCards() {
-    var picker = view.phase === 'pick' ? view.picker : null;
+    var picker = view.phase === 'pick' && view.asked < view.total && !ending() ? view.picker : null;
     var states = JSON.stringify([view.players, view.buzzers, picker, view.phase === 'over']);
     if (states === stage.states) return;
     stage.states = states;
@@ -272,9 +272,14 @@
   function word(state) { return view.question && view.question.unit && view.phase !== 'over' && GUESS_STATES[state] !== undefined ? GUESS_STATES[state] : STATES[state]; }
   /** Null when the top score is shared. */
   function winner() { var r = ranked(); return r[0] && !(r[1] && r[1].score === r[0].score) ? r[0].id : null; }
-  /** Fills the screen with the color of whoever is up, out from their button. */
+  /** Everyone who got this question. */
+  function gotIt() { return view.players.filter(function (p) { return view.marks[p.id] === 'right'; }); }
+  /** Whether to show how the question ended. The board, or a closest guess's results, wait for it. */
+  function ending() { return (view.phase === 'pick' || view.phase === 'judge') && hostNow() < view.boardAt; }
+  /** Fills the screen with the color of whoever is up or got it, out from their button. */
   function drawFlood() {
-    var up = view.phase === 'over' ? winner() : view.up, f = stage.flood;
+    var won = ending() ? gotIt() : [];
+    var up = view.phase === 'over' ? winner() : won[0] ? won[0].id : view.up, f = stage.flood;
     if (up === stage.up) return;
     stage.up = up;
     root.className = up ? 'lit' : '';
@@ -295,6 +300,23 @@
       add(p, s);
     });
     return p;
+  }
+  /** How the question ended, for a few seconds: big for a right answer, quiet for a miss. */
+  function outcome(main) {
+    var won = gotIt(), guess = view.question.unit;
+    if (!won.length) return add(main, el('p', 'tag', view.question.row + ' · ' + view.question.level * 100), el('p', 'big', 'Nobody got it'), answerBlock());
+    var name = won.length > 1 ? el('p', 'who names', won.map(function (p) { return p.name; }).join(' and ')) : bigName(won[0].name);
+    // Already on the screen since they buzzed, so it stays as it is.
+    if (won[0].id === stage.up) name.className += ' still';
+    add(main, name, el('p', 'verdict', !guess ? 'got it' : won.length > 1 ? 'tied' : 'was closest'), add(el('p', 'score'), tick(), el('span', 'plus', '+' + view.question.level * 100), won.length > 1 ? el('small', '', ' each') : null), answerBlock());
+  }
+  /** A check mark that draws itself. */
+  function tick() {
+    var NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), path = document.createElementNS(NS, 'path');
+    svg.setAttribute('viewBox', '0 0 48 48');
+    path.setAttribute('d', 'M12 25.5l8 8L36 16');
+    svg.appendChild(path);
+    return add(el('span', 'tick'), el('i'), el('i'), svg);
   }
   function board() {
     var t = el('table');
@@ -386,12 +408,14 @@
     if (!view) return;
     var v = view, waiting = v.phase === 'ask' && hostNow() < v.showAt;
     if (!stage) setStage();
-    var state = JSON.stringify([v.phase, v.players, v.picker, v.board, v.asked, v.up, v.marks, waiting, v.answer && 1, live, v.question && v.question.unit && [Object.keys(v.guessed).length, online()]]);
+    var state = JSON.stringify([v.phase, v.players, v.picker, v.board, v.asked, v.up, v.marks, waiting, ending(), v.answer && 1, live, v.question && v.question.unit && [Object.keys(v.guessed).length, online()]]);
     if (state !== drawn) {
       drawn = state;
       var main = el('div', 'main ' + v.phase);
       if (v.phase === 'lobby') {
         add(main, el('p', 'big', 'Join on your phone at ' + location.host), el('p', 'huge', seat.code), el('p', 'muted', v.players.length ? 'In so far:' : 'Nobody is in yet.'));
+      } else if (ending()) {
+        outcome(main);
       } else if (v.phase === 'pick') {
         if (v.answer) add(main, answerBlock());
         var got = v.players.filter(function (p) { return v.marks[p.id] === 'right' && p.id === v.picker; })[0];
@@ -407,7 +431,7 @@
         add(main, questionBlock(!!v.up));
         if (v.question.unit) add(main, el('p', 'rule', 'Type a number on your phone. The closest guess wins ' + v.question.level * 100 + '.'), el('p', 'muted', Object.keys(v.guessed).length + ' of ' + online() + ' guesses are in'));
         else if (v.up) add(main, bigName(nameOf(v.up)), v.dueAt ? add(el('div', 'time'), el('i')) : null, v.dueAt ? el('p', 'clock', '') : null);
-        else add(main, v.question.sound ? el('p', 'tune', soundReady() ? '' : 'The sound is off on this TV') : null, el('p', 'muted', Object.keys(v.marks).length ? 'Buzzers are open again' : 'Buzz when you know it'));
+        else add(main, v.question.sound ? el('p', 'tune', soundReady() ? '' : 'The sound is off on this TV') : null, el('p', 'muted', Object.keys(v.marks).length ? nameOf(Object.keys(v.marks).pop()) + ' missed. The others can buzz.' : 'Buzz when you know it'));
       } else if (v.phase === 'judge' && v.question.unit) {
         add(main, questionBlock(true), answerBlock(), guesses());
       } else if (v.phase === 'judge') {
