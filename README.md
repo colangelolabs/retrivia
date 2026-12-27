@@ -166,6 +166,10 @@ every phone say so and offer the next one.
   lists them apart from the pack they come in.
 - **Every buzzer's state** (ready, buzzed first, too late, missed, not connected) is worked out on the
   host's device and shown under each name on the TV and the phones.
+- **Sounds.** The TV plays a short sound for a chosen tile, a buzz (each player has a note of their own), a right
+  answer, a miss, the time running out and the winner. `public/tv-sounds.js` computes them, so there are no
+  recordings. The host can turn them off in the game menu, they wait while a question's own sound plays, and
+  a TV that cannot play them carries on without. Browsers want one press on the TV's page before any sound.
 - **Getting in.** The database checks the code and hands out a Realtime channel name nobody can
   guess. A code works until the host ends the game or for 12 hours, 20 wrong codes from one network
   stop it for ten minutes, and the host can lock the game. Removing a player moves the game to a new

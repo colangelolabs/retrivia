@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { correct, endGo, finish, GAME_NAME, guess, join, judge, newGame, pick, playOn, playSound, reveal, skip, start, tap, toBoard, type Game, type Question, type View } from '../lib/game';
+import { correct, endGo, finish, GAME_NAME, guess, hush, join, judge, newGame, pick, playOn, playSound, reveal, skip, start, tap, toBoard, type Game, type Question, type View } from '../lib/game';
 import { hostRoom, type HostRoom, type HostState } from '../lib/gameRoom';
 import { games, type Seat } from '../lib/gameServer';
 import type { GameSettings } from '../lib/gameSetup';
@@ -165,7 +165,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   }
 
   if (setup) {
-    return <GameSetup again used={used} report={report} onBack={() => setSetup(false)} onReady={async (_, settings, questions) => { act((g) => newGame(GAME_NAME, questions, rulesOf(settings), g.players, g.turn)); setSetup(false); }} />;
+    return <GameSetup again used={used} report={report} onBack={() => setSetup(false)} onReady={async (_, settings, questions) => { act((g) => hush(newGame(GAME_NAME, questions, rulesOf(settings), g.players, g.turn), g.quiet)); setSetup(false); }} />;
   }
 
   const guessing = !!view.question?.unit;
@@ -185,7 +185,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
           <h2>Players</h2>
           {!who && <p>Tap a player to correct their last result or to remove them.</p>}
           <div className="fill">
-            <div className="who">
+            <div className="people">
               {[...view.players].sort((a, b) => b.score - a.score).map((p) => (
                 <button key={p.id} type="button" aria-pressed={p.id === chosen} onClick={() => setChosen(p.id === chosen ? null : p.id)}>
                   <i className="dot" style={inColor(view, p.id)} /><span className="name">{p.id === me ? 'You' : p.name}</span><span className="n">{p.score}</span>
@@ -222,9 +222,10 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
               </form>
             )}
             <label className="check"><input type="checkbox" checked={locked} onChange={(e) => lock(e.target.checked)} />Lock the game to new players</label>
+            <label className="check"><input type="checkbox" checked={!view.quiet} onChange={(e) => act((g) => hush(g, !e.target.checked))} />Sounds on the TV</label>
             <div className="row">
               {!ending && <button className="btn quiet" type="button" onClick={() => once(() => void share())}>Share the link</button>}
-              {view.phase === 'pick' && !done && !ending && <button className="btn quiet" type="button" onClick={() => press(finish)}>Finish with the scores now</button>}
+              {view.phase === 'pick' && !done && !ending && <button className="btn quiet" type="button" onClick={() => press(finish)}>Final scores now</button>}
               {ending
                 ? <><button className="btn danger" type="button" onClick={() => once(() => { room.current?.end(); onEnd(); })}>End it for everyone</button><button className="btn quiet" type="button" onClick={() => once(() => setEnding(false))}>Keep playing</button></>
                 : <button className="btn quiet" type="button" onClick={() => once(() => setEnding(true))}>End the game</button>}

@@ -156,7 +156,27 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
   .mine .halo { opacity: 0 !important; }
   .playing:has(.mine) .barbtn { background: rgba(16, 12, 11, 0.14); }
   .mine, .playing:has(.mine) .top { --ink: #140d0b; --muted: #140d0b; color: #140d0b; }
+  .mine ~ .board { --ink: #140d0b; --muted: #140d0b; --good: #140d0b; --again: #140d0b; color: #140d0b; }
 }
+
+/* The question's tile turns over while everyone waits for it to open. */
+.tile { position: relative; align-self: flex-start; }
+.playing .tile .question { padding: 14px 18px; border-radius: 16px; background: var(--ink); color: var(--mark-ink); font-size: 20px; animation: turn-up 0.22s 0.42s ease-out backwards; }
+.tile .front { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 16px; background: #34323b; font: 700 26px/1 var(--display); opacity: 0; animation: turn-away 0.18s 0.24s ease-in backwards; }
+@keyframes turn-away { from { opacity: 1; } to { opacity: 1; transform: scaleX(0); } }
+@keyframes turn-up { from { transform: scaleX(0); } }
+
+/* The first buzz knocks the buzzer of whoever has it, once. The button itself stays where it can be pressed. */
+.mine.in-ask .line, .mine.in-ask .say { animation: jolt 0.34s ease-out; }
+@keyframes jolt { 15% { translate: -7px 4px; } 38% { translate: 5px -3px; } 62% { translate: -2px 1px; } }
+
+.in-over { position: relative; }
+.playing .screen > .in-over { justify-content: center; }
+.playing .in-over .question { font-size: 40px; letter-spacing: -0.045em; line-height: 1; text-align: center; overflow-wrap: anywhere; }
+.burst { position: absolute; z-index: -1; top: 50%; left: 50%; width: 0; height: 0; }
+.burst i { position: absolute; width: 5px; height: 16px; margin: -8px 0 0 -2px; border-radius: 4px; background: var(--c); opacity: 0; animation: spark 1.5s 0.2s cubic-bezier(0.1, 0.7, 0.3, 1); }
+@keyframes spark { from { opacity: 1; transform: none; } 60% { opacity: 1; } to { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--r)); } }
+.in-over .question { animation: land 0.55s cubic-bezier(0.2, 1.4, 0.4, 1) backwards; }
 
 /* How a question ended. The player who got it keeps their color all over the phone, and everyone else sees it in the badge. */
 .outcome { display: flex; flex-direction: column; align-items: center; gap: 6px; justify-content: center; text-align: center; }
@@ -220,10 +240,10 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .playing .board li { min-width: 0; min-height: 34px; padding: 4px 0; gap: 9px; }
 .board.two .name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .board.two:not(.asking) .state, .board.two.asking .n { display: none; }
-.who { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.who button { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 44px; padding: 4px 12px; border: 2px solid transparent; border-radius: 14px; background: #1f1d24; color: var(--ink); font: inherit; font-size: 16px; font-weight: 700; text-align: left; }
-.who button[aria-pressed="true"] { border-color: var(--ink); }
-.who .name { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.people { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.people button { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 44px; padding: 4px 12px; border: 2px solid transparent; border-radius: 14px; background: #1f1d24; color: var(--ink); font: inherit; font-size: 16px; font-weight: 700; text-align: left; }
+.people button[aria-pressed="true"] { border-color: var(--ink); }
+.people .name { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 /* A phone held sideways: the buzzer beside the question. */
 .wide .top { min-height: 0; }
