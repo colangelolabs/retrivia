@@ -29,7 +29,7 @@ async function regularQuestions(s: GameSettings): Promise<Question[]> {
  * Everything the host chooses before a game. `again` is set for another round with the same players,
  * who keep the code they joined with. `used` holds the questions already asked on this device.
  */
-export default function GameSetup({ again, used, onReady, report }: { again: boolean; used: ReadonlySet<string>; onReady: (code: string, settings: GameSettings, questions: Question[]) => Promise<void>; report: (e: unknown) => void }) {
+export default function GameSetup({ again, used, onReady, onBack, report }: { again: boolean; onBack?: () => void; used: ReadonlySet<string>; onReady: (code: string, settings: GameSettings, questions: Question[]) => Promise<void>; report: (e: unknown) => void }) {
   const [settings, setSettings] = useState<GameSettings>(() => savedSettings() ?? DEFAULT_SETTINGS);
   const [sources, setSources] = useState<QuestionSource[] | null>(null);
   const [loaded, setLoaded] = useState<Record<string, Question[]>>({});
@@ -180,7 +180,7 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
 
   return (
     <>
-      {again ? <Bar /> : <FrontBar />}
+      {again ? <Bar><button className="barbtn" type="button" onClick={onBack}>Back to the scores</button></Bar> : <FrontBar />}
       <form className="screen" onSubmit={submit}>
         <div className="fill">
           <h2>{again ? 'Another round' : 'Start a game'}</h2>
