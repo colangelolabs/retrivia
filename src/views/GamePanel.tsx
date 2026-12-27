@@ -63,6 +63,11 @@ export function Scores({ view, me, children }: { view: View; me: string | null; 
   );
 }
 
+/** "You and Bob": whoever holds the phone comes first. */
+function together(ids: string[], me: string | null, nameOf: (id: string) => string) {
+  return [...ids].sort((a, b) => Number(b === me) - Number(a === me)).map(nameOf).join(' and ');
+}
+
 /**
  * How the question ended, on every phone at once, before the board comes back. Drawn in the color of
  * whoever got it. The host's phone gets `onSkip`, which a tap anywhere here calls.
@@ -71,7 +76,7 @@ function Outcome({ view, me, nameOf, onSkip }: { view: View; me: string | null; 
   const got = view.players.filter((p) => view.marks[p.id] === 'right').map((p) => p.id);
   const mine = me !== null && got.includes(me);
   const points = pointsFor(view.question?.level ?? 0);
-  const names = (mine ? [me, ...got.filter((id) => id !== me)] : got).map(nameOf).join(' and ');
+  const names = together(got, me, nameOf);
   const line = !got.length ? 'Nobody got it' : !view.question?.unit ? `${names} got it` : got.length > 1 ? `${names} tied` : `${names} ${mine ? 'were' : 'was'} closest`;
   const only = view.players.find((p) => p.id === got[0]);
   return (
@@ -109,7 +114,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPi
   const mine = got.some((p) => p.id === me);
   /** While the question is open, whoever missed it last. */
   const missed = view.phase === 'ask' ? Object.keys(view.marks).at(-1) ?? null : null;
-  const gotNames = got.map((p) => nameOf(p.id)).join(' and ');
+  const gotNames = together(got.map((p) => p.id), me, nameOf);
   const seconds = view.dueAt === null ? null : Math.max(0, Math.ceil((view.dueAt - now) / 1000));
 
   // On the press itself, not the release. Pressing before the buzzers open costs half a second.
