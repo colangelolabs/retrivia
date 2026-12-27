@@ -7,7 +7,7 @@ import { soundPlayer } from '../lib/gameSound';
 import { hear, type Heard } from '../lib/heard';
 import { oneTap, stay } from '../lib/phone';
 import { Bar } from './GameFrame';
-import GamePanel, { MyScore, PlayerList, Scores, useScreenOn } from './GamePanel';
+import GamePanel, { inColor, MyScore, PlayerList, Scores, useScreenOn } from './GamePanel';
 import GameSetup from './GameSetup';
 
 const HOST_KEY = 'retrivia.game.hosting';
@@ -96,7 +96,9 @@ const rulesOf = (s: GameSettings) => ({ losePoints: s.losePoints, answerMs: s.an
 function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: ReadonlySet<string>; onAsked: (id: string) => void; onEnd: () => void; report: (e: unknown) => void }) {
   const [state, setState] = useState<HostState | null>(null);
   const [setup, setSetup] = useState(false);
-  const [menu, setMenu] = useState(false);
+  const [menu, setMenu] = useState<'menu' | 'players' | null>(null);
+  /** The player whose result or place is being changed on the menu. */
+  const [chosen, setChosen] = useState<string | null>(null);
   const [locked, setLocked] = useState(false);
   const [ending, setEnding] = useState(false);
   const [playing, setPlaying] = useState(first.playing);
@@ -125,7 +127,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   const view = state?.view;
   const questionId = state?.game.question?.id;
   // The menu is never in the way of a question or a buzz.
-  useEffect(() => { setMenu(false); setEnding(false); }, [view?.phase, view?.up, view?.turn]);
+  useEffect(() => { setMenu(null); setEnding(false); }, [view?.phase, view?.up, view?.turn]);
   useEffect(() => { if (questionId) onAsked(questionId); }, [questionId, onAsked]);
 
   // With no TV in the game, the sound plays here.
@@ -173,6 +175,37 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   const done = view.phase === 'pick' && view.asked === view.total;
   const { host } = window.location;
 
+  if (menu === 'players') {
+    const who = view.players.find((p) => p.id === chosen);
+    const right = !!who && view.marks[who.id] === 'right';
+    return (
+      <>
+        <Bar />
+        <main className="screen">
+          <h2>Players</h2>
+          <p>Tap a player to correct their last result{me === null || view.players.length > 1 ? ' or to remove them' : ''}.</p>
+          <div className="fill">
+            <div className="who">
+              {[...view.players].sort((a, b) => b.score - a.score).map((p) => (
+                <button key={p.id} type="button" aria-pressed={p.id === chosen} onClick={() => setChosen(p.id === chosen ? null : p.id)}>
+                  <i className="dot" style={inColor(view, p.id)} /><span className="name">{p.id === me ? 'You' : p.name}</span><span className="n">{p.score}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          {who && (
+            <div className="dock">
+              {markable(who.id) && <button className="btn" type="button" onClick={() => press((g, now) => correct(g, who.id, right ? 'wrong' : 'right', now))}>{guessing ? (right ? 'Take the points' : 'Give the points') : right ? 'Mark it wrong' : 'Mark it right'}</button>}
+              {who.id !== me && <button className="btn danger" type="button" onClick={() => once(() => { setChosen(null); void removePlayer(who.id); })}>Remove {who.name}</button>}
+              {!markable(who.id) && who.id === me && <p>You have no result to correct yet.</p>}
+            </div>
+          )}
+          <div className="dock"><button className="btn primary" type="button" onClick={() => once(() => setMenu('menu'))}>Back to the menu</button></div>
+        </main>
+      </>
+    );
+  }
+
   if (menu) {
     return (
       <>
@@ -181,13 +214,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
           <h2>Game menu</h2>
           <p>Code <b>{seat.current.code}</b>. {state.tvs ? 'The TV is connected.' : 'No TV is connected.'}</p>
           <div className="fill">
-            <PlayerList view={view} me={me}>{(id) => (
-              <span className="does">
-                {markable(id) && (guessing ? <button className="link" type="button" onClick={() => press((g, now) => correct(g, id, view.marks[id] === 'right' ? 'wrong' : 'right', now))}>{view.marks[id] === 'right' ? 'Take the points' : 'Give the points'}</button>
-                  : <button className="link" type="button" onClick={() => press((g, now) => correct(g, id, view.marks[id] === 'right' ? 'wrong' : 'right', now))}>{view.marks[id] === 'right' ? 'Mark it wrong' : 'Mark it right'}</button>)}
-                {id !== me && <button className="link danger" type="button" onClick={() => once(() => void removePlayer(id))}>Remove</button>}
-              </span>
-            )}</PlayerList>
+            <button type="button" className="choice" onClick={() => { setChosen(null); setMenu('players'); }}><span><b>Players</b><small>{view.players.length} in the game. Correct a result, or remove someone.</small></span></button>
             {!me && view.phase !== 'over' && (
               <form className="row" onSubmit={playToo}>
                 <label className="grow" htmlFor="host-name">To play too, type your name<input type="text" id="host-name" autoComplete="nickname" maxLength={16} value={name} onChange={(e) => setName(e.target.value)} /></label>
@@ -203,7 +230,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
                 : <button className="btn quiet" type="button" onClick={() => once(() => setEnding(true))}>End the game</button>}
             </div>
           </div>
-          <div className="dock"><button className="btn primary" type="button" onClick={() => once(() => setMenu(false))}>Back to the game</button></div>
+          <div className="dock"><button className="btn primary" type="button" onClick={() => once(() => setMenu(null))}>Back to the game</button></div>
         </main>
       </>
     );
@@ -211,7 +238,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
 
   return (
     <>
-      <Bar><MyScore view={view} me={me} /><button className="barbtn" type="button" onClick={() => once(() => setMenu(true))}>Menu</button></Bar>
+      <Bar><MyScore view={view} me={me} /><button className="barbtn" type="button" onClick={() => once(() => setMenu('menu'))}>Menu</button></Bar>
       <main className="screen">
         {!state.up && <p className="notice warn" role="status">Connecting…</p>}
         {view.phase === 'lobby' ? (
