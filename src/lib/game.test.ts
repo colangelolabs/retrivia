@@ -302,6 +302,9 @@ describe('dealing a board', () => {
     expect(board).toHaveLength(20);
     expect(board.map((x) => x.row)).toContain('Odds and ends');
   });
+  it('has every level in a round with a question in each row', () => {
+    expect(deal([source('Bank', pack('bank', 90, 10), 5)]).map((x) => x.level).sort()).toEqual([1, 1, 2, 2, 3]);
+  });
   it('gives what there is when a source is short', () => {
     expect(deal([source('Tiny', pack('tiny', 4), 10)])).toHaveLength(4);
     expect(deal([])).toEqual([]);
