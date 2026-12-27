@@ -136,6 +136,10 @@ One person signs in, starts a game from the Play tab and chooses its code. Every
 game on the front page, with that code, a name and no account, and a TV or laptop opens the TV screen
 (`/tv`) from there. The host can play too.
 
+Every screen fits its window without scrolling (`src/views/GameFrame.tsx`), also with a keyboard open and
+in a phone browser that asks for computer versions of sites. When the host ends the game, the TV and
+every phone say so and offer the next one.
+
 - **The host's device runs the game.** It holds the questions and answers, and sends the others only
   what they may see: the answer goes out when the host shows it. The game is kept in the host's
   browser, so a reload carries on where it was.
@@ -147,7 +151,7 @@ game on the front page, with that code, a name and no account, and a TV or lapto
   decides whether an answer was right.
 - **Checking an answer.** The host can type what the player said, and the phone says right, close or no
   match without showing the answer, because the host may be playing. A right answer
-  counts at once, and the mark can be changed on the board; for the rest the host decides
+  counts at once, and the mark can be changed from the menu; for the rest the host decides
   (`src/lib/heard.ts`). What is typed stays on the host's device.
 - **After a miss** the buzzers open again for everyone who has
   not yet had a go.
