@@ -183,7 +183,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
         <Bar />
         <main className="screen">
           <h2>Players</h2>
-          <p>Tap a player to correct their last result{me === null || view.players.length > 1 ? ' or to remove them' : ''}.</p>
+          {!who && <p>Tap a player to correct their last result or to remove them.</p>}
           <div className="fill">
             <div className="who">
               {[...view.players].sort((a, b) => b.score - a.score).map((p) => (
