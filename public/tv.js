@@ -358,7 +358,7 @@
   function placeOf(list, i) { while (i && list[i - 1].score === list[i].score) i--; return i + 1; }
   function ranked() { return view.players.slice().sort(function (a, b) { return b.score - a.score; }); }
   // The same words as BUZZER_WORDS in src/lib/game.ts. Each state is also a class on the player's card.
-  var STATES = { ready: 'Ready', buzzed: 'Buzzed', first: 'Buzzed first', beaten: 'Too late', right: 'Right', wrong: 'Missed', away: 'Offline', idle: '' };
+  var STATES = { ready: 'Ready', buzzed: 'Buzzed', first: 'Buzzed first', beaten: 'Too late', right: 'Right', half: 'Half right', wrong: 'Missed', away: 'Offline', idle: '' };
   // The same as GUESS_WORDS there, for a closest guess.
   var GUESS_STATES = { ready: 'Guessing', buzzed: 'Guess is in', right: 'Closest', wrong: '' };
   var COLORS = 12; // k0 to k11 in tv.css, in the order of PLAYER_COLORS in src/views/GamePanel.tsx
@@ -399,8 +399,9 @@
   function word(state) { return view.question && view.question.unit && view.phase !== 'over' && GUESS_STATES[state] !== undefined ? GUESS_STATES[state] : STATES[state]; }
   /** Null when the top score is shared. */
   function winner() { var r = ranked(); return r[0] && !(r[1] && r[1].score === r[0].score) ? r[0].id : null; }
-  /** Everyone who got this question. */
-  function gotIt() { return view.players.filter(function (p) { return view.marks[p.id] === 'right'; }); }
+  /** Everyone who got this question, or half of it. */
+  function gotIt() { return view.players.filter(function (p) { return view.marks[p.id] === 'right' || view.marks[p.id] === 'half'; }); }
+  function half(p) { return view.marks[p.id] === 'half'; }
   /** Whether to show how the question ended. The board, or a closest guess's results, wait for it. */
   function ending() { return (view.phase === 'pick' || view.phase === 'judge') && hostNow() < view.boardAt; }
   /** Fills the screen with the color of whoever is up or got it, out from their button. */
@@ -436,7 +437,7 @@
     var name = won.length > 1 ? el('p', 'who names', won.map(function (p) { return p.name; }).join(' and ')) : bigName(won[0].name);
     // Already on the screen since they buzzed, so it stays as it is.
     if (won[0].id === stage.up) name.className += ' still';
-    add(main, name, el('p', 'verdict', !guess ? 'got it' : won.length > 1 ? 'tied' : 'was closest'), add(el('p', 'score'), tick(), el('span', 'plus', '+' + view.question.level * 100), won.length > 1 ? el('small', '', ' each') : null), answerBlock());
+    add(main, name, el('p', 'verdict', half(won[0]) ? 'got half' : !guess ? 'got it' : won.length > 1 ? 'tied' : 'was closest'), add(el('p', 'score'), tick(), el('span', 'plus', '+' + view.question.level * (half(won[0]) ? 50 : 100)), won.length > 1 ? el('small', '', ' each') : null), answerBlock());
   }
   /** A check mark that draws itself. */
   function tick() {
@@ -531,7 +532,7 @@
     m.style.marginBottom = room - need + 'px';
   }
 
-  /** The sounds of what has just happened. The game master's phone can turn them off, and a question's own sound has the TV to itself. */
+  /** The sounds of what has just happened. The game master's phone can turn them off, and a question's own sound, or a song on that phone, has the room to itself. */
   function cues() {
     var v = view, before = was, misses = 0, buzzed = Object.create(null), id;
     for (id in v.marks) if (v.marks[id] === 'wrong') misses++;
@@ -539,7 +540,7 @@
     was = { asked: v.asked, phase: v.phase, misses: misses, boardAt: v.boardAt, out: out, buzzed: buzzed };
     // A TV that has just come in has missed nothing.
     if (!before) before = was;
-    var quiet = v.quiet || (playing && !v.up);
+    var quiet = v.quiet || ((playing || (v.question && v.question.tune)) && !v.up);
     v.players.forEach(function (p, i) {
       var pressed = v.phase === 'ask' && !v.question.unit && (v.buzzers[p.id] === 'buzzed' || v.buzzers[p.id] === 'first'), done = before === was || before.buzzed[p.id] === v.turn;
       if (pressed && !done && !quiet) sfx('buzz', i % COLORS);
@@ -571,11 +572,11 @@
         outcome(main);
       } else if (v.phase === 'pick') {
         if (v.answer) add(main, answerBlock());
-        var got = v.players.filter(function (p) { return v.marks[p.id] === 'right' && p.id === v.picker; })[0];
+        var got = gotIt().filter(function (p) { return p.id === v.picker; })[0];
         if (v.asked === v.total) add(main, el('p', 'big', 'That was the last question.'));
-        else add(main, el('p', 'big', (got ? got.name + (!v.question.unit ? ' got it, and' : gotIt().length > 1 ? ' tied, and' : ' was closest, and') : nameOf(v.picker)) + (got ? ' chooses next' : ' chooses')), board());
+        else add(main, el('p', 'big', (got ? got.name + (half(got) ? ' got half, and' : !v.question.unit ? ' got it, and' : gotIt().length > 1 ? ' tied, and' : ' was closest, and') : nameOf(v.picker)) + (got ? ' chooses next' : ' chooses')), board());
       } else if (v.phase === 'ask' && waiting) {
-        add(main, tile(v.question, v.question.picture ? 'Get ready: a picture' : v.question.sound ? 'Get ready to listen' : v.question.unit ? 'Get ready to guess a number' : 'Get ready'));
+        add(main, tile(v.question, v.question.picture ? 'Get ready: a picture' : v.question.sound || v.question.tune ? 'Get ready to listen' : v.question.unit ? 'Get ready to guess a number' : 'Get ready'));
         // Fetched while everyone waits, so it is there when the question opens.
         if (v.question.sound && audio) loadSound(v.question.sound, function () {});
         if (v.question.picture) loadPicture(v.question.picture, function (address) { new Image().src = address; });

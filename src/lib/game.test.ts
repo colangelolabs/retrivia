@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { correct, endGo, guess, join, judge, LEAD_MS, MAX_PLAYERS, MISSED_MS, newGame, pick, remove, REOPEN_MS, reveal, RIGHT_MS, setMark, SETTLE_MS, skip, start, tap, tick, toBoard, viewOf, wordFor, type Game, type Question } from './game';
+import { correct, drop, endGo, guess, join, judge, LEAD_MS, MAX_PLAYERS, MISSED_MS, newGame, pick, remove, REOPEN_MS, reveal, RIGHT_MS, setMark, SETTLE_MS, skip, start, tap, tick, toBoard, viewOf, wordFor, type Game, type Question } from './game';
 import { allowed, CLOSEST, deal, splitClosest } from './gameSetup';
 
 const q = (id: string, row = 'History', level = 1, more: Partial<Question> = {}): Question => ({
@@ -147,6 +147,21 @@ describe('marking', () => {
     expect(changed.picker).toBe('ben');
     expect(setMark(changed, 'ann', 'right')).toEqual(g);
   });
+  it('gives half the points for half an answer, and the next choice', () => {
+    const g = judge(shown({ ...RULES, losePoints: true }), 'half', SETTLED);
+    expect(scores(g).Ann).toBe(150);
+    expect(g).toMatchObject({ phase: 'pick', picker: 'ann', boardAt: SETTLED + RIGHT_MS });
+    expect(scores(setMark(g, 'ann', 'right')).Ann).toBe(300);
+  });
+  it('puts a question that cannot be played away, as if it had not been chosen', () => {
+    const missed = endGo(shown({ ...RULES, losePoints: true }), SETTLED);
+    expect(drop(missed)).toBe(missed);
+    const g = asked({ ...RULES, losePoints: true });
+    const back = drop({ ...endGo({ ...g, up: 'ben' }, T), phase: 'ask' });
+    expect(back).toMatchObject({ phase: 'pick', question: null, asked: g.asked - 1, picker: g.chooser, marks: {} });
+    expect(back.players.map((p) => p.score)).toEqual(g.players.map((p) => p.score));
+    expect(viewOf(back)).toMatchObject({ answer: null, total: viewOf(g).total - 1 });
+  });
   it('carries on when the player who is up, or being marked, is removed', () => {
     expect(remove(buzzed(['ann']), 'ann', SETTLED)).toMatchObject({ phase: 'ask', up: null, turn: 2, marks: {} });
     const g = remove(shown(), 'ann', SETTLED);
@@ -255,6 +270,11 @@ describe('a closest guess', () => {
 describe('what players are sent', () => {
   it('never holds an answer before it is shown', () => {
     for (const g of [started(), asked(), buzzed(['ann']), endGo(buzzed(['ann']), SETTLED)]) expect(JSON.stringify(viewOf(g))).not.toMatch(/SECRET|ALSO|NOTE|CREDIT/);
+  });
+  it('never holds which video a tune comes from', () => {
+    const g = pick(start(join(newGame('Test', [q('a', 'Songs', 1, { artist: 'SECRET-artist', clip: { video: 'SECRET-video', start: 0 } })], RULES), 'ann', 'Ann'), () => 0), 'Songs', 1, T);
+    expect(viewOf(g).question?.tune).toBe(true);
+    for (const x of [g, reveal(g, T)]) expect(JSON.stringify(viewOf(x))).not.toMatch(/SECRET-(video|artist)/);
   });
   it('holds only the current answer afterwards', () => {
     const sent = JSON.stringify(viewOf(reveal(asked(), SETTLED)));
