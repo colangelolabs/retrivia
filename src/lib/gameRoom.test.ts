@@ -225,6 +225,49 @@ describe('removing a player', () => {
   });
 });
 
+describe('ending the game', () => {
+  it('tells every phone at once, with the last scores still there, and says nothing after that', async () => {
+    openHost(newGame('Test', [q('a', 1)], RULES));
+    addPhone(1, 0, { delay: () => 30 });
+    addPhone(2, 90_000, { delay: () => 120 });
+    await run(6000);
+    host.end();
+    host.close();
+    await run(400);
+    for (const p of phones) expect(p.state).toMatchObject({ ended: true, view: { players: [{ id: 'p1' }, { id: 'p2' }] } });
+    const last = phones.map((p) => p.state);
+    await run(20_000);
+    expect(phones.map((p) => p.state)).toEqual(last);
+    expect(wires).toHaveLength(0);
+  });
+  it('reaches a phone that lost the first message', async () => {
+    const wire = { delay: () => 20, cut: false };
+    openHost(newGame('Test', [q('a', 1)], RULES));
+    addPhone(1, 0, wire);
+    await run(6000);
+    wire.cut = true;
+    host.end();
+    await run(200);
+    expect(phones[0].state!.ended).toBe(false);
+    wire.cut = false;
+    await run(1200);
+    expect(phones[0].state!.ended).toBe(true);
+  });
+  it('is found out from the server by a phone that heard nothing', async () => {
+    let now: string | null = 'c1';
+    const wire = { delay: () => 20, cut: false };
+    openHost(newGame('Test', [q('a', 1)], RULES));
+    addPhone(1, 0, wire, 'c1', async () => now);
+    await run(6000);
+    wire.cut = true; now = null;
+    host.end();
+    await run(3000);
+    wire.cut = false;
+    await run(STALE_MS);
+    expect(phones[0].state).toBeNull();
+  });
+});
+
 describe('messages from outside', () => {
   it('drops anything malformed', () => {
     for (const bad of [null, 5, 'hi', {}, { t: 'hi', id: 'x' }, { t: 'hi', id: 'x', name: 'n'.repeat(500) }, { t: 'tap', id: 'x', turn: '1', at: 1 }, { t: 'tap', id: 'x', turn: 1, at: NaN }, { t: 'pick', id: 'x', row: {}, level: 1 }, { t: 'view', id: 'x' }]) {
