@@ -12,7 +12,7 @@ import GamePanel, { inColor, MyScore, PlayerList, Scores, useScreenOn } from './
 import GameSetup from './GameSetup';
 
 const HOST_KEY = 'retrivia.game.hosting';
-const USED_KEY = 'retrivia.game.used';
+const USED_KEY = 'retrivia.game.used.tunes1';
 /** The game lives here, answers included, so a reload carries on where it was. `at` is when it last changed. */
 interface Saved { seat: Seat; playing: boolean; game: Game; at: number }
 /** A game left open for longer than this is over, so that a new evening does not start in the last one. */

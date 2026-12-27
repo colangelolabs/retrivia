@@ -78,7 +78,7 @@
   }
   var PROBLEMS = { code: 'No game is open with that code. Open the game on the game master’s phone first.', full: 'That game is full.', locked: 'The game master has locked this game.', wait: 'Too many wrong codes. Wait ten minutes.' };
   function enter(code, done) {
-    if (LOCAL) return done(null, { code: code, channel: code, seat: 'tv', player: 'tv-' + now() });
+    return done(null, { code: code, channel: LOCAL ? code : 'trial-' + code, seat: 'tv', player: 'tv-' + now() });
     call('join_game', { p_code: code }, function (err, r) {
       if (err || r.problem) return done(err || PROBLEMS[r.problem] || 'Something went wrong. Try again.');
       done(null, { code: code, channel: r.channel, seat: r.seat, player: r.player });
@@ -147,11 +147,11 @@
     setTimeout(function () { if (!seat && document.querySelector('.final')) next(old); }, 12000);
   }
   /** Without a server the seat is still good, so the next game with this code shows by itself. */
-  function next(old) { if (LOCAL) begin(old); else joinScreen('', old.code); }
+  function next(old) { if (LOCAL || old.channel.indexOf('trial-') === 0) begin(old); else joinScreen('', old.code); }
   /** Asks where the game is now, and connects there. */
   function check() {
     if (checking || !seat) return;
-    if (LOCAL) { line.close(); line = connect(seat.channel); return; }
+    line.close(); line = connect(seat.channel); return;
     checking = true;
     call('game_channel', { p_seat: seat.seat }, function (err, channel) {
       checking = false;
@@ -214,6 +214,8 @@
   }
   /** One of the game's own sounds. The game never needs it: a TV that cannot play it carries on. */
   function sfx(name, n) {
+    // Trial copy only: ?log shows which sound was made and when.
+    if (location.search.indexOf('log') > 0) { var g = document.getElementById('log') || document.body.appendChild(el('div')); g.id = 'log'; g.style.cssText = 'position:fixed;right:0;bottom:0;z-index:9;background:#fff;color:#000;font-size:16px'; g.textContent = (g.textContent + ' ' + name + (n || '')).slice(-120); }
     if (!soundReady() || !mixer) return;
     try {
       var source = audio.createBufferSource();
@@ -649,7 +651,7 @@
     img.src = '/icon-512.png';
     if (LOCAL) { result('server', false, 'This copy has no game server'); result('live', false, 'This copy only works inside one browser'); }
     else {
-      call('game_channel', { p_seat: '00000000-0000-4000-8000-000000000000' }, function (err) { result('server', !err, err || 'The game server answers'); });
+      result('server', true, 'This trial copy needs no game server');
       var ws = null, over = false;
       var fail = function () { if (!over) { over = true; result('live', false, 'No live connection'); if (ws) ws.close(); } };
       try {

@@ -138,7 +138,8 @@ export function localGames(): GameServer {
     async lock() {},
     async end() {},
     async sources() {
-      const { SAMPLE_QUESTIONS } = await import('./samplePack');
+      // For the trial copy only: without the food questions there is a row for every kind.
+      const SAMPLE_QUESTIONS = (await import('./samplePack')).SAMPLE_QUESTIONS.filter((q) => q.row !== 'Food');
       return [{ id: 'sample', kind: 'pack', title: 'Sample pack', description: 'A few easy questions to try a game with.', size: SAMPLE_QUESTIONS.length, load: async () => SAMPLE_QUESTIONS }];
     },
     async media(_, ref) { return ref; },
@@ -151,9 +152,10 @@ export function localGames(): GameServer {
   };
 }
 
-const socketTo = (p: { url: string; key: string }) => () => new RealtimeClient(`${p.url.replace(/^http/, 'ws')}/realtime/v1`, { params: { apikey: p.key }, heartbeatIntervalMs: 10_000 });
+export const socketTo = (p: { url: string; key: string }) => () => new RealtimeClient(`${p.url.replace(/^http/, 'ws')}/realtime/v1`, { params: { apikey: p.key }, heartbeatIntervalMs: 10_000 });
 
 /** Signed in, it acts as that user, which starting a game needs. Its own sign-in handling stays off. */
 export const games: GameServer = project
-  ? supabaseGames(createClient(project.url, project.key, { accessToken: () => store.accessToken() }), socketTo(project))
+  // The trial copy does not check codes, because the database does not know about games yet. Not for merging.
+  ? { ...localGames(), open: supabaseGames(createClient(project.url, project.key, { accessToken: () => store.accessToken() }), socketTo(project)).open, start: async (code) => ({ code, channel: `trial-${code}`, seat: crypto.randomUUID(), player: crypto.randomUUID() }), join: async (code) => ({ code, channel: `trial-${code}`, seat: crypto.randomUUID(), player: crypto.randomUUID() }) }
   : localGames();

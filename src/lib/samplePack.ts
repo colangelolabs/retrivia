@@ -8,8 +8,8 @@ const q = (row: string, level: number, text: string, answer: string, more: Parti
 });
 
 export const SAMPLE_QUESTIONS: Question[] = [
-  q('Animals', 1, 'What is a baby cat called?', 'A kitten'),
-  q('Animals', 1, 'Which animal is known for its black and white stripes and looks like a horse?', 'A zebra'),
+  q('Animals', 1, 'This animal sleeps for up to twenty hours a day, eats almost nothing but the leaves of a single kind of tree, carries its young in a pouch and then on its back, and is often called a bear although it is not one at all. It lives wild in only one country, where it is a national symbol. What is it?', 'A koala, which is a marsupial and not a bear, whatever people call it', { also: ['koala'] }),
+  q('Space', 1, 'Which country, with more lakes than all other countries together, two official languages, ten provinces and three territories, and a leaf on its flag, has the longest coastline in the world?', 'Canada'),
   q('Animals', 2, 'How many legs does a spider have?', 'Eight'),
   q('Animals', 2, 'What is the largest animal on Earth?', 'The blue whale'),
   q('Animals', 3, 'Which bird can fly backwards?', 'The hummingbird'),
@@ -20,8 +20,6 @@ export const SAMPLE_QUESTIONS: Question[] = [
   q('Food', 2, 'Which nut is used to make marzipan?', 'Almonds'),
   q('Food', 3, 'Which spice comes from the stigmas of a crocus?', 'Saffron'),
   q('Food', 3, 'What is the Japanese art of preparing raw fish slices without rice called?', 'Sashimi'),
-  q('Space', 1, 'Which planet do we live on?', 'Earth'),
-  q('Space', 1, 'What is the closest star to Earth?', 'The Sun'),
   q('Space', 2, 'Which planet is known as the Red Planet?', 'Mars'),
   q('Space', 2, 'Who was the first person to walk on the Moon?', 'Neil Armstrong', { also: ['Armstrong'] }),
   q('Space', 3, 'Which planet has the shortest day?', 'Jupiter', { note: 'About ten hours.' }),

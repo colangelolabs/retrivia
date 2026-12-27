@@ -5,7 +5,7 @@ import { oneTap } from '../lib/phone';
 import { Bar, FrontBar } from './GameFrame';
 import GamePanel, { MyScore, PlayerList, Scores, useScreenOn } from './GamePanel';
 
-const SEAT_KEY = 'retrivia.game.seat';
+const SEAT_KEY = `retrivia.game.seat${window.name}`;
 interface Saved { seat: Seat; name: string }
 const read = (): Saved | null => { try { return JSON.parse(localStorage.getItem(SEAT_KEY) ?? 'null'); } catch { return null; } };
 const write = (s: Saved | null) => { try { if (s) localStorage.setItem(SEAT_KEY, JSON.stringify(s)); else localStorage.removeItem(SEAT_KEY); } catch { /* only a reload is affected */ } };

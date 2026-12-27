@@ -39,6 +39,10 @@ export function useFit(): Fit {
   const measure = () => {
     const v = window.visualViewport;
     const w = { innerWidth: window.innerWidth, innerHeight: window.innerHeight, screenWidth: window.screen.width, touch: window.matchMedia('(pointer: coarse)').matches, view: v && { width: v.width, height: v.height, offsetTop: v.offsetTop } };
+    // For the trial copy only: ?screen=412 stands in for a phone browser that shows computer versions of sites, and ?fit=keys for an open keyboard.
+    const pretend = /[?&]screen=(\d+)/.exec(window.location.search);
+    if (pretend) { w.screenWidth = Number(pretend[1]); w.touch = true; }
+    if (/[?&]fit=keys/.test(window.location.search)) { w.touch = true; return fitOf(w, 2000); }
     const most = Math.max(tallest.current.get(w.innerWidth) ?? 0, w.innerHeight, w.view?.height ?? 0);
     tallest.current.set(w.innerWidth, most);
     return fitOf(w, most);

@@ -132,7 +132,7 @@ export default function App() {
     <div className="wrap" style={{ zoom }}>
       <header className="top">
         <h1 className="brand"><Logo /></h1>
-        {!signedOut && (
+        {!signedOut && view !== 'review' && (
           <nav aria-label="Sections">
             {TABS.map((v) => (
               <a key={v} href={`#${v}`} aria-current={v === tab && !page ? 'page' : undefined}>{LABELS[v]}</a>
@@ -147,10 +147,12 @@ export default function App() {
         <main className="stack">{page === 'credits' ? <Credits /> : <Privacy />}<a className="btn quiet" href="#review">Back</a></main>
       ) : !loaded ? (
         <p className="empty">Loading your cards…</p>
-      ) : signedOut ? (
+      ) : [signedOut, view === 'review'].includes(true) ? (
         <>
           <GameDoor mayStart={false} />
-          <SignIn report={report} />
+          {/* For the trial copy only: it has no accounts, so this stands where the sign-in is. */}
+          <section className="panel"><h2>Run a game</h2><p>On retrivia.app you sign in here first. This trial copy lets you start right away.</p><div className="row"><a className="btn" href="#game">Start a game</a></div></section>
+          {signedOut && <SignIn report={report} />}
         </>
       ) : (
         <>
