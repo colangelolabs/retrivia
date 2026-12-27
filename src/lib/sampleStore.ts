@@ -69,7 +69,7 @@ async function answer(url: URL, init: RequestInit): Promise<Response> {
   if (how === 'slow') await wait(12_000);
   if (how === 'fail') return json({ message: 'The made-up server failed.' }, 400);
   const from = Number(url.searchParams.get('offset') ?? 0);
-  const page = <T,>(rows: T[]) => json(rows.slice(from, from + Number(url.searchParams.get('limit') ?? 1000)));
+  const page = (rows: unknown[]) => json(rows.slice(from, from + Number(url.searchParams.get('limit') ?? 1000)));
   if (path === 'profiles') return json({ username: 'sample' });
   if (path === 'deck_subscriptions') {
     if (method === 'POST') { studying.add(JSON.parse(String(init.body)).deck_id); return json(null, 201); }
