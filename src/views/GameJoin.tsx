@@ -3,7 +3,7 @@ import { guestRoom, type GuestRoom, type GuestState } from '../lib/gameRoom';
 import { cleanCode, games, type Seat } from '../lib/gameServer';
 import { oneTap } from '../lib/phone';
 import { Bar, FrontBar } from './GameFrame';
-import GamePanel, { Scores, useScreenOn } from './GamePanel';
+import GamePanel, { PlayerList, Scores, useScreenOn } from './GamePanel';
 
 const SEAT_KEY = `retrivia.game.seat${window.name}`;
 interface Saved { seat: Seat; name: string }
@@ -18,7 +18,8 @@ export default function GameJoin({ code: given }: { code: string }) {
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const leave = useCallback((why: string) => { write(null); setSaved(null); setProblem(why); }, []);
+  // The code stays in the form, because a game master's phone keeps its code for the next game.
+  const leave = useCallback((why: string) => { setCode((c) => read()?.seat.code ?? c); write(null); setSaved(null); setProblem(why); }, []);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -75,6 +76,19 @@ function Playing({ saved, onLeave }: { saved: Saved; onLeave: (why: string) => v
   }, [seat, name, onLeave]);
 
   const view = state?.view;
+  if (state?.ended) {
+    return (
+      <>
+        <Bar />
+        <main className="screen">
+          <h2>Game over</h2>
+          <p>The game master has ended the game.{view?.players.length ? ' These were the scores.' : ''}</p>
+          <div className="fill">{view && <PlayerList view={view} me={seat.player} />}</div>
+          <div className="dock"><button className="btn primary" type="button" onClick={() => onLeave('')}>Join another game</button></div>
+        </main>
+      </>
+    );
+  }
   const sent = state?.guess?.turn === view?.turn ? state?.guess : null;
   const known = view?.guessed[seat.player];
   const guess = sent ? { value: sent.value, arrived: known === sent.n } : known === undefined ? null : { value: null, arrived: true };

@@ -199,7 +199,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
               <button className="btn quiet" type="button" onClick={() => once(() => void share())}>Share the link</button>
               {view.phase === 'pick' && !done && <button className="btn quiet" type="button" onClick={() => press(finish)}>Finish with the scores now</button>}
               {ending
-                ? <><button className="btn danger" type="button" onClick={() => once(onEnd)}>End it for everyone</button><button className="btn quiet" type="button" onClick={() => once(() => setEnding(false))}>Keep playing</button></>
+                ? <><button className="btn danger" type="button" onClick={() => once(() => { room.current?.end(); onEnd(); })}>End it for everyone</button><button className="btn quiet" type="button" onClick={() => once(() => setEnding(false))}>Keep playing</button></>
                 : <button className="btn quiet" type="button" onClick={() => once(() => setEnding(true))}>End the game</button>}
             </div>
           </div>

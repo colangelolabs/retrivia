@@ -133,7 +133,18 @@
       if (!samples.length) { offset = atLeast; ping(); }
       draw();
     } else if (m.t === 'moved') check();
+    else if (m.t === 'ended') gameOver();
   }
+  /** The game master has ended the game: says so with the scores, and then waits for the next one. */
+  function gameOver() {
+    var old = seat, list = el('ol', 'final');
+    if (view) ranked().forEach(function (p, i, order) { add(list, el('li', '', placeOf(order, i) + '. ' + p.name + ' ' + p.score)); });
+    stopSound(); forget(); drawn = '';
+    show(head('Retrivia on TV'), add(el('div', 'main'), el('p', 'huge', 'Game over'), list, el('p', 'muted', 'Thanks for playing')));
+    setTimeout(function () { if (!seat && document.querySelector('.final')) next(old); }, 12000);
+  }
+  /** Without a server the seat is still good, so the next game with this code shows by itself. */
+  function next(old) { if (LOCAL) begin(old); else joinScreen('', old.code); }
   /** Asks where the game is now, and connects there. */
   function check() {
     if (checking || !seat) return;
