@@ -59,6 +59,10 @@ export function createSupabaseStore(url: string, anonKey: string): Store {
       return { id: u.id, email: u.email ?? null, username: profile?.username ?? null };
     },
 
+    async accessToken() {
+      return (await sb.auth.getSession()).data.session?.access_token ?? null;
+    },
+
     onAuthChange(fn) {
       const { data } = sb.auth.onAuthStateChange((event) => {
         // Supabase asks that nothing awaits its client inside this callback, so defer.

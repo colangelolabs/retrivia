@@ -1,3 +1,5 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { Logo } from '../Logo';
 import { quizzes } from './index';
 import type { FlagChoice, Quiz, QuizCard, QuizSection } from './types';
 
@@ -31,7 +33,8 @@ function page({ path, title, description, head = '', body }: { path: string; tit
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}" />
 <link rel="canonical" href="${url}" />
-<meta name="theme-color" content="#14203A" />
+<meta name="theme-color" content="#FAF9F7" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#1C1A22" media="(prefers-color-scheme: dark)" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="Retrivia" />
 <meta property="og:title" content="${esc(title)}" />
@@ -42,16 +45,14 @@ function page({ path, title, description, head = '', body }: { path: string; tit
 <meta property="og:image:height" content="630" />
 <meta property="og:image:alt" content="Retrivia: remember the trivia you learn" />
 <meta name="twitter:card" content="summary_large_image" />
-<link rel="icon" href="/icon.svg" type="image/svg+xml" />
-<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&amp;family=IBM+Plex+Mono:wght@500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet" />
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" />
 <link rel="stylesheet" href="/quizzes/quiz.css" />
 ${head}</head>
 <body>
 <div class="wrap">
 <header class="top">
-<a class="brand" href="/">Re<span>trivia</span></a>
+<a class="brand" href="/">${renderToStaticMarkup(Logo())}</a>
 <nav aria-label="Site"><a href="${HUB}"${path === HUB ? ' aria-current="page"' : ''}>Quizzes</a></nav>
 </header>
 ${body}
