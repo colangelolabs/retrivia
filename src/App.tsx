@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Logo } from './Logo';
 import { useFit } from './lib/phone';
 import { buildQueue, streakOf } from './lib/srs';
 import { store } from './lib/store';
