@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { judge, LEAD_MS, newGame, reveal, SETTLE_MS, start, type Game, type Question } from './game';
+import { join, judge, LEAD_MS, newGame, reveal, SETTLE_MS, start, type Game, type Question } from './game';
 import { AWAY_MS, BEAT_MS, guestRoom, hostRoom, readGuestMessage, STALE_MS, type GuestRoom, type GuestState, type HostRoom, type HostState, type OpenLink } from './gameRoom';
 
 // A pretend network: every message takes time, some are lost, and any device can be cut off.
@@ -74,7 +74,7 @@ describe('twelve phones with different clocks and connections', () => {
     expect(hostNow.view.up).toBe('p11');
     expect(phones.every((p) => p.state!.view!.up === 'p11')).toBe(true);
     expect(JSON.stringify(phones.map((p) => p.state))).not.toContain('SECRET');
-    host.act(reveal); host.act((g) => judge(g, 'right'));
+    host.act(reveal); host.act((g, t) => judge(g, 'right', t));
     await run(5000);
     expect(phones[3].state!.view!.players.find((p) => p.id === 'p11')!.score).toBe(100);
     expect(phones[3].state!.view!.answer!.answer).toBe('SECRET a');
@@ -122,6 +122,35 @@ describe('twelve phones with different clocks and connections', () => {
     hostWire.cut = false;
     await run(STALE_MS + 3000);
     expect(phones.every((p) => p.state!.live)).toBe(true);
+  });
+});
+
+describe('a game saved by an older version of the page', () => {
+  it('opens without what was added since', () => {
+    const { guesses: _, ...old } = start(join(newGame('Test', [q('a', 1)], RULES), 'p0', 'P0'));
+    openHost(old as Game);
+    expect(hostNow.view).toMatchObject({ phase: 'pick', guessed: {} });
+  });
+});
+
+describe('a closest guess on lossy connections', () => {
+  it('arrives, and so does a change to it', async () => {
+    openHost(newGame('Test', [{ ...q('a', 1), closest: { number: 100, unit: 'feet' } }], RULES));
+    for (let i = 0; i < 6; i++) addPhone(i, i * 1000, { delay: () => 40, loss: 0.3 });
+    await run(12_000);
+    host.act((g) => start(g, () => 0));
+    await run(BEAT_MS * 3);
+    choose();
+    await run(LEAD_MS + BEAT_MS * 2);
+    phones.forEach((p, i) => p.room.guess(200 + i));
+    await run(300);
+    phones[5].room.guess(101);
+    await run(6000);
+    expect(phones.map((p) => hostNow.game.guesses[p.id].value)).toEqual([200, 201, 202, 203, 204, 101]);
+    expect(JSON.stringify(phones.map((p) => p.state!.view))).not.toMatch(/"value"|SECRET/);
+    host.act(reveal);
+    await run(6000);
+    expect(phones.every((p) => p.state!.view!.results![0].id === 'p5')).toBe(true);
   });
 });
 
@@ -193,6 +222,49 @@ describe('removing a player', () => {
     expect(phones[1].state).toBeNull();
     expect(phones[0].state).toMatchObject({ live: true });
     expect(hostNow.game.players.map((p) => p.id)).toEqual(['p1']);
+  });
+});
+
+describe('ending the game', () => {
+  it('tells every phone at once, with the last scores still there, and says nothing after that', async () => {
+    openHost(newGame('Test', [q('a', 1)], RULES));
+    addPhone(1, 0, { delay: () => 30 });
+    addPhone(2, 90_000, { delay: () => 120 });
+    await run(6000);
+    host.end();
+    host.close();
+    await run(400);
+    for (const p of phones) expect(p.state).toMatchObject({ ended: true, view: { players: [{ id: 'p1' }, { id: 'p2' }] } });
+    const last = phones.map((p) => p.state);
+    await run(20_000);
+    expect(phones.map((p) => p.state)).toEqual(last);
+    expect(wires).toHaveLength(0);
+  });
+  it('reaches a phone that lost the first message', async () => {
+    const wire = { delay: () => 20, cut: false };
+    openHost(newGame('Test', [q('a', 1)], RULES));
+    addPhone(1, 0, wire);
+    await run(6000);
+    wire.cut = true;
+    host.end();
+    await run(200);
+    expect(phones[0].state!.ended).toBe(false);
+    wire.cut = false;
+    await run(1200);
+    expect(phones[0].state!.ended).toBe(true);
+  });
+  it('is found out from the server by a phone that heard nothing', async () => {
+    let now: string | null = 'c1';
+    const wire = { delay: () => 20, cut: false };
+    openHost(newGame('Test', [q('a', 1)], RULES));
+    addPhone(1, 0, wire, 'c1', async () => now);
+    await run(6000);
+    wire.cut = true; now = null;
+    host.end();
+    await run(3000);
+    wire.cut = false;
+    await run(STALE_MS);
+    expect(phones[0].state).toBeNull();
   });
 });
 

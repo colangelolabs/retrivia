@@ -100,6 +100,9 @@ listed in `src/lib/subjects.ts`), a difficulty from 1 to 3, a source and a licen
   far, drawn from the `flag-icons` package. Users cannot set it yet.
 - **Word scrambles.** A question that ends in a colon, a space and capitals joined by no-break
   spaces (U+00A0) shows those letters as tiles.
+- **Emoji puzzles.** A question that ends in a colon, a space and nothing but emojis shows them large.
+  The TV draws each one from `public/emoji/<code point in hex>.webp`, because an old TV may have no
+  emojis of its own; one with no picture there shows as text.
 
 Open Trivia Database questions are licensed CC BY-SA 4.0. That allows commercial use, but it
 requires credit (given on the credits page, linked from every screen's footer) and requires that those
@@ -129,9 +132,13 @@ history of every review.
 
 ### Hosted games
 
-One person signs in, starts a game from the Play tab and chooses its code. Everyone else joins from
-their phone at `#join` with that code and a name, and a TV or laptop shows the board at `/tv`. The
-host can play too.
+One person signs in, starts a game from the Play tab and chooses its code. Everyone else taps Join a
+game on the front page, with that code, a name and no account, and a TV or laptop opens the TV screen
+(`/tv`) from there. The host can play too.
+
+Every screen fits its window without scrolling (`src/views/GameFrame.tsx`), also with a keyboard open and
+in a phone browser that asks for computer versions of sites. When the host ends the game, the TV and
+every phone say so and offer the next one.
 
 - **The host's device runs the game.** It holds the questions and answers, and sends the others only
   what they may see: the answer goes out when the host shows it. The game is kept in the host's
@@ -144,17 +151,30 @@ host can play too.
   decides whether an answer was right.
 - **Checking an answer.** The host can type what the player said, and the phone says right, close or no
   match without showing the answer, because the host may be playing. A right answer
-  counts at once, and the mark can be changed on the board; for the rest the host decides
+  counts at once, and the mark can be changed from the menu; for the rest the host decides
   (`src/lib/heard.ts`). What is typed stays on the host's device.
 - **After a miss** the buzzers open again for everyone who has
   not yet had a go.
+- **How a question ended** is shown on every screen for a few seconds before the board comes back: who
+  got it and the points, or that nobody did. The host can tap to go on sooner. A changed mark shows it
+  again, with the scores put right.
+- **A closest guess** has no buzzers: everyone types a whole number, and the closest wins the points,
+  whether it is above or below. A tie pays everyone in it, and no guess costs points. The host's device
+  sends the guesses to the screens only once the answer is shown. The host closes the question, and can
+  give the points to someone else. A pack's question is one of these when it has
+  `"closest": {"number": 1250, "unit": "feet"}`, with `"year"` as the unit for a year. The setup screen
+  lists them apart from the pack they come in.
 - **Every buzzer's state** (ready, buzzed first, too late, missed, not connected) is worked out on the
   host's device and shown under each name on the TV and the phones.
 - **Getting in.** The database checks the code and hands out a Realtime channel name nobody can
   guess. A code works until the host ends the game or for 12 hours, 20 wrong codes from one network
   stop it for ten minutes, and the host can lock the game. Removing a player moves the game to a new
   channel. Someone already in the game could still send false messages to it, such as a buzz in
-  another player's name: the protection is against people who are not in it.
+  another player's name, or read the guesses other phones send: the protection is against people who are not in it.
+- **The code** stays the same from one game to the next on the host's device until the host changes it, so
+  a TV that remembers it needs nothing typed. A TV that hears from no game says why and offers to take another code.
+- **On a phone** a browser set to show computer versions of sites shrinks every page. The app draws itself
+  larger to make up for it (`src/lib/phone.ts`). The game's pages offer to install the app where the browser can.
 - **Where the questions come from.** A host mixes regular questions, library decks and packs made for
   games. Those packs are rows in `game_packs`, with pictures and sounds in `game_media`, which can be
   read only from inside a game. A pack with a `host_id` is kept to that account, which fills it from a

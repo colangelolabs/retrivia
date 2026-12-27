@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkAnswer, editDistance, normalize } from './match';
+import { checkAnswer, editDistance, normalize, sameWording } from './match';
 
 const kind = (typed: string, answer: string, alts: string[] = [], q = '') => checkAnswer(typed, answer, alts, q).kind;
 
@@ -17,6 +17,14 @@ describe('normalize', () => {
     expect(normalize('Mt Everest')).toBe(normalize('Mount Everest'));
     expect(normalize('5 km')).toBe(normalize('five kilometres'));
     expect(normalize('3rd')).toBe('3');
+  });
+});
+
+describe('sameWording', () => {
+  it('ignores case and punctuation but not emojis', () => {
+    expect(sameWording('What is the capital of Peru?', 'what is capital of peru')).toBe(true);
+    expect(sameWording('Name this animal: 🐴🌊', 'Name this animal: ⭐🐟')).toBe(false);
+    expect(sameWording('Name this animal: ⭐️🐟', 'name this animal ⭐🐟')).toBe(true);
   });
 });
 

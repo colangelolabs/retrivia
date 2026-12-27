@@ -17,23 +17,31 @@ export interface Question {
   pictureAlt: string;
   sound: string | null;
   credit: string;
+  /** Set when everyone types a number instead of buzzing, and the closest to `number` wins. `unit` is what is counted, such as "people", or "year". */
+  closest?: { number: number; unit: string };
 }
 
 export interface Player { id: string; name: string; score: number }
 /** `at` is when the buzzer was pressed, on the host's clock. */
 export interface Tap { id: string; at: number }
+/** `n` grows with each guess a phone sends, so that the last one counts whatever order they arrive in. */
+export interface Guess { value: number; n: number }
+/** `off` is how far a guess was from the number. */
+export interface Result { id: string; value: number; off: number }
 /** How a player's go at a question ended. Only the host decides that. */
 export type Mark = 'right' | 'wrong';
 /** What a player's buzzer is doing. `beaten` pressed after someone else, `idle` has nothing to press for. */
 export type BuzzerState = 'ready' | 'buzzed' | 'first' | 'beaten' | Mark | 'away' | 'idle';
 /** public/tv.js has the same words. */
 export const BUZZER_WORDS: Record<BuzzerState, string> = { ready: 'Ready', buzzed: 'Buzzed', first: 'Buzzed first', beaten: 'Too late', right: 'Right', wrong: 'Missed', away: 'Offline', idle: '' };
+/** The same for a closest guess, where they differ. public/tv.js has these too. */
+const GUESS_WORDS: Partial<Record<BuzzerState, string>> = { ready: 'Guessing', buzzed: 'Guess is in', right: 'Closest', wrong: '' };
 export type Phase = 'lobby' | 'pick' | 'ask' | 'judge' | 'over';
 
 /** What is the same on the host's device and in what everyone is sent. */
 interface Shared {
   title: string;
-  /** In `ask` the question is up, in `judge` its answer is shown and being marked, in `pick` someone is choosing. */
+  /** In `ask` the question is up, in `judge` its answer is shown and being marked (or everyone's guesses are), in `pick` someone is choosing. */
   phase: Phase;
   players: Player[];
   /** Whose turn it is to choose from the board. */
@@ -53,6 +61,8 @@ interface Shared {
   up: string | null;
   /** When the screens say their time is up, which decides nothing. Null with nobody up, or no limit. */
   dueAt: number | null;
+  /** Until when the screens show who got the question instead of the board, on the host's clock. */
+  boardAt: number;
   /** Everyone who has had a go at this question. They cannot buzz for it again. */
   marks: Record<string, Mark>;
   /** Everyone who pressed for this turn too, but not first. */
@@ -72,6 +82,8 @@ export interface Game extends Shared {
   taps: Tap[];
   /** When the first of the taps collected so far is announced. Null when none have come in. */
   settleAt: number | null;
+  /** What each player typed for a closest guess. */
+  guesses: Record<string, Guess>;
 }
 
 /** What the other devices are sent. */
@@ -79,11 +91,15 @@ export interface View extends Shared {
   /** How many questions of each level are left in each row. */
   board: { row: string; left: number[] }[];
   total: number;
-  question: Pick<Question, 'row' | 'level' | 'text' | 'picture' | 'pictureAlt' | 'sound'> | null;
+  question: Pick<Question, 'row' | 'level' | 'text' | 'picture' | 'pictureAlt' | 'sound'> & { /** Null for a question to buzz for. */ unit: string | null } | null;
   /** Everyone whose press has arrived, so a phone knows to stop sending it. */
   heard: string[];
   buzzers: Record<string, BuzzerState>;
   answer: Pick<Question, 'answer' | 'also' | 'note' | 'credit'> | null;
+  /** The `n` of each player's guess, so a phone knows which of its guesses arrived. */
+  guessed: Record<string, number>;
+  /** Everyone's guess, the closest first. Null until the answer is shown. */
+  results: Result[] | null;
 }
 
 /** What the game is called on screen. */
@@ -99,8 +115,15 @@ export const LEAD_MS = 1000;
 export const MEDIA_LEAD_MS = 3000;
 /** The wait before the buzzers open again after a miss, so they open on every phone at once. */
 export const REOPEN_MS = 600;
+/** How long the screens show who got a question, or that nobody did, before the board comes back. */
+export const RIGHT_MS = 3500;
+export const MISSED_MS = 2000;
+
+/** The most digits a guess can have. Every such number is exact in JavaScript. */
+export const MAX_DIGITS = 15;
 
 export const pointsFor = (level: number) => level * 100;
+export const wordFor = (v: View, id: string) => (v.question?.unit && v.phase !== 'over' ? GUESS_WORDS[v.buzzers[id]] : undefined) ?? BUZZER_WORDS[v.buzzers[id]];
 
 /** A name fit to show: single spaces, at most 16 characters, or '' when nothing is left. */
 export const cleanName = (name: string) => name.replace(/\s+/g, ' ').trim().slice(0, 16).trim();
@@ -110,7 +133,7 @@ export function newGame(title: string, questions: Question[], rules: Pick<Game, 
   return {
     title, ...rules, phase: 'lobby', players: players.map((p) => ({ ...p, score: 0 })), picker: null, chooser: null,
     board: questions, rows: [...new Set(questions.map((q) => q.row))], asked: 0, question: null,
-    turn, showAt: 0, openAt: 0, up: null, dueAt: null, marks: {}, beaten: [], plays: 0, taps: [], settleAt: null,
+    turn, showAt: 0, openAt: 0, boardAt: 0, up: null, dueAt: null, marks: {}, beaten: [], plays: 0, taps: [], settleAt: null, guesses: {},
   };
 }
 
@@ -135,11 +158,12 @@ export function remove(g: Game, id: string, now: number): Game {
   const next = playerAfter(g, id);
   const base = g.up === id ? endGo(g, now) : g;
   const { [id]: _, ...marks } = base.marks;
+  const { [id]: __, ...guesses } = base.guesses;
   const taps = base.taps.filter((t) => t.id !== id);
   return goOn({
-    ...base, marks, taps, beaten: base.beaten.filter((p) => p !== id), settleAt: taps.length ? base.settleAt : null, players: g.players.filter((p) => p.id !== id),
+    ...base, marks, guesses, taps, beaten: base.beaten.filter((p) => p !== id), settleAt: taps.length ? base.settleAt : null, players: g.players.filter((p) => p.id !== id),
     picker: base.picker !== id ? base.picker : next === id ? null : next,
-  });
+  }, now);
 }
 
 export function start(g: Game, random: () => number = Math.random): Game {
@@ -154,17 +178,30 @@ export function pick(g: Game, row: string, level: number, now: number): Game {
   const showAt = now + (question.picture || question.sound ? MEDIA_LEAD_MS : LEAD_MS);
   return {
     ...g, phase: 'ask', question, board: g.board.filter((q) => q !== question), asked: g.asked + 1, chooser: g.picker,
-    turn: g.turn + 1, showAt, openAt: showAt, up: null, dueAt: null, marks: {}, beaten: [], plays: 0, taps: [], settleAt: null,
+    turn: g.turn + 1, showAt, openAt: showAt, boardAt: 0, up: null, dueAt: null, marks: {}, beaten: [], plays: 0, taps: [], settleAt: null, guesses: {},
   };
 }
 
 /** Records a press. `at` is the phone's own estimate on the host's clock, kept within what is possible. */
 export function tap(g: Game, id: string, turn: number, at: number, now: number): Game {
-  if (g.phase !== 'ask' || g.up === id || turn !== g.turn || now < g.openAt || !Number.isFinite(at)) return g;
+  if (g.phase !== 'ask' || g.question?.closest || g.up === id || turn !== g.turn || now < g.openAt || !Number.isFinite(at)) return g;
   if (g.marks[id] || !g.players.some((p) => p.id === id) || g.taps.some((t) => t.id === id) || g.beaten.includes(id)) return g;
   if (g.up) return { ...g, beaten: [...g.beaten, id] };
   const when = Math.min(now, Math.max(at, g.openAt, now - MAX_CREDIT_MS));
   return { ...g, taps: [...g.taps, { id, at: when }], settleAt: g.settleAt ?? now + SETTLE_MS };
+}
+
+/** Records a closest guess, or replaces the player's earlier one. */
+export function guess(g: Game, id: string, turn: number, value: number, n: number, now: number): Game {
+  if (g.phase !== 'ask' || !g.question?.closest || turn !== g.turn || now < g.openAt || !g.players.some((p) => p.id === id)) return g;
+  if (!Number.isInteger(value) || value < 0 || value >= 10 ** MAX_DIGITS || !(n > (g.guesses[id]?.n ?? 0))) return g;
+  return { ...g, guesses: { ...g.guesses, [id]: { value, n } } };
+}
+
+/** Every guess, the closest first. */
+function resultsOf(g: Game): Result[] {
+  const { number } = g.question!.closest!;
+  return Object.entries(g.guesses).map(([id, { value }]) => ({ id, value, off: Math.abs(value - number) })).sort((a, b) => a.off - b.off);
 }
 
 /** Lets time pass: announces who buzzed first. */
@@ -178,32 +215,47 @@ export function tick(g: Game, now: number): Game {
 export const deadline = (g: Game) => (g.phase === 'ask' ? g.settleAt : null);
 
 /** Shows the answer once everyone here has missed, so that the game never waits for a press that cannot come. */
-function goOn(g: Game, away: string[] = []): Game {
+function goOn(g: Game, now: number, away: string[] = []): Game {
   const stuck = g.phase === 'ask' && !g.up && !g.taps.length && Object.keys(g.marks).length > 0 && g.players.every((p) => g.marks[p.id] || away.includes(p.id));
-  return stuck ? reveal(g) : g;
+  return stuck ? { ...reveal(g, now), boardAt: now + MISSED_MS } : g;
 }
 
 /** Marks whoever is up wrong before the answer is shown, and opens the buzzers again for everyone still in. */
 export function endGo(g: Game, now: number, away: string[] = []): Game {
   if (!g.up) return g;
   const next = setMark(g, g.up, 'wrong');
-  return g.phase === 'ask' ? goOn({ ...next, up: null, dueAt: null, beaten: [], turn: g.turn + 1, openAt: now + REOPEN_MS }, away) : { ...next, phase: 'pick', up: null };
+  return g.phase === 'ask' ? goOn({ ...next, up: null, dueAt: null, beaten: [], turn: g.turn + 1, openAt: now + REOPEN_MS }, now, away) : { ...next, phase: 'pick', up: null };
 }
 
-/** Shows the answer. With nobody up there is nothing to mark, so the board comes back. */
-export function reveal(g: Game): Game {
+/** Shows the answer. With nobody up there is nothing to mark, so the board comes back. The closest guess is marked right, and so is one just as close. */
+export function reveal(g: Game, now: number): Game {
   if (g.phase !== 'ask') return g;
+  if (g.question?.closest) {
+    const results = resultsOf(g);
+    return results.reduce<Game>((x, r) => setMark(x, r.id, r.off === results[0].off ? 'right' : 'wrong'), { ...g, phase: 'judge', picker: playerAfter(g, g.chooser), boardAt: results.length ? now + RIGHT_MS : 0 });
+  }
   const done: Game = { ...g, taps: [], settleAt: null, dueAt: null, picker: playerAfter(g, g.chooser) };
   return { ...done, phase: g.up ? 'judge' : 'pick' };
 }
 
 /** Marks the player who is up, now that the answer is shown. */
-export function judge(g: Game, mark: 'right' | 'wrong'): Game {
+export function judge(g: Game, mark: Mark, now: number): Game {
   if (g.phase !== 'judge' || !g.up) return g;
-  return { ...setMark(g, g.up, mark), phase: 'pick', up: null };
+  return { ...correct(g, g.up, mark, now), phase: 'pick', up: null };
 }
 
-const worth = (g: Game, mark: Mark | undefined) => (mark === 'right' ? 1 : mark && g.losePoints ? -1 : 0) * pointsFor(g.question?.level ?? 0);
+/** Sets a mark, and has every screen show how the question ended now. With the closest guess taken from someone there is nothing to show until it is given to someone else. */
+export function correct(g: Game, id: string, mark: Mark, now: number): Game {
+  return { ...setMark(g, id, mark), boardAt: mark === 'right' ? now + RIGHT_MS : g.question?.closest ? 0 : now + MISSED_MS };
+}
+/** Stops showing how the question ended. */
+export const skip = (g: Game): Game => (g.boardAt ? { ...g, boardAt: 0 } : g);
+
+/** Goes back to the board once everyone has seen the guesses. */
+export const toBoard = (g: Game): Game => (g.phase === 'judge' && !g.up ? { ...g, phase: 'pick', boardAt: 0 } : g);
+
+/** A guess that was not the closest costs nothing. */
+const worth = (g: Game, mark: Mark | undefined) => (mark === 'right' ? 1 : mark && g.losePoints && !g.question?.closest ? -1 : 0) * pointsFor(g.question?.level ?? 0);
 
 /**
  * Sets or changes how a player's go ended, and their score with it. Works until the next question is
@@ -228,6 +280,7 @@ function buzzerOf(g: Game, id: string, away: boolean): BuzzerState {
   if (g.phase === 'over') return 'idle';
   if (g.up === id) return 'first';
   if (g.marks[id]) return g.marks[id];
+  if (g.guesses[id] && g.phase === 'ask') return 'buzzed';
   if (g.beaten.includes(id)) return 'beaten';
   if (g.taps.some((t) => t.id === id)) return 'buzzed';
   if (away) return 'away';
@@ -236,14 +289,16 @@ function buzzerOf(g: Game, id: string, away: boolean): BuzzerState {
 
 /** What everyone else may see now. The answer is in it only once it has been shown. `away` are the players not connected. */
 export function viewOf(g: Game, away: string[] = []): View {
-  const { chooser: _, board, rows, question: q, taps, settleAt: __, ...shared } = g;
+  const { chooser: _, board, rows, question: q, taps, settleAt: __, guesses, ...shared } = g;
   return {
     ...shared,
     board: rows.map((row) => ({ row, left: [1, 2, 3].map((l) => board.filter((x) => x.row === row && x.level === l).length) })),
     total: g.asked + board.length,
-    question: q && { row: q.row, level: q.level, text: q.text, picture: q.picture, pictureAlt: q.pictureAlt, sound: q.sound },
+    question: q && { row: q.row, level: q.level, text: q.text, picture: q.picture, pictureAlt: q.pictureAlt, sound: q.sound, unit: q.closest?.unit ?? null },
     heard: taps.map((t) => t.id),
     buzzers: Object.fromEntries(g.players.map((p) => [p.id, buzzerOf(g, p.id, away.includes(p.id))])),
     answer: q && g.phase !== 'ask' ? { answer: q.answer, also: q.also, note: q.note, credit: q.credit } : null,
+    guessed: Object.fromEntries(Object.entries(guesses).map(([id, { n }]) => [id, n])),
+    results: q?.closest && g.phase !== 'ask' ? resultsOf(g) : null,
   };
 }
