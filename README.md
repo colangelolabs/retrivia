@@ -134,7 +134,7 @@ history of every review.
 ### Hosted games
 
 One person signs in, starts a game from the Play tab and chooses its code. Everyone else taps Join a
-game on the front page, with that code, a name and no account, and a TV or laptop opens the TV screen
+game on the front page, with that code, a name and no account (the host can copy the code, or a link that has it filled in), and a TV or laptop opens the TV screen
 (`/tv`) from there. The host can play too.
 
 Every screen fits its window without scrolling (`src/views/GameFrame.tsx`), also with a keyboard open and

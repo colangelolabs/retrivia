@@ -86,6 +86,18 @@ export function oneTap(now: () => number = Date.now, gap = 500) {
   };
 }
 
+/** Puts text on the clipboard, also where the browser keeps its clipboard from the page. True when it worked. */
+export async function copyText(text: string): Promise<boolean> {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* the older way below may still work */ }
+  const field = document.createElement('textarea');
+  field.value = text;
+  field.readOnly = true;
+  Object.assign(field.style, { position: 'fixed', top: '0', opacity: '0' });
+  document.body.append(field);
+  field.select();
+  try { return document.execCommand('copy'); } catch { return false; } finally { field.remove(); }
+}
+
 interface InstallPrompt extends Event { prompt(): Promise<unknown> }
 let offer: InstallPrompt | null = null;
 const listeners = new Set<() => void>();

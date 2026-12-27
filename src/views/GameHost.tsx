@@ -5,7 +5,7 @@ import { games, type Seat } from '../lib/gameServer';
 import type { GameSettings } from '../lib/gameSetup';
 import { soundPlayer } from '../lib/gameSound';
 import { hear, hearTune, type Heard } from '../lib/heard';
-import { oneTap, stay } from '../lib/phone';
+import { copyText, oneTap, stay } from '../lib/phone';
 import { playerAddress } from '../lib/tunes';
 import { Bar } from './GameFrame';
 import GamePanel, { inColor, MyScore, PlayerList, Scores, useScreenOn } from './GamePanel';
@@ -124,6 +124,27 @@ function Tune({ clip, playing }: { clip: Clip; playing: number }) {
   );
 }
 
+/** For sending the way in to the players. The address opens the form to join with the code filled in. */
+function Copies({ code }: { code: string }) {
+  const [last, setLast] = useState<{ what: 'link' | 'code'; worked: boolean } | null>(null);
+  const url = `${window.location.origin}/#join-${code}`;
+  useEffect(() => {
+    if (!last) return;
+    const t = window.setTimeout(() => setLast(null), 2000);
+    return () => window.clearTimeout(t);
+  }, [last]);
+  const button = (what: 'link' | 'code', text: string) => (
+    <button className="barbtn" type="button" onClick={() => void copyText(text).then((worked) => setLast({ what, worked }))}>{last?.what === what ? (last.worked ? 'Copied' : 'Not copied') : `Copy ${what}`}</button>
+  );
+  return (
+    <div className="copies" aria-live="polite">
+      {button('link', url)}
+      {button('code', code)}
+      {'share' in navigator && <button className="barbtn" type="button" onClick={() => { navigator.share({ title: GAME_NAME, url }).catch(() => { /* closed without sharing */ }); }}>Share</button>}
+    </div>
+  );
+}
+
 const rulesOf = (s: GameSettings) => ({ losePoints: s.losePoints, answerMs: s.answerSeconds * 1000 });
 
 function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: ReadonlySet<string>; onAsked: (id: string) => void; onEnd: () => void; report: (e: unknown) => void }) {
@@ -194,10 +215,6 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
     } catch (e) { report(e); }
   }
   function lock(on: boolean) { games.lock(on).then(() => setLocked(on)).catch(report); }
-  async function share() {
-    const url = `${window.location.origin}/#join-${seat.current.code}`;
-    try { if (navigator.share) await navigator.share({ title: GAME_NAME, url }); else await navigator.clipboard.writeText(url); } catch { /* closed without sharing */ }
-  }
 
   if (setup) {
     return <GameSetup again used={used} report={report} onBack={() => setSetup(false)} onReady={async (_, settings, questions) => { act((g) => hush(newGame(GAME_NAME, questions, rulesOf(settings), g.players, g.turn), g.quiet)); setSetup(false); }} />;
@@ -253,6 +270,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
         <main className="screen">
           <h2>Game menu</h2>
           <p>Code <b>{seat.current.code}</b>. {state.tvs ? 'The TV is connected.' : 'No TV is connected.'}</p>
+          <Copies code={seat.current.code} />
           <div className="fill">
             <button type="button" className="choice" onClick={() => { setChosen(null); setMenu('players'); }}><span><b>Players</b><small>{view.players.length} in the game: correct or remove</small></span></button>
             {!me && view.phase !== 'over' && (
@@ -264,7 +282,6 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
             <label className="check"><input type="checkbox" checked={locked} onChange={(e) => lock(e.target.checked)} />Lock the game to new players</label>
             <label className="check"><input type="checkbox" checked={!view.quiet} onChange={(e) => act((g) => hush(g, !e.target.checked))} />Sounds on the TV</label>
             <div className="row">
-              {!ending && <button className="btn quiet" type="button" onClick={() => once(() => void share())}>Share the link</button>}
               {view.phase === 'pick' && !done && !ending && <button className="btn quiet" type="button" onClick={() => press(finish)}>Final scores now</button>}
               {ending
                 ? <><button className="btn danger" type="button" onClick={() => once(() => { room.current?.end(); onEnd(); })}>End it for everyone</button><button className="btn quiet" type="button" onClick={() => once(() => setEnding(false))}>Keep playing</button></>
@@ -287,6 +304,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
             <section className="invite">
               <p>On your phone, go to <b>{host}</b> and tap <b>Join a game</b>. The code is</p>
               <p className="gamecode">{seat.current.code}</p>
+              <Copies code={seat.current.code} />
               <p>{state.tvs ? 'The TV is connected.' : 'For a TV or laptop, go to the same address there and choose Open the TV screen.'}</p>
             </section>
             <div className="fill">{view.players.length ? <PlayerList view={view} me={me} /> : <p>Nobody has joined yet.</p>}</div>
