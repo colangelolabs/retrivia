@@ -14,7 +14,7 @@
   var LOST = 45000; // how long the board stays up without a word from the game master's phone
 
   var seat = null; // { code, channel, seat, player }
-  var view = null, newest = 0, heardAt = 0, viewAt = 0, live = false, offset = 0, samples = [], atLeast = -Infinity;
+  var view = null, newest = 0, heardAt = 0, viewAt = 0, upAt = 0, live = false, offset = 0, samples = [], atLeast = -Infinity;
   var line = null; // the connection
   var drawn = '', notice = '', checking = false;
   var stage = null; // what stays on the page through a game: { page, main, list, flood, cards, states, up }
@@ -229,17 +229,19 @@
   }
   /** Shown until the game answers. The code is on it, to compare, and so is a way to type another. */
   function waitScreen() {
-    drawn = ''; viewAt = now();
+    drawn = ''; viewAt = upAt = now();
     show(head('TV screen'), add(el('div', 'main'), el('p', 'big', 'Waiting for the game with the code'), el('p', 'huge', seat.code), el('p', 'why', ''), add(el('div'), button('Type another code', 'other', function () { var old = seat.code; unlock(); forget(); joinScreen('', old); }))), soundButton());
   }
   /** Says what is wrong once the game has been quiet for a while. */
   function explain() {
     if (!seat) return;
     var quiet = now() - viewAt;
+    // It connects afresh now and then, which is no reason to say that it cannot.
+    if (line.up()) upAt = now();
     if (view && quiet > LOST) { view = null; stopSound(); waitScreen(); quiet = SLOW + 1; }
     var why = document.querySelector('.why');
     if (view || !why) return;
-    var text = quiet < SLOW ? '' : !line.up() ? 'This TV cannot reach the game. Check its internet connection.' : 'No game with this code is answering. The code on the game master’s phone has to be the same, and its screen has to be on.';
+    var text = quiet < SLOW ? '' : now() - upAt > SLOW ? 'This TV cannot reach the game. Check its internet connection.' : 'No game with this code is answering. The code on the game master’s phone has to be the same, and its screen has to be on.';
     if (why.textContent === text) return;
     // The remote's OK button is on the way out, now that there is a reason to take it.
     if (!why.textContent) document.querySelector('.other').focus();
