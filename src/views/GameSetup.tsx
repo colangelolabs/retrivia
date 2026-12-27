@@ -202,7 +202,7 @@ export default function GameSetup({ again, used, onReady, onBack, report }: { ag
               <h2>{TUNES_TITLE}</h2>
               <div className="fill">
                 <div className="picks" role="group" aria-label="Decades and genres">{kindsOf(own).map((k) => <button key={k} type="button" className="pick" aria-pressed={settings.songs.includes(k)} onClick={() => set({ songs: toggle(settings.songs, k) })}>{k}</button>)}</div>
-                <p>{settings.songs.length ? '' : 'Choose none for any. '}Songs play on this phone in YouTube's player, which shows the title: no peeking if you play too. Only the song or only the artist earns half the points.</p>
+                <p>{settings.songs.length ? '' : 'Choose none for any. '}Songs play on this phone in YouTube's player, which shows the title: no peeking if you play too. Naming only the song or only the artist earns half the points.</p>
                 <p>By using it you agree to <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube's terms</a>.</p>
               </div>
               <button type="button" className="choice" onClick={() => setPage('own')}><span><b>Your own songs</b><small>{own.length ? `${own.length} added` : 'None yet'}</small></span></button>
