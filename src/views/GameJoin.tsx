@@ -83,7 +83,7 @@ function Playing({ saved, onLeave }: { saved: Saved; onLeave: (why: string) => v
         <main className="screen">
           <h2>Game over</h2>
           <p>The game master has ended the game.{view?.players.length ? ' These were the scores.' : ''}</p>
-          <div className="fill">{view && <PlayerList view={view} me={seat.player} />}</div>
+          <div className="fill">{view && <PlayerList view={{ ...view, phase: 'over', buzzers: {} }} me={seat.player} />}</div>
           <div className="dock"><button className="btn primary" type="button" onClick={() => onLeave('')}>Join another game</button></div>
         </main>
       </>
