@@ -6,6 +6,7 @@ import { resolveImage } from '../lib/images';
 import { store } from '../lib/store';
 import { DIFFICULTIES, SUBJECTS, subjectName } from '../lib/subjects';
 import type { BankCount } from '../lib/types';
+import { Bar, FrontBar } from './GameFrame';
 
 const SETTINGS_KEY = 'retrivia.game.settings';
 const STEP = 5;
@@ -35,6 +36,8 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
   const [counts, setCounts] = useState<BankCount[]>([]);
   const [code, setCode] = useState(ownCode);
   const [busy, setBusy] = useState(false);
+  /** One screen each, so that none has to scroll. */
+  const [page, setPage] = useState<'start' | 'questions' | 'rules' | 'subjects'>('start');
   const [problem, setProblem] = useState('');
   const [filling, setFilling] = useState('');
   const set = (change: Partial<GameSettings>) => setSettings((s) => ({ ...s, ...change }));
@@ -107,62 +110,94 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
     } catch (err) { setProblem(err instanceof Error ? err.message : 'Something went wrong. Try again.'); } finally { setBusy(false); }
   }
 
+  const names = (list: string[], none: string) => (list.length ? list.join(', ') : none);
+  const rules = [names(DIFFICULTIES.filter((d) => settings.levels.includes(d.id)).map((d) => d.name), 'Every level'), settings.answerSeconds ? `${settings.answerSeconds} seconds to answer` : 'No time limit', settings.losePoints ? 'a miss loses points' : 'a miss costs nothing'].join(', ');
+  const count = `${total} ${total === 1 ? 'question' : 'questions'}`;
+
+  if (page !== 'start') {
+    return (
+      <>
+        <Bar />
+        <div className="screen">
+          {page === 'questions' && (
+            <>
+              <h2>Questions</h2>
+              <div className="mix fill" role="group" aria-label="Questions from">
+                {sources === null && <p role="status">Loading the packs…</p>}
+                {sources !== null && rows.map((id) => (
+                  <div key={id} className="mixrow">
+                    <span><b>{titleOf(id)}</b><small>{left[id] === undefined ? '' : `${left[id].toLocaleString()} to draw from`}</small></span>
+                    <button type="button" className="btn quiet" aria-label={`Fewer from ${titleOf(id)}`} disabled={!settings.mix[id]} onClick={() => change(id, -STEP)}>−</button>
+                    <output>{take(id)}</output>
+                    <button type="button" className="btn quiet" aria-label={`More from ${titleOf(id)}`} disabled={total >= MOST || left[id] === 0 || (!settings.mix[id] && chosen.length >= MAX_SOURCES)} onClick={() => change(id, STEP)}>+</button>
+                    {fillable(id) && <label className="link">{fillable(id)!.size ? 'Replace its questions from a file' : 'Load its questions from a file'}<input type="file" accept=".json,application/json" disabled={filling !== ''} onChange={(e) => { const f = e.target.files?.[0]; if (f) void fill(fillable(id)!, f); e.target.value = ''; }} /></label>}
+                  </div>
+                ))}
+              </div>
+              {filling && <p role="status">{filling}</p>}
+              {problem && <p className="msg err" role="alert">{problem}</p>}
+              {more.length > 0 && (chosen.length >= MAX_SOURCES ? <p>{MAX_SOURCES} is the most for one game. Take one down to 0 to add another.</p> : (
+                <select aria-label="Add a category" value="" onChange={(e) => change(e.target.value, STEP)}>
+                  <option value="">Add a category…</option>
+                  {more.map((s) => <option key={s.id} value={s.id}>{s.title} ({s.size})</option>)}
+                </select>
+              ))}
+            </>
+          )}
+          {page === 'rules' && (
+            <>
+              <h2>Rules</h2>
+              <div className="fill">
+                <fieldset className="picks">
+                  <legend>Difficulty</legend>
+                  {DIFFICULTIES.map((d) => <button key={d.id} type="button" className="pick" aria-pressed={settings.levels.includes(d.id)} onClick={() => set({ levels: toggle(settings.levels, d.id) })}>{d.name}</button>)}
+                  <p className="msg plain">{settings.levels.length ? '' : 'All three. '}Easy is worth 100, medium 200 and hard 300.</p>
+                </fieldset>
+                <fieldset className="picks">
+                  <legend>Time to answer after buzzing</legend>
+                  {ANSWER_SECONDS.map((n) => <button key={n} type="button" className="pick" aria-pressed={settings.answerSeconds === n} onClick={() => set({ answerSeconds: n })}>{n ? `${n} seconds` : 'No limit'}</button>)}
+                </fieldset>
+                <label className="check"><input type="checkbox" checked={settings.losePoints} onChange={(e) => set({ losePoints: e.target.checked })} />A wrong answer loses the points</label>
+                <label className="check"><input type="checkbox" checked={settings.pictures} onChange={(e) => set({ pictures: e.target.checked })} />Picture questions</label>
+                <label className="check"><input type="checkbox" checked={settings.sounds} onChange={(e) => set({ sounds: e.target.checked })} />Questions with a tune</label>
+                <button type="button" className="choice" onClick={() => setPage('subjects')}><span><b>Regular questions about</b><small>{names(settings.subjects.map(subjectName), 'Any subject')}</small></span></button>
+              </div>
+            </>
+          )}
+          {page === 'subjects' && (
+            <>
+              <h2>Regular questions about</h2>
+              <p>Choose none for any subject.</p>
+              <div className="fill"><div className="picks">{SUBJECTS.map((s) => <button key={s.id} type="button" className="pick" aria-pressed={settings.subjects.includes(s.id)} onClick={() => set({ subjects: toggle(settings.subjects, s.id) })}>{s.name}</button>)}</div></div>
+            </>
+          )}
+          <div className="dock"><button className="btn primary" type="button" onClick={() => setPage(page === 'subjects' ? 'rules' : 'start')}>Done</button><p role="status">{count}</p></div>
+        </div>
+      </>
+    );
+  }
+
   return (
-    <form className="panel sheet" onSubmit={submit}>
-      <h2>{again ? 'Another round' : 'Start a game'}</h2>
-      <p>Everyone joins on their own phone. Show the board on a TV or laptop if you have one.</p>
-      {!again && (
-        <div className="pair">
-          <label htmlFor="game-code">Code to join <input type="text" id="game-code" required minLength={4} maxLength={12} autoComplete="off" autoCapitalize="characters" value={code} onChange={(e) => setCode(e.target.value)} /></label>
-          <label htmlFor="host-name">Your name <input type="text" id="host-name" maxLength={16} autoComplete="off" placeholder="Empty if not playing" value={settings.hostName} onChange={(e) => set({ hostName: e.target.value })} /></label>
+    <>
+      {again ? <Bar /> : <FrontBar />}
+      <form className="screen" onSubmit={submit}>
+        <div className="fill">
+          <h2>{again ? 'Another round' : 'Start a game'}</h2>
+          {!again && (
+            <div className="pair">
+              <label htmlFor="game-code">Code to join <input type="text" id="game-code" required minLength={4} maxLength={12} autoComplete="off" autoCapitalize="characters" value={code} onChange={(e) => setCode(e.target.value)} /></label>
+              <label htmlFor="host-name">Your name <input type="text" id="host-name" maxLength={16} autoComplete="off" placeholder="Empty if not playing" value={settings.hostName} onChange={(e) => set({ hostName: e.target.value })} /></label>
+            </div>
+          )}
+          <button type="button" className="choice" onClick={() => setPage('questions')}><span><b>Questions</b><small>{sources === null ? 'Loading the packs…' : names(chosen.filter(take).map((id) => `${take(id)} ${titleOf(id)}`), 'None yet')}</small></span></button>
+          <button type="button" className="choice" onClick={() => setPage('rules')}><span><b>Rules</b><small>{rules}</small></span></button>
+          {problem && <p className="msg err" role="alert">{problem}</p>}
         </div>
-      )}
-      <fieldset className="mix">
-        <legend>Questions from</legend>
-        {sources === null && <p role="status">Loading the packs…</p>}
-        {sources !== null && rows.map((id) => (
-          <div key={id} className="mixrow">
-            <span><b>{titleOf(id)}</b><small>{left[id] === undefined ? '' : `${left[id].toLocaleString()} to draw from`}</small></span>
-            <button type="button" className="btn quiet" aria-label={`Fewer from ${titleOf(id)}`} disabled={!settings.mix[id]} onClick={() => change(id, -STEP)}>−</button>
-            <output>{take(id)}</output>
-            <button type="button" className="btn quiet" aria-label={`More from ${titleOf(id)}`} disabled={total >= MOST || left[id] === 0 || (!settings.mix[id] && chosen.length >= MAX_SOURCES)} onClick={() => change(id, STEP)}>+</button>
-            {fillable(id) && <label className="link">{fillable(id)!.size ? 'Replace its questions from a file' : 'Load its questions from a file'}<input type="file" accept=".json,application/json" disabled={filling !== ''} onChange={(e) => { const f = e.target.files?.[0]; if (f) void fill(fillable(id)!, f); e.target.value = ''; }} /></label>}
-          </div>
-        ))}
-        {filling && <p role="status">{filling}</p>}
-        {more.length > 0 && (chosen.length >= MAX_SOURCES ? <p className="msg plain">{MAX_SOURCES} is the most for one game. Take one down to 0 to add another.</p> : (
-          <select aria-label="Add a category" value="" onChange={(e) => change(e.target.value, STEP)}>
-            <option value="">Add a category…</option>
-            {more.map((s) => <option key={s.id} value={s.id}>{s.title} ({s.size})</option>)}
-          </select>
-        ))}
-      </fieldset>
-      <fieldset className="picks">
-        <legend>Difficulty</legend>
-        {DIFFICULTIES.map((d) => <button key={d.id} type="button" className="pick" aria-pressed={settings.levels.includes(d.id)} onClick={() => set({ levels: toggle(settings.levels, d.id) })}>{d.name}</button>)}
-        <p className="msg plain">{settings.levels.length ? '' : 'All three. '}Easy is worth 100, medium 200 and hard 300.</p>
-      </fieldset>
-      <fieldset className="picks">
-        <legend>Time to answer after buzzing</legend>
-        {ANSWER_SECONDS.map((n) => <button key={n} type="button" className="pick" aria-pressed={settings.answerSeconds === n} onClick={() => set({ answerSeconds: n })}>{n ? `${n} seconds` : 'No limit'}</button>)}
-      </fieldset>
-      <label className="check"><input type="checkbox" checked={settings.losePoints} onChange={(e) => set({ losePoints: e.target.checked })} />A wrong answer loses the points</label>
-      <details>
-        <summary>More choices</summary>
-        <div className="stack">
-          <label className="check"><input type="checkbox" checked={settings.pictures} onChange={(e) => set({ pictures: e.target.checked })} />Picture questions</label>
-          <label className="check"><input type="checkbox" checked={settings.sounds} onChange={(e) => set({ sounds: e.target.checked })} />Questions with a tune</label>
-          <fieldset className="picks">
-            <legend>Subjects for the regular questions</legend>
-            {SUBJECTS.map((s) => <button key={s.id} type="button" className="pick" aria-pressed={settings.subjects.includes(s.id)} onClick={() => set({ subjects: toggle(settings.subjects, s.id) })}>{s.name}</button>)}
-          </fieldset>
+        <div className="dock">
+          <button className="btn primary" type="submit" disabled={busy || !total || sources === null}>{again ? 'Deal the next round' : 'Open the game'}</button>
+          <p role="status">{count}</p>
         </div>
-      </details>
-      <div className="row dock">
-        <button className="btn primary" type="submit" disabled={busy || !total || sources === null}>{again ? 'Deal the next round' : 'Open the game'}</button>
-        <p className="msg plain" role="status">{total} {total === 1 ? 'question' : 'questions'}</p>
-      </div>
-      {problem && <p className="msg err" role="alert">{problem}</p>}
-    </form>
+      </form>
+    </>
   );
 }

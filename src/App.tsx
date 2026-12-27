@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { Logo } from './Logo';
-import { useBarColor, useInstall, usePhoneSize } from './lib/phone';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useFit } from './lib/phone';
 import { buildQueue, streakOf } from './lib/srs';
 import { store } from './lib/store';
 import type { Card, Deck, Progress, User } from './lib/types';
@@ -8,6 +7,7 @@ import Add from './views/Add';
 import Community from './views/Community';
 import Decks from './views/Decks';
 import GameDoor from './views/GameDoor';
+import GameFrame, { FrontBar } from './views/GameFrame';
 import GameHost from './views/GameHost';
 import GameJoin from './views/GameJoin';
 import Play from './views/Play';
@@ -51,23 +51,6 @@ export interface AppData {
   setProgress: (p: Progress) => void;
   bumpDay: (day: string) => void;
   report: (e: unknown) => void;
-}
-
-/** Around every screen of a hosted game. */
-function GameFrame({ children }: { children: ReactNode }) {
-  const { zoom, short } = usePhoneSize();
-  const install = useInstall();
-  useBarColor('#0b0a0d');
-  return (
-    <div className={`wrap playing${short ? ' short' : ''}`} style={{ zoom, '--z': zoom } as CSSProperties}>
-      <header className="top">
-        <h1 className="brand"><Logo /></h1>
-        {install && <button className="link" type="button" onClick={install}>Install app</button>}
-        <a href="#play">Back to the app</a>
-      </header>
-      {children}
-    </div>
-  );
 }
 
 export default function App() {
@@ -129,13 +112,13 @@ export default function App() {
   const longTerm = cards.filter((c) => (progress[c.id]?.interval ?? 0) >= 30).length;
   const signedOut = store.mode === 'cloud' && loaded && !user;
 
-  const { zoom } = usePhoneSize();
+  const { zoom } = useFit();
 
   if (game) {
     return (
       <GameFrame>
         {error && <p className="notice warn" role="alert">{error}</p>}
-        {!game.hosting ? <GameJoin key={game.code} code={game.code} /> : !loaded ? <p className="empty">Loading…</p> : signedOut ? <SignIn report={report} /> : <GameHost report={report} />}
+        {!game.hosting ? <GameJoin key={game.code} code={game.code} /> : !loaded ? <p className="empty">Loading…</p> : signedOut ? <><FrontBar /><main className="screen fill"><SignIn report={report} /></main></> : <GameHost report={report} />}
       </GameFrame>
     );
   }

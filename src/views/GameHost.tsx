@@ -5,7 +5,9 @@ import { games, type Seat } from '../lib/gameServer';
 import type { GameSettings } from '../lib/gameSetup';
 import { soundPlayer } from '../lib/gameSound';
 import { hear, type Heard } from '../lib/heard';
-import GamePanel, { Scores, useScreenOn } from './GamePanel';
+import { oneTap, stay } from '../lib/phone';
+import { Bar } from './GameFrame';
+import GamePanel, { PlayerList, Scores, useScreenOn } from './GamePanel';
 import GameSetup from './GameSetup';
 
 const HOST_KEY = 'retrivia.game.hosting';
@@ -48,30 +50,37 @@ const HEARD: Record<Exclude<Heard, 'right'>, string> = { close: 'That is close. 
  * counts at once, and the mark can be changed on the board. The host may be playing, so any other check never
  * shows the answer, and what is typed stays on this phone.
  */
-function Verdict({ question, name, onRight, onWrong, onReveal }: { question: Question; name: string | null; onRight: () => void; onWrong: () => void; onReveal: () => void }) {
+function Verdict({ question, name, once, onRight, onWrong, onReveal }: { question: Question; name: string | null; once: (act: () => void) => void; onRight: () => void; onWrong: () => void; onReveal: () => void }) {
   const [said, setSaid] = useState('');
   const [heard, setHeard] = useState<Exclude<Heard, 'right'> | null>(null);
   const field = useRef<HTMLInputElement>(null);
   function check(e: FormEvent) {
     e.preventDefault();
     if (!said.trim()) return;
-    const result = hear(said, question);
-    if (result === 'right') { onRight(); return; }
-    setHeard(result);
-    // Puts the keyboard away, so the buttons are in sight.
-    field.current?.blur();
+    once(() => {
+      const result = hear(said, question);
+      if (result === 'right') { onRight(); return; }
+      setHeard(result);
+      // Puts the keyboard away, so the buttons are in sight.
+      field.current?.blur();
+    });
+  }
+  function type(text: string) {
+    setSaid(text);
+    // A phone's keyboard may still correct the last word as it closes, which is not new typing.
+    if (document.activeElement === field.current) setHeard(null);
   }
   return (
     <>
       <form className="row" onSubmit={check}>
-        <input ref={field} type="text" className="grow" aria-label={name ? `What ${name} said` : 'What you said'} placeholder={name ? `What did ${name} say?` : 'What did you say?'} autoFocus autoComplete="off" autoCapitalize="none" spellCheck={false} enterKeyHint="go" maxLength={80} value={said} onChange={(e) => { setSaid(e.target.value); setHeard(null); }} />
-        <button className="btn" type="submit" disabled={!said.trim()}>Check</button>
+        <input ref={field} type="text" className="grow" aria-label={name ? `What ${name} said` : 'What you said'} placeholder={name ? `What did ${name} say?` : 'What did you say?'} autoFocus autoComplete="off" autoCapitalize="none" spellCheck={false} enterKeyHint="go" maxLength={80} value={said} onChange={(e) => type(e.target.value)} />
+        <button className="btn" type="submit" disabled={!said.trim()} {...stay}>Check</button>
       </form>
       {heard && <p className={`heard ${heard}`} role="status">{HEARD[heard]}</p>}
       <div className="row">
-        <button className={`btn${heard === 'close' ? ' primary' : ''}`} type="button" onClick={onRight}>Right</button>
-        <button className={`btn${heard ? ' primary' : ''}`} type="button" onClick={onWrong}>Wrong</button>
-        <button className="btn quiet" type="button" onClick={onReveal}>Show the answer</button>
+        <button className={`btn${heard === 'close' ? ' primary' : ''}`} type="button" {...stay} onClick={() => once(onRight)}>Right</button>
+        <button className={`btn${heard ? ' primary' : ''}`} type="button" {...stay} onClick={() => once(onWrong)}>Wrong</button>
+        <button className="btn quiet" type="button" {...stay} onClick={() => once(onReveal)}>Show the answer</button>
       </div>
     </>
   );
@@ -87,6 +96,7 @@ const rulesOf = (s: GameSettings) => ({ losePoints: s.losePoints, answerMs: s.an
 function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: ReadonlySet<string>; onAsked: (id: string) => void; onEnd: () => void; report: (e: unknown) => void }) {
   const [state, setState] = useState<HostState | null>(null);
   const [setup, setSetup] = useState(false);
+  const [menu, setMenu] = useState(false);
   const [locked, setLocked] = useState(false);
   const [ending, setEnding] = useState(false);
   const [playing, setPlaying] = useState(first.playing);
@@ -95,6 +105,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   const room = useRef<HostRoom | null>(null);
   const seat = useRef(first.seat);
   const [player] = useState(soundPlayer);
+  const [once] = useState(() => oneTap());
   const me = playing ? first.seat.player : null;
   useScreenOn();
 
@@ -113,6 +124,8 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
 
   const view = state?.view;
   const questionId = state?.game.question?.id;
+  // The menu is never in the way of a question or a buzz.
+  useEffect(() => { setMenu(false); setEnding(false); }, [view?.phase, view?.up, view?.turn]);
   useEffect(() => { if (questionId) onAsked(questionId); }, [questionId, onAsked]);
 
   // With no TV in the game, the sound plays here.
@@ -126,6 +139,8 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
 
   if (!state || !view) return null;
   const act = (change: (g: Game, now: number) => Game) => { room.current?.act(change); player.unlock(); };
+  /** For a button. What the rules do by themselves, a buzz and a guess go through act. */
+  const press = (change: (g: Game, now: number) => Game) => once(() => act(change));
   const nameOf = (id: string | null) => view.players.find((p) => p.id === id)?.name ?? '';
 
   function playToo(e: FormEvent) {
@@ -154,92 +169,111 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   const guessing = !!view.question?.unit;
   const toGuess = guessing && view.phase === 'ask' ? view.players.filter((p) => view.buzzers[p.id] === 'ready') : [];
   // After a closest guess anyone can be given the points, such as a player whose phone gave out.
-  const markable = view.phase === 'pick' || (view.phase === 'judge' && guessing) ? view.players.filter((p) => view.marks[p.id] || guessing) : [];
-  return (
-    <main className="stack">
-      {!state.up && <p className="notice warn" role="status">Connecting…</p>}
-      {view.phase === 'lobby' && (
-        <section className="panel">
-          <h2>On your phone, go to {window.location.host} and tap Join a game</h2>
-          <p className="gamecode">{seat.current.code}</p>
-          <p>{state.tvs ? 'The TV is connected.' : <>For a TV or laptop, go to the same address there, choose Open the TV screen and type the code.</>}</p>
-          <div className="row">
-            <button className="btn primary" type="button" disabled={!view.players.length} onClick={() => act((g) => start(g))}>Start with {view.players.length} {view.players.length === 1 ? 'player' : 'players'}</button>
-            <button className="btn quiet" type="button" onClick={() => void share()}>Share the link</button>
-          </div>
-        </section>
-      )}
+  const markable = (id: string) => (view.phase === 'pick' || (view.phase === 'judge' && guessing)) && (guessing || !!view.marks[id]);
+  const done = view.phase === 'pick' && view.asked === view.total;
+  const { host } = window.location;
 
-      {view.phase !== 'lobby' && (
-        <GamePanel view={view} me={me} seat={seat.current} offset={0} tapped={false} guess={me && state.game.guesses[me] ? { value: state.game.guesses[me].value, arrived: true } : null} mayPick onTap={(at) => me && act((g, now) => tap(g, me, g.turn, at, now))} onGuess={(value) => me && act((g, now) => guess(g, me, g.turn, value, now, now))} onPick={(row, level) => act((g, now) => pick(g, row, level, now))} onSkip={() => act(skip)} />
-      )}
-
-      {(view.phase === 'ask' || view.phase === 'judge') && (
-        <section className="panel gmbar" aria-label="Game master">
-          {guessing ? (
-            <>
-              <h2>{view.phase === 'judge' ? closest(view) : toGuess.length ? `Waiting for ${toGuess.length > 3 ? `${toGuess.length} players` : toGuess.map((p) => (p.id === me ? 'you' : p.name)).join(', ')}` : 'Every guess is in'}</h2>
-              <div className="row">
-                {view.phase === 'judge' ? <button className="btn primary" type="button" onClick={() => act(toBoard)}>Back to the board</button>
-                  : <button className={`btn${toGuess.length ? '' : ' primary'}`} type="button" onClick={() => act(reveal)}>Show the answer</button>}
-              </div>
-            </>
-          ) : view.phase === 'judge' ? (
-            <>
-              <h2>{view.up === me ? 'Were you right? Ask the room.' : `Was ${nameOf(view.up)} right?`}</h2>
-              <div className="row">
-                <button className="btn primary" type="button" onClick={() => act((g, now) => judge(g, 'right', now))}>Right</button>
-                <button className="btn" type="button" onClick={() => act((g, now) => judge(g, 'wrong', now))}>Wrong</button>
-              </div>
-            </>
-          ) : view.up && state.game.question ? (
-            <Verdict key={view.turn} question={state.game.question} name={view.up === me ? null : nameOf(view.up)} onRight={() => act((g, now) => judge(reveal(g, now), 'right', now))} onWrong={() => act((g, now) => endGo(g, now, view.players.filter((p) => view.buzzers[p.id] === 'away').map((p) => p.id)))} onReveal={() => act(reveal)} />
-          ) : (
+  if (menu) {
+    return (
+      <>
+        <Bar />
+        <main className="screen">
+          <h2>Game menu</h2>
+          <p>Code <b>{seat.current.code}</b>. {state.tvs ? 'The TV is connected.' : 'No TV is connected.'}</p>
+          <div className="fill">
+            <PlayerList view={view} me={me}>{(id) => (
+              <span className="does">
+                {markable(id) && (guessing ? <button className="link" type="button" onClick={() => press((g, now) => correct(g, id, view.marks[id] === 'right' ? 'wrong' : 'right', now))}>{view.marks[id] === 'right' ? 'Take the points' : 'Give the points'}</button>
+                  : <button className="link" type="button" onClick={() => press((g, now) => correct(g, id, view.marks[id] === 'right' ? 'wrong' : 'right', now))}>{view.marks[id] === 'right' ? 'Mark it wrong' : 'Mark it right'}</button>)}
+                {id !== me && <button className="link danger" type="button" onClick={() => once(() => void removePlayer(id))}>Remove</button>}
+              </span>
+            )}</PlayerList>
+            {!me && view.phase !== 'over' && (
+              <form className="row" onSubmit={playToo}>
+                <label className="grow" htmlFor="host-name">To play too, type your name<input type="text" id="host-name" autoComplete="nickname" maxLength={16} value={name} onChange={(e) => setName(e.target.value)} /></label>
+                <button className="btn" type="submit" disabled={!name.trim()}>Play too</button>
+              </form>
+            )}
+            <label className="check"><input type="checkbox" checked={locked} onChange={(e) => lock(e.target.checked)} />Lock the game, so nobody else can join</label>
             <div className="row">
-              {Object.keys(view.marks).length > 0 && <h2 className="wide">Wait for another buzz, or show the answer to go on</h2>}
-              <button className="btn primary" type="button" onClick={() => act(reveal)}>Show the answer</button>
-              {view.question?.sound && <button className="btn quiet" type="button" onClick={() => act(playSound)}>Play it again</button>}
+              <button className="btn quiet" type="button" onClick={() => once(() => void share())}>Share the link</button>
+              {view.phase === 'pick' && !done && <button className="btn quiet" type="button" onClick={() => press(finish)}>Finish with the scores now</button>}
+              {ending
+                ? <><button className="btn danger" type="button" onClick={() => once(onEnd)}>End it for everyone</button><button className="btn quiet" type="button" onClick={() => once(() => setEnding(false))}>Keep playing</button></>
+                : <button className="btn quiet" type="button" onClick={() => once(() => setEnding(true))}>End the game</button>}
             </div>
-          )}
-        </section>
-      )}
-      {markable.length > 0 && (
-        <details className="panel">
-          <summary>{guessing ? 'Change who was closest' : 'Change a mark'}</summary>
-          {markable.map((p) => (
-            <div key={p.id} className="row">
-              <span className="grow">{p.name}</span>
-              {guessing ? <button className="btn quiet" type="button" onClick={() => act((g, now) => correct(g, p.id, view.marks[p.id] === 'right' ? 'wrong' : 'right', now))}>{view.marks[p.id] === 'right' ? 'Take the points' : 'Give the points'}</button> : (
-                <>
-                  <button className="btn quiet" type="button" disabled={view.marks[p.id] === 'right'} onClick={() => act((g, now) => correct(g, p.id, 'right', now))}>Right</button>
-                  <button className="btn quiet" type="button" disabled={view.marks[p.id] === 'wrong'} onClick={() => act((g, now) => correct(g, p.id, 'wrong', now))}>Wrong</button>
-                </>
-              )}
-            </div>
-          ))}
-        </details>
-      )}
+          </div>
+          <div className="dock"><button className="btn primary" type="button" onClick={() => once(() => setMenu(false))}>Back to the game</button></div>
+        </main>
+      </>
+    );
+  }
 
-      <section className="panel">
-        {view.phase !== 'lobby' && <p>Code <b>{seat.current.code}</b>. {state.tvs ? 'The TV is connected.' : 'No TV is connected.'}</p>}
-        <Scores view={view} me={me}>{(id) => <>{id !== me && <button className="link danger" type="button" onClick={() => void removePlayer(id)}>Remove</button>}</>}</Scores>
-        {!view.players.length && <p>Nobody has joined yet.</p>}
-        {!me && view.phase !== 'over' && (
-          <form className="row" onSubmit={playToo}>
-            <label className="grow" htmlFor="host-name">You are not playing. To get a buzzer, type your name.<input type="text" id="host-name" autoComplete="nickname" maxLength={16} value={name} onChange={(e) => setName(e.target.value)} /></label>
-            <button className="btn" type="submit" disabled={!name.trim()}>Play too</button>
-          </form>
+  return (
+    <>
+      <Bar><button className="barbtn" type="button" onClick={() => once(() => setMenu(true))}>Menu</button></Bar>
+      <main className="screen">
+        {!state.up && <p className="notice warn" role="status">Connecting…</p>}
+        {view.phase === 'lobby' ? (
+          <>
+            <section className="invite">
+              <p>On your phone, go to <b>{host}</b> and tap <b>Join a game</b>. The code is</p>
+              <p className="gamecode">{seat.current.code}</p>
+              <p>{state.tvs ? 'The TV is connected.' : 'For a TV or laptop, go to the same address there and choose Open the TV screen.'}</p>
+            </section>
+            <div className="fill">{view.players.length ? <PlayerList view={view} me={me} /> : <p>Nobody has joined yet.</p>}</div>
+          </>
+        ) : (
+          <>
+            <GamePanel view={view} me={me} seat={seat.current} offset={0} tapped={false} guess={me && state.game.guesses[me] ? { value: state.game.guesses[me].value, arrived: true } : null} mayPick onTap={(at) => me && act((g, now) => tap(g, me, g.turn, at, now))} onGuess={(value) => me && act((g, now) => guess(g, me, g.turn, value, now, now))} onPick={(row, level) => press((g, now) => pick(g, row, level, now))} onSkip={() => press(skip)} />
+            <Scores view={view} me={me} extra={view.phase === 'ask' ? 90 : 1} />
+          </>
         )}
-        <label className="check"><input type="checkbox" checked={locked} onChange={(e) => lock(e.target.checked)} />Lock the game, so nobody else can join</label>
-        <div className="row">
-          {view.phase === 'pick' && <button className={`btn${view.asked === view.total ? ' primary' : ' quiet'}`} type="button" onClick={() => act(finish)}>Final scores</button>}
-          {view.phase === 'over' && <button className="btn primary" type="button" onClick={() => setSetup(true)}>Another round</button>}
-          {view.phase === 'over' && view.asked < view.total && <button className="btn quiet" type="button" onClick={() => act(playOn)}>Back to the board</button>}
-          {ending
-            ? <><button className="btn danger" type="button" onClick={onEnd}>End it for everyone</button><button className="btn quiet" type="button" onClick={() => setEnding(false)}>Keep playing</button></>
-            : <button className="btn quiet" type="button" onClick={() => setEnding(true)}>End the game</button>}
-        </div>
-      </section>
-    </main>
+
+        {view.phase === 'lobby' && (
+          <div className="dock">
+            <button className="btn primary" type="button" disabled={!view.players.length} onClick={() => press((g) => start(g))}>Start with {view.players.length} {view.players.length === 1 ? 'player' : 'players'}</button>
+          </div>
+        )}
+        {done && <div className="dock"><button className="btn primary" type="button" onClick={() => press(finish)}>Final scores</button></div>}
+        {view.phase === 'over' && (
+          <div className="dock">
+            <button className="btn primary" type="button" onClick={() => once(() => setSetup(true))}>Another round</button>
+            {view.asked < view.total && <button className="btn quiet" type="button" onClick={() => press(playOn)}>Back to the board</button>}
+          </div>
+        )}
+        {(view.phase === 'ask' || view.phase === 'judge') && (
+          <section className="gmbar" aria-label="Game master">
+            {guessing ? (
+              <>
+                <h2>{view.phase === 'judge' ? closest(view) : toGuess.length ? `Waiting for ${toGuess.length > 3 ? `${toGuess.length} players` : toGuess.map((p) => (p.id === me ? 'you' : p.name)).join(', ')}` : 'Every guess is in'}</h2>
+                <div className="row">
+                  {view.phase === 'judge' ? <button className="btn primary" type="button" onClick={() => press(toBoard)}>Back to the board</button>
+                    : <button className={`btn${toGuess.length ? '' : ' primary'}`} type="button" {...stay} onClick={() => press(reveal)}>Show the answer</button>}
+                </div>
+              </>
+            ) : view.phase === 'judge' ? (
+              <>
+                <h2>{view.up === me ? 'Were you right? Ask the room.' : `Was ${nameOf(view.up)} right?`}</h2>
+                <div className="row">
+                  <button className="btn primary" type="button" onClick={() => press((g, now) => judge(g, 'right', now))}>Right</button>
+                  <button className="btn" type="button" onClick={() => press((g, now) => judge(g, 'wrong', now))}>Wrong</button>
+                </div>
+              </>
+            ) : view.up && state.game.question ? (
+              <Verdict key={view.turn} question={state.game.question} name={view.up === me ? null : nameOf(view.up)} once={once} onRight={() => act((g, now) => judge(reveal(g, now), 'right', now))} onWrong={() => act((g, now) => endGo(g, now, view.players.filter((p) => view.buzzers[p.id] === 'away').map((p) => p.id)))} onReveal={() => act(reveal)} />
+            ) : (
+              <>
+                {Object.keys(view.marks).length > 0 && <h2>Wait for another buzz, or show the answer to go on</h2>}
+                <div className="row">
+                  <button className="btn primary" type="button" onClick={() => press(reveal)}>Show the answer</button>
+                  {view.question?.sound && <button className="btn quiet" type="button" onClick={() => press(playSound)}>Play it again</button>}
+                </div>
+              </>
+            )}
+          </section>
+        )}
+      </main>
+    </>
   );
 }
