@@ -183,7 +183,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
         <Bar />
         <main className="screen">
           <h2>Players</h2>
-          <p>Tap a player to correct their last result{me === null || view.players.length > 1 ? ' or to remove them' : ''}.</p>
+          {!who && <p>Tap a player to correct their last result or to remove them.</p>}
           <div className="fill">
             <div className="who">
               {[...view.players].sort((a, b) => b.score - a.score).map((p) => (
@@ -214,14 +214,14 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
           <h2>Game menu</h2>
           <p>Code <b>{seat.current.code}</b>. {state.tvs ? 'The TV is connected.' : 'No TV is connected.'}</p>
           <div className="fill">
-            <button type="button" className="choice" onClick={() => { setChosen(null); setMenu('players'); }}><span><b>Players</b><small>{view.players.length} in the game. Correct a result, or remove someone.</small></span></button>
+            <button type="button" className="choice" onClick={() => { setChosen(null); setMenu('players'); }}><span><b>Players</b><small>{view.players.length} in the game: correct or remove</small></span></button>
             {!me && view.phase !== 'over' && (
               <form className="row" onSubmit={playToo}>
                 <label className="grow" htmlFor="host-name">To play too, type your name<input type="text" id="host-name" autoComplete="nickname" maxLength={16} value={name} onChange={(e) => setName(e.target.value)} /></label>
                 <button className="btn" type="submit" disabled={!name.trim()}>Play too</button>
               </form>
             )}
-            <label className="check"><input type="checkbox" checked={locked} onChange={(e) => lock(e.target.checked)} />Lock the game, so nobody else can join</label>
+            <label className="check"><input type="checkbox" checked={locked} onChange={(e) => lock(e.target.checked)} />Lock the game to new players</label>
             <div className="row">
               <button className="btn quiet" type="button" onClick={() => once(() => void share())}>Share the link</button>
               {view.phase === 'pick' && !done && <button className="btn quiet" type="button" onClick={() => press(finish)}>Finish with the scores now</button>}
