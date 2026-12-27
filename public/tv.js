@@ -339,15 +339,15 @@
     e.offsetWidth;
     e.className = 'moved';
   }
-  /** Sparks in every player's color for the winner. */
+  /** Sparks for the winner. */
   function burst() {
     if (still) return null;
     var box = el('div', 'burst');
-    for (var n = 0; n < 36; n++) add(box, add(el('span', 'k' + n % COLORS), el('i', 'cap')));
+    for (var n = 0; n < 48; n++) add(box, add(el('span', 's' + n % 3), el('i')));
     setTimeout(function () {
       for (var i = 0; i < box.children.length; i++) {
-        var a = i * 2.4, far = 16 + i * 7 % 30, e = box.children[i];
-        e.style.webkitTransform = e.style.transform = 'translate(' + Math.cos(a) * far * 1.25 + 'vw,' + (Math.sin(a) * far * 0.62 + 4) + 'vw) rotate(' + i * 67 + 'deg)';
+        var a = i * 2.4, far = 14 + (i * i * 5) % 31 * 1.1, e = box.children[i];
+        e.style.webkitTransform = e.style.transform = 'translate(' + Math.cos(a) * far * 1.1 + 'vw,' + (Math.sin(a) * far * 0.6 + 2) + 'vw) rotate(' + i * 67 + 'deg)';
         e.style.opacity = 0;
       }
     }, 250);
