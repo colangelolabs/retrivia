@@ -4,6 +4,7 @@
 /* The whole window and no more: GameFrame.tsx sets its height to what is in sight. What may not fit scrolls inside its own box (.fill, .ask), with the buttons always below it.
    --z is the zoom that GameFrame.tsx puts on it, which lengths in vw and vh have to be divided by. */
 .playing {
+  user-select: none; -webkit-user-select: none;
   position: fixed; left: 0; right: 0; isolation: isolate; display: flex; flex-direction: column; gap: 10px; overflow: hidden; touch-action: manipulation;
   padding: 12px max(16px, calc(50% - 304px)) 14px;
   color-scheme: dark; color: var(--ink); letter-spacing: -0.01em;
@@ -40,6 +41,7 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .playing .btn.danger { background: #4a2523; color: var(--again); }
 .playing .btn:active, .barbtn:active, .choice:active { transform: scale(0.97); }
 .playing :is(input:not([type="checkbox"]), select) { border: 0; border-radius: 14px; background: #2a2830; padding: 12px 14px; font-size: 17px; }
+.playing input { user-select: text; -webkit-user-select: text; }
 .playing input[type="checkbox"] { flex: none; width: 24px; height: 24px; }
 .playing label.check { min-height: 32px; }
 .playing .pick { border-color: transparent; background: #2a2830; padding: 9px 15px; }
@@ -55,13 +57,15 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 
 .invite { text-align: center; }
 .gamecode { font: 700 56px/1.15 var(--display) !important; letter-spacing: 0.03em; color: var(--ink) !important; overflow-wrap: anywhere; }
-.gamepicture { display: block; width: auto; max-width: 100%; max-height: calc(24vh / var(--z)); margin: 0 auto; border-radius: 10px; background: #fff; }
+.ask > .pic { flex: 0 1 calc(24vh / var(--z)); min-height: 64px; display: flex; justify-content: center; }
+.ask > .pic[hidden] { display: none; }
+.gamepicture { display: block; width: auto; height: 100%; max-width: 100%; object-fit: contain; border-radius: 10px; }
 .gmbar { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 22px; background: var(--surface); }
 .playing .gmbar h2 { font-size: 18px; line-height: 1.2; letter-spacing: -0.02em; }
 .gmbar .row { gap: 8px; }
 .gmbar form.row { flex-wrap: nowrap; }
 .gmbar form.row .grow { min-width: 0; }
-.playing .gmbar .btn { flex: 1 0 auto; padding: 12px 14px; font-size: 16px; text-align: center; }
+.playing .gmbar .btn { flex: 1 0 auto; padding: 12px 10px; font-size: 16px; text-align: center; }
 .playing .gmbar form .btn { flex: none; padding: 12px 18px; }
 .gmbar .heard { font-weight: 700; }
 .heard.right { color: var(--good); }
@@ -89,7 +93,8 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .pickrow { display: grid; grid-template-columns: 1fr repeat(3, min(66px, 15.5vw / var(--z))); gap: 8px; align-items: center; }
 .pickrow span { font-size: 16px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
 .playing .pickrow .btn { height: 100%; padding: 0; text-align: center; font-size: 17px; }
-.playing .pickrow .btn:disabled { background: none; opacity: 0.25; }
+.playing .pickrow .btn:disabled { background: none; opacity: 1; }
+.playing .pickrow .btn[data-left="0"] { opacity: 0.2; }
 
 .playing .board li { align-items: center; padding: 9px 0; border: 0; }
 .playing .board .rank { display: none; }
@@ -102,11 +107,11 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .state.wrong { color: var(--again); }
 
 /* The buzzer: a lit push button in a metal rim. wait, open, in and out are what it can look like. */
-.game > .buzzer { flex: 1 1 0; min-height: 190px; container-type: size; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; }
+.game > .buzzer { flex: 1 1 0; min-height: 170px; container-type: size; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; }
 .line { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.3; text-align: center; }
 .line small { display: block; min-height: 1.3em; color: var(--muted); font-size: 15px; font-weight: 500; }
 .push { --d: min(66vw / var(--z), 28vh / var(--z), 320px); position: relative; display: block; flex: none; width: var(--d); height: var(--d); margin: 0 auto; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; font: inherit; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
-@supports (width: 1cqh) { .push { --d: min(76cqw, 100cqh - 76px, 330px); } }
+@supports (width: 1cqh) { .push { --d: min(76cqw, 100cqh - 64px, 330px); } }
 .push i { position: absolute; display: block; border-radius: 50%; pointer-events: none; }
 .push .halo { inset: -34%; background: radial-gradient(circle, var(--c) 30%, transparent 68%); opacity: 0; transition: opacity 0.25s; }
 .push .rim { inset: 0; background: conic-gradient(from 210deg, #26252b, #8a8894, #33313a, #151417, #2b2a31, #a4a2ae, #3a3842, #1a191d, #26252b); box-shadow: 0 22px 44px rgba(0, 0, 0, 0.6), 0 4px 10px rgba(0, 0, 0, 0.5); }
@@ -142,6 +147,7 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 @supports selector(:has(*)) {
   .mine .spill { opacity: 1; transform: scale(3); transition: transform 0.6s cubic-bezier(0.3, 0, 0.2, 1); }
   .mine .halo { opacity: 0 !important; }
+  .playing:has(.mine) .barbtn { background: rgba(16, 12, 11, 0.14); }
   .mine, .playing:has(.mine) .top { --ink: #140d0b; --muted: #140d0b; color: #140d0b; }
 }
 
@@ -221,6 +227,10 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .snug .outcome .badge { width: 84px; height: 84px; margin-bottom: 8px; }
 .snug .outcome .points { font-size: 60px; }
 .snug .in-judge > .ask { display: none; }
+/* The game master has the most to fit: the question, the buzzer and what someone said. */
+.snug .screen:has(.gmbar form) .buzzer { min-height: 104px; }
+.snug .screen:has(.gmbar form) .line small { display: none; }
+.snug .screen:has(.gmbar form) .push { --d: min(76cqw, 100cqh - 30px, 330px); }
 .keys .guess { gap: 6px; }
 .keys .guess .readout { display: none; }
 .playing .board.does-more { gap: 2px; }
