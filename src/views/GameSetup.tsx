@@ -174,7 +174,7 @@ export default function GameSetup({ again, used, onReady, onBack, report }: { ag
               {filling && <p role="status">{filling}</p>}
               {problem && <p className="msg err" role="alert">{problem}</p>}
               {more.length > 0 && (chosen.length >= MAX_SOURCES ? <p>{MAX_SOURCES} is the most for one game. Take one down to 0 to add another.</p> : (
-                <select aria-label="Add a category" value="" onChange={(e) => change(e.target.value, STEP)}>
+                <select aria-label="Add a category" value="" onChange={(e) => change(e.target.value, STEP, e.currentTarget)}>
                   <option value="">Add a category…</option>
                   {more.map((s) => <option key={s.id} value={s.id}>{s.title} ({s.size})</option>)}
                 </select>
