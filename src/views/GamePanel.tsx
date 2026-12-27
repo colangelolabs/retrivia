@@ -97,7 +97,18 @@ export function PlayerList({ view, me }: { view: View; me: string | null }) {
   );
 }
 
-/** The players under a game's screen, left out where there is no room for them: the question and the buttons come first. */
+/** What everyone's buzzer is doing, on one line, for a screen without room for the list. A lamp is lit while its player can still press. */
+function Lamps({ view, me }: { view: View; me: string | null }) {
+  return (
+    <ul className="lamps" aria-label="Buzzers">
+      {view.players.map((p) => (
+        <li key={p.id} className={view.buzzers[p.id]} style={inColor(view, p.id)} aria-label={`${p.id === me ? 'You' : p.name}: ${wordFor(view, p.id)}`}><span aria-hidden="true">{p.id === me ? 'You' : [...p.name].slice(0, 2).join('')}</span></li>
+      ))}
+    </ul>
+  );
+}
+
+/** The players under a game's screen. Where there is no room for the list, a question still shows their buzzers, and other screens leave them out. */
 export function Scores({ view, me, extra = 0 }: { view: View; me: string | null; extra?: number }) {
   const { height, keys, wide } = useRoom();
   const n = view.players.length;
@@ -106,7 +117,9 @@ export function Scores({ view, me, extra = 0 }: { view: View; me: string | null;
   const choosing = view.phase === 'pick' && view.asked < view.total;
   // What the rest of the screen takes at least.
   const rest = view.phase === 'ask' ? (view.question?.picture ? 580 : 490) + extra : view.phase === 'judge' ? 9999 : choosing ? 250 + rows * 46 : 0;
-  return n > 0 && !keys && !wide && height >= rest + list ? <PlayerList view={view} me={me} /> : null;
+  if (!n || keys) return null;
+  if (!wide && height >= rest + list) return <PlayerList view={view} me={me} />;
+  return view.phase === 'ask' ? <Lamps view={view} me={me} /> : null;
 }
 
 /** "You and Bob": whoever holds the phone comes first. */
