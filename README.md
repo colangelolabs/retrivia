@@ -59,6 +59,7 @@ The privacy page names retrivia.app, Cloudflare and Supabase. If you run a copy 
 | `src/lib/subjects.ts` | The subject list and difficulty levels. |
 | `src/lib/game.ts` | The rules of a hosted buzzer game. Pure functions, covered by `npm test`, as are the next two. |
 | `src/lib/gameSetup.ts` | The settings a host chooses, and the dealing of a board from them. |
+| `src/lib/tunes.ts`, `src/lib/songList.ts` | The songs of Name That Tune, and the address of the player for each. |
 | `src/lib/gameRoom.ts` | Keeps the host's device and the players' phones in step. |
 | `src/lib/gameServer.ts` | Getting into a game with its code, and the connection between devices. |
 | `tv.html`, `public/tv.js` | The TV screen of a hosted game, kept apart from the app so that an old TV browser can run it. |
@@ -133,7 +134,7 @@ history of every review.
 ### Hosted games
 
 One person signs in, starts a game from the Play tab and chooses its code. Everyone else taps Join a
-game on the front page, with that code, a name and no account, and a TV or laptop opens the TV screen
+game on the front page, with that code, a name and no account (the host can copy the code, or a link that has it filled in), and a TV or laptop opens the TV screen
 (`/tv`) from there. The host can play too.
 
 Every screen fits its window without scrolling (`src/views/GameFrame.tsx`), also with a keyboard open and
@@ -147,6 +148,13 @@ every phone say so and offer the next one.
   between its clock and the host's, a question opens on every screen at the same moment, and the
   host waits half a second after the first press arrives before naming anyone (`SETTLE_MS` in
   `src/lib/game.ts`).
+- **Name That Tune** plays ten seconds of a song on the host's device in YouTube's own player, which
+  the content security policy lets in as a frame and nothing more. Retrivia keeps the video's id,
+  title and artist, never audio. The player shows the title and YouTube forbids covering it, so the
+  other devices are only told that a song plays, and a host who plays along has to look away.
+  Players say both the song and the artist out loud, which earns the points; one of them earns half.
+  The host marks what was said, or types it into a box for each to have it checked.
+  A song that does not play can be skipped, which costs nobody anything.
 - **When the time to answer runs out** the screens say so and nothing else happens: only the host
   decides whether an answer was right.
 - **Checking an answer.** The host can type what the player said, and the phone says right, close or no
