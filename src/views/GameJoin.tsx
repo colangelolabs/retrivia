@@ -3,7 +3,7 @@ import { guestRoom, type GuestRoom, type GuestState } from '../lib/gameRoom';
 import { cleanCode, games, type Seat } from '../lib/gameServer';
 import { oneTap } from '../lib/phone';
 import { Bar, FrontBar } from './GameFrame';
-import GamePanel, { PlayerList, Scores, useScreenOn } from './GamePanel';
+import GamePanel, { MyScore, PlayerList, Scores, useScreenOn } from './GamePanel';
 
 const SEAT_KEY = 'retrivia.game.seat';
 interface Saved { seat: Seat; name: string }
@@ -95,7 +95,7 @@ function Playing({ saved, onLeave }: { saved: Saved; onLeave: (why: string) => v
   const inGame = view?.players.some((p) => p.id === seat.player);
   return (
     <>
-      <Bar><LeaveButton onLeave={() => onLeave('')} /></Bar>
+      <Bar>{view && <MyScore view={view} me={seat.player} />}<LeaveButton onLeave={() => onLeave('')} /></Bar>
       <main className="screen">
         {(!state?.live || !view || !inGame) && <p className="notice" role="status">{view && !inGame ? 'Letting you in…' : 'Waiting for the game master’s phone. Is its screen on?'}</p>}
         {view && inGame && (
