@@ -98,7 +98,8 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .wide .screen:has(.tune) > :is(.gmbar, .notice) { grid-column: 1 / -1; }
 .wide .screen:has(.tune):has(.lamps) { grid-template-rows: minmax(0, 1fr) auto auto; }
 .wide .screen:has(.lamps) > .tune { grid-row: span 2; }
-.wide .tune ~ .lamps { grid-column: 2; }
+.wide .tune ~ .lamps { grid-column: 2; gap: 2px; }
+.wide .tune ~ .lamps li { font-size: 11px; }
 .playing.wide .tune ~ .game.in-ask { flex-direction: column; }
 /* With the keyboard open there is room for the question and what is being typed. */
 .keys .gmbar { gap: 8px; padding: 10px; }
@@ -298,6 +299,7 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .wide .gmbar > * { flex: 1; }
 .playing.wide .in-ask .question { font-size: 23px; }
 .wide .game > .pickrows { grid-template-columns: 1fr 1fr; column-gap: 22px; min-height: calc((var(--n) + 1) * 19px); max-height: calc((var(--n) + 1) * 32px); }
+.wide .pickrow { grid-template-columns: 1fr repeat(3, 46px); gap: 6px; }
 .playing.wide .in-ask .question.long { font-size: 18px; }
 .wide .outcome { flex-direction: row; flex-wrap: wrap; }
 
