@@ -7,7 +7,7 @@ import { soundPlayer } from '../lib/gameSound';
 import { hear, type Heard } from '../lib/heard';
 import { oneTap, stay } from '../lib/phone';
 import { Bar } from './GameFrame';
-import GamePanel, { PlayerList, Scores, useScreenOn } from './GamePanel';
+import GamePanel, { MyScore, PlayerList, Scores, useScreenOn } from './GamePanel';
 import GameSetup from './GameSetup';
 
 const HOST_KEY = 'retrivia.game.hosting';
@@ -80,7 +80,7 @@ function Verdict({ question, name, once, onRight, onWrong, onReveal }: { questio
       <div className="row">
         <button className={`btn${heard === 'close' ? ' primary' : ''}`} type="button" {...stay} onClick={() => once(onRight)}>Right</button>
         <button className={`btn${heard ? ' primary' : ''}`} type="button" {...stay} onClick={() => once(onWrong)}>Wrong</button>
-        <button className="btn quiet" type="button" {...stay} onClick={() => once(onReveal)}>Show the answer</button>
+        <button className="btn quiet" type="button" {...stay} onClick={() => once(onReveal)}>Show answer</button>
       </div>
     </>
   );
@@ -211,7 +211,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
 
   return (
     <>
-      <Bar><button className="barbtn" type="button" onClick={() => once(() => setMenu(true))}>Menu</button></Bar>
+      <Bar><MyScore view={view} me={me} /><button className="barbtn" type="button" onClick={() => once(() => setMenu(true))}>Menu</button></Bar>
       <main className="screen">
         {!state.up && <p className="notice warn" role="status">Connecting…</p>}
         {view.phase === 'lobby' ? (

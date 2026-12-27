@@ -51,7 +51,7 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
       setSettings((s) => {
         const mix = Object.fromEntries(Object.entries(s.mix).filter(([id]) => known.has(id)));
         if (Object.keys(mix).length) return { ...s, mix };
-        const pack = found.find((x) => x.kind === 'pack');
+        const pack = found.find((x) => x.kind === 'pack' && x.size > 0);
         return { ...s, mix: pack ? { [pack.id]: 20, [CLOSEST]: 5 } : { [REGULAR]: 20 } };
       });
     }).catch(report);

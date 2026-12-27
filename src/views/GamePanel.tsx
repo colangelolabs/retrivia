@@ -46,6 +46,12 @@ function Picture({ seat, picture, alt }: { seat: Seat; picture: string; alt: str
   return src ? <img className="gamepicture" src={src} alt={alt} /> : null;
 }
 
+/** My own points, for the top of the screen, because the list of everyone's is not always there. */
+export function MyScore({ view, me }: { view: View; me: string | null }) {
+  const player = view.players.find((p) => p.id === me);
+  return player && view.phase !== 'lobby' ? <span className="myscore" aria-label={`Your points: ${player.score}`}><i className="dot" style={inColor(view, me)} />{player.score}</span> : null;
+}
+
 /** Everyone, best first, in two columns when there are many. `children` adds a button or two for each. */
 export function PlayerList({ view, me, children }: { view: View; me: string | null; children?: (id: string) => ReactNode }) {
   const ranked = [...view.players].sort((a, b) => b.score - a.score);

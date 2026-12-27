@@ -25,6 +25,7 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .playing .top .row { flex-wrap: nowrap; }
 .playing .brand svg { display: block; }
 .barbtn { padding: 10px 14px; border: 0; border-radius: 999px; background: #2a2830; color: var(--ink); font-size: 15px; font-weight: 700; line-height: 1.2; text-decoration: none; white-space: nowrap; }
+.myscore { display: flex; align-items: center; gap: 9px; font-size: 17px; font-weight: 700; }
 .keys .top, .keys .aside, .keys .choice, .keys form.screen h2 { display: none; }
 
 .playing h2 { margin: 0; font: 700 28px/1.1 var(--display); letter-spacing: -0.035em; overflow-wrap: anywhere; }
@@ -78,10 +79,11 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 /* What is played. The question gives way first, and scrolls in its own box when it is very long; the buzzer takes the room that is left. */
 .playing .screen > .game { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
 .game > * { flex: none; }
+.game > :is(.ask, .answer) { padding-bottom: 4px; } /* room for the tail of a g */
 .game > .ask { flex: 0 1 auto; min-height: 60px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
 .ask > * { flex: none; }
 .game > .answer { flex: 0 1 auto; min-height: 44px; overflow-y: auto; }
-.playing .answer { border: 0; padding: 0; gap: 6px; }
+.playing .answer { border: 0; padding-top: 0; gap: 6px; }
 .game > .answer:has(.guesses) { min-height: 120px; }
 .snug .in-pick .answer .hook, .snug .in-pick .answer .credit { display: none; }
 .playing .chip, .playing .count { padding: 0; border: 0; background: none; color: var(--muted); font: 500 15px/1.3 var(--body); letter-spacing: 0; text-transform: none; }
