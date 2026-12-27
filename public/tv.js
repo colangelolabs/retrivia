@@ -214,6 +214,8 @@
   }
   /** One of the game's own sounds. The game never needs it: a TV that cannot play it carries on. */
   function sfx(name, n) {
+    // Trial copy only: ?log shows which sound was made and when.
+    if (location.search.indexOf('log') > 0) { var g = document.getElementById('log') || document.body.appendChild(el('div')); g.id = 'log'; g.style.cssText = 'position:fixed;right:0;bottom:0;z-index:9;background:#fff;color:#000;font-size:16px'; g.textContent = (g.textContent + ' ' + name + (n || '')).slice(-120); }
     if (!soundReady() || !mixer) return;
     try {
       var source = audio.createBufferSource();

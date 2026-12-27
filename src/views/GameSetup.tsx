@@ -186,7 +186,7 @@ export default function GameSetup({ again, used, onReady, onBack, report }: { ag
         <div className="fill">
           <h2>{again ? 'Another round' : 'Start a game'}</h2>
           {/* For the trial copy only. */}
-          <p className="aside"><b>Trial copy 5, Sunday.</b> New: every screen fits your phone, one tap on Check counts, and the TV can take another code.</p>
+          <p className="aside"><b>Trial copy 6, Sunday.</b> New: sounds from the TV, with a switch in the game menu, and more movement. To hear every sound, choose Check this TV on the TV screen.</p>
           {!again && (
             <div className="pair">
               <label htmlFor="game-code">Code to join <input type="text" id="game-code" required minLength={4} maxLength={12} autoComplete="off" autoCapitalize="characters" value={code} onChange={(e) => setCode(e.target.value)} /></label>
