@@ -12,6 +12,8 @@ import { Bar, FrontBar } from './GameFrame';
 const SETTINGS_KEY = 'retrivia.game.settings';
 const STEP = 5;
 const MOST = 60;
+/** The most packs that all get a row of their own. With more, the list shows those chosen, and offers the rest beside the categories. */
+const PACK_ROWS = 4;
 const ANSWER_SECONDS = [5, 10, 15, 0];
 
 function savedSettings(): GameSettings | null {
@@ -69,6 +71,8 @@ export default function GameSetup({ again, used, onReady, onBack, report }: { ag
   const [busy, setBusy] = useState(false);
   /** One screen each, so that none has to scroll. */
   const [page, setPage] = useState<'start' | 'questions' | 'kinds' | 'songs' | 'own' | 'rules'>('start');
+  /** Changed since the list was opened. They keep their rows at 0, so that no other row moves under the thumb. */
+  const [touched, setTouched] = useState<string[]>([]);
   const [problem, setProblem] = useState('');
   const [filling, setFilling] = useState('');
   const [own, setOwn] = useState<OwnSong[]>(loadOwnSongs);
@@ -118,15 +122,17 @@ export default function GameSetup({ again, used, onReady, onBack, report }: { ag
   const total = chosen.reduce((n, id) => n + take(id), 0);
   const titleOf = (id: string) => (id === REGULAR ? 'Regular questions' : id === CLOSEST ? 'Closest guess' : id === TUNES ? TUNES_TITLE : sources?.find((s) => s.id === id)?.title ?? '');
   const change = (id: string, by: number, button: Element) => {
+    setTouched((t) => (t.includes(id) ? t : [...t, id]));
     const next = Math.max(0, Math.min((settings.mix[id] ?? 0) + by, left[id] ?? MOST, (settings.mix[id] ?? 0) + MOST - total));
     const { [id]: _, ...rest } = settings.mix;
     set({ mix: next ? { ...settings.mix, [id]: next } : rest });
     // The button for the songs takes room from the list, which could push this row out of sight.
     if (id === TUNES) requestAnimationFrame(() => button.scrollIntoView({ block: 'nearest' }));
   };
-  const fillable = (id: string) => sources?.find((s) => s.id === id && s.fill);
-  const offered = [...(sources ?? []).filter((s) => s.kind === 'pack').map((s) => s.id), REGULAR, ...(ready[CLOSEST].length || settings.mix[CLOSEST] ? [CLOSEST] : []), TUNES];
-  const rows = [...new Set([...offered, ...chosen])];
+  const fillable = (id: string) => sources?.find((s) => s.id === id && s.fill && !s.size);
+  const packs = (sources ?? []).filter((s) => s.kind === 'pack');
+  const offered = [...(packs.length > PACK_ROWS ? packs.filter((s) => settings.mix[s.id] || touched.includes(s.id) || (s.fill && !s.size)) : packs).map((s) => s.id), REGULAR, ...(ready[CLOSEST].length || settings.mix[CLOSEST] ? [CLOSEST] : []), TUNES];
+  const rows = [...new Set([...offered, ...chosen, ...touched])];
   const more = (sources ?? []).filter((s) => !rows.includes(s.id));
 
   async function submit(e: FormEvent) {
@@ -166,7 +172,7 @@ export default function GameSetup({ again, used, onReady, onBack, report }: { ag
                     <button type="button" className="btn quiet" aria-label={`Fewer from ${titleOf(id)}`} disabled={!settings.mix[id]} onClick={(e) => change(id, -STEP, e.currentTarget)}>−</button>
                     <output>{take(id)}</output>
                     <button type="button" className="btn quiet" aria-label={`More from ${titleOf(id)}`} disabled={total >= MOST || left[id] === 0 || (!settings.mix[id] && chosen.length >= MAX_SOURCES)} onClick={(e) => change(id, STEP, e.currentTarget)}>+</button>
-                    {fillable(id) && <label className="link">{fillable(id)!.size ? 'Replace its questions from a file' : 'Load its questions from a file'}<input type="file" accept=".json,application/json" disabled={filling !== ''} onChange={(e) => { const f = e.target.files?.[0]; if (f) void fill(fillable(id)!, f); e.target.value = ''; }} /></label>}
+                    {fillable(id) && <label className="link">Load its questions from a file<input type="file" accept=".json,application/json" disabled={filling !== ''} onChange={(e) => { const f = e.target.files?.[0]; if (f) void fill(fillable(id)!, f); e.target.value = ''; }} /></label>}
                   </div>
                 ))}
               </div>
@@ -174,8 +180,11 @@ export default function GameSetup({ again, used, onReady, onBack, report }: { ag
               {problem && <p className="msg err" role="alert">{problem}</p>}
               {more.length > 0 && (chosen.length >= MAX_SOURCES ? <p>{MAX_SOURCES} is the most for one game. Take one down to 0 to add another.</p> : (
                 <select aria-label="Add a category" value="" onChange={(e) => change(e.target.value, STEP, e.currentTarget)}>
-                  <option value="">Add a category…</option>
-                  {more.map((s) => <option key={s.id} value={s.id}>{s.title} ({s.size})</option>)}
+                  <option value="">{more.some((s) => s.kind === 'pack') ? 'Add a pack or category…' : 'Add a category…'}</option>
+                  {(['pack', 'deck'] as const).map((kind) => {
+                    const some = more.filter((s) => s.kind === kind);
+                    return some.length > 0 && <optgroup key={kind} label={kind === 'pack' ? 'Packs' : 'Categories'}>{some.map((s) => <option key={s.id} value={s.id}>{s.title} ({s.size})</option>)}</optgroup>;
+                  })}
                 </select>
               ))}
               {settings.mix[TUNES] !== undefined && <button type="button" className="choice" onClick={() => setPage('songs')}><span><b>Songs for {TUNES_TITLE}</b><small>{names(settings.songs, 'Any decade and genre')}</small></span></button>}
@@ -243,7 +252,7 @@ export default function GameSetup({ again, used, onReady, onBack, report }: { ag
               <label htmlFor="host-name">Your name <input type="text" id="host-name" maxLength={16} autoComplete="off" placeholder="Empty if not playing" value={settings.hostName} onChange={(e) => set({ hostName: e.target.value })} /></label>
             </div>
           )}
-          <button type="button" className="choice" onClick={() => setPage('questions')}><span><b>Questions</b><small>{sources === null ? 'Loading the packs…' : names(chosen.filter(take).map((id) => `${take(id)} ${titleOf(id)}`), 'None yet')}</small></span></button>
+          <button type="button" className="choice" onClick={() => { setTouched([]); setPage('questions'); }}><span><b>Questions</b><small>{sources === null ? 'Loading the packs…' : names(chosen.filter(take).map((id) => `${take(id)} ${titleOf(id)}`), 'None yet')}</small></span></button>
           <button type="button" className="choice" onClick={() => setPage('rules')}><span><b>Rules</b><small>{rules}</small></span></button>
           {problem && <p className="msg err" role="alert">{problem}</p>}
         </div>
