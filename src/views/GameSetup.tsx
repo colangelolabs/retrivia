@@ -111,7 +111,7 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
     <form className="panel" onSubmit={submit}>
       <h2>{again ? 'Another round' : 'Start a game'}</h2>
       {/* For the trial copy only. */}
-      <p><b>Trial copy 3, Saturday evening.</b> New: word scrambles, emoji puzzles and closest guess. A right answer counts by itself, and after a miss the board comes back when nobody else can buzz.</p>
+      <p><b>Trial copy 4, Saturday night.</b> New: when someone gets it, every screen shows who and the points before the board comes back. Tap it on the game master’s phone to go on sooner.</p>
       <p>Everyone joins on their own phone. Show the board on a TV or laptop if you have one.</p>
       {!again && (
         <div className="pair">
