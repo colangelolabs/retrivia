@@ -356,7 +356,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
               </div>
             ) : (
               <>
-                {Object.keys(view.marks).length > 0 && <h2>Wait for another buzz, or show the answer to go on</h2>}
+                {Object.keys(view.marks).length > 0 && <h2 className="goon">Wait for another buzz, or show the answer to go on</h2>}
                 <div className="row">
                   <button className="btn primary" type="button" onClick={() => press(reveal)}>Show the answer</button>
                   {view.question?.sound && <button className="btn quiet" type="button" onClick={() => press(playSound)}>Play it again</button>}
