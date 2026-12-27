@@ -69,7 +69,7 @@ function Count({ to }: { to: number }) {
 
 /** Sparks in every player's color, for whoever won the game. */
 function Burst() {
-  return <div className="burst" aria-hidden="true">{Array.from({ length: 28 }, (_, i) => <i key={i} style={{ '--c': PLAYER_COLORS[i % PLAYER_COLORS.length], '--x': `${Math.cos(i * 2.4) * (70 + (i * 37) % 110)}px`, '--y': `${Math.sin(i * 2.4) * (60 + (i * 37) % 110)}px`, '--r': `${i * 67}deg` } as CSSProperties} />)}</div>;
+  return <div className="burst" aria-hidden="true">{Array.from({ length: 28 }, (_, i) => <i key={i} style={{ '--c': PLAYER_COLORS[i % PLAYER_COLORS.length], '--x': `${Math.cos(i * 2.4) * (60 + (i * i * 5) % 31 * 4)}px`, '--y': `${Math.sin(i * 2.4) * (50 + (i * i * 5) % 31 * 4)}px`, '--r': `${i * 67}deg` } as CSSProperties} />)}</div>;
 }
 
 /** My own points, for the top of the screen, because the list of everyone's is not always there. */

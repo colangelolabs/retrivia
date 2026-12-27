@@ -185,7 +185,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
           <h2>Players</h2>
           {!who && <p>Tap a player to correct their last result or to remove them.</p>}
           <div className="fill">
-            <div className="who">
+            <div className="people">
               {[...view.players].sort((a, b) => b.score - a.score).map((p) => (
                 <button key={p.id} type="button" aria-pressed={p.id === chosen} onClick={() => setChosen(p.id === chosen ? null : p.id)}>
                   <i className="dot" style={inColor(view, p.id)} /><span className="name">{p.id === me ? 'You' : p.name}</span><span className="n">{p.score}</span>
@@ -225,7 +225,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
             <label className="check"><input type="checkbox" checked={!view.quiet} onChange={(e) => act((g) => hush(g, !e.target.checked))} />Sounds on the TV</label>
             <div className="row">
               {!ending && <button className="btn quiet" type="button" onClick={() => once(() => void share())}>Share the link</button>}
-              {view.phase === 'pick' && !done && !ending && <button className="btn quiet" type="button" onClick={() => press(finish)}>Finish with the scores now</button>}
+              {view.phase === 'pick' && !done && !ending && <button className="btn quiet" type="button" onClick={() => press(finish)}>Final scores now</button>}
               {ending
                 ? <><button className="btn danger" type="button" onClick={() => once(() => { room.current?.end(); onEnd(); })}>End it for everyone</button><button className="btn quiet" type="button" onClick={() => once(() => setEnding(false))}>Keep playing</button></>
                 : <button className="btn quiet" type="button" onClick={() => once(() => setEnding(true))}>End the game</button>}

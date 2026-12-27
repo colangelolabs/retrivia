@@ -139,8 +139,8 @@ td.none { opacity: 0.13; }
 .scores .name { display: inline-block; max-width: 14.4vw; font-size: 2.3vw; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; vertical-align: top; }
 .scores b { display: block; font-size: 2.1vw; font-weight: 500; line-height: 1.15; opacity: 0.8; }
 .scores .moved { -webkit-animation: swell 0.8s ease-out; animation: swell 0.8s ease-out; }
-@-webkit-keyframes swell { 25%, 70% { opacity: 1; -webkit-transform: scale(1.35); } }
-@keyframes swell { 25%, 70% { opacity: 1; transform: scale(1.35); } }
+@-webkit-keyframes swell { 25%, 70% { opacity: 1; -webkit-transform: scale(1.25); } }
+@keyframes swell { 25%, 70% { opacity: 1; transform: scale(1.25); } }
 .scores .state { display: block; min-height: 1.3em; font-size: 1.7vw; opacity: 0.8; }
 
 .ready .cap:after { opacity: 0.3; }
@@ -172,7 +172,7 @@ td.none { opacity: 0.13; }
 .many .lamp .cap { top: 0.5vw; right: 0.6vw; bottom: 0.8vw; left: 0.6vw; }
 .many .text { display: block; min-width: 0; }
 .many .name { max-width: 9.6vw; font-size: 1.7vw; -webkit-transform-origin: 0 50%; transform-origin: 0 50%; }
-.many b { font-size: 1.6vw; }
+.many b { font-size: 1.6vw; -webkit-transform-origin: 0 50%; transform-origin: 0 50%; }
 .many .state { font-size: 1.45vw; white-space: nowrap; }
 
 .lit .rim { background-image: linear-gradient(#55535c, #1b1a1f 60%, #35333b); }
@@ -184,7 +184,9 @@ td.none { opacity: 0.13; }
 .over { position: relative; }
 .burst { position: absolute; z-index: -1; top: 42%; left: 50%; width: 0; height: 0; }
 .burst span { position: absolute; -webkit-transition: -webkit-transform 1.5s cubic-bezier(0.1, 0.7, 0.3, 1), opacity 0.6s 0.95s; transition: transform 1.5s cubic-bezier(0.1, 0.7, 0.3, 1), opacity 0.6s 0.95s; }
-.burst i { position: absolute; top: -0.8vw; left: -0.4vw; width: 0.8vw; height: 2.2vw; border-radius: 0.4vw; box-shadow: 0 0 0 0.18vw #100c0b; }
+.burst i { position: absolute; top: -0.9vw; left: -0.25vw; width: 0.5vw; height: 1.8vw; border-radius: 0.25vw; background: #f6f5f3; }
+.burst .s1 i { background: #100c0b; }
+.burst .s2 i { top: -0.5vw; left: -0.5vw; width: 1vw; height: 1vw; border-radius: 50%; }
 .over .final li { -webkit-animation: rise 0.4s 1s ease-out backwards; animation: rise 0.4s 1s ease-out backwards; }
 .final li { display: inline-block; padding: 0.3vw 1.6vw; font-size: 2.8vw; }
 .sound { position: absolute; left: 17vw; top: 0; width: 32vw; margin: 0; padding: 0.4vw 0; font-size: 1.7vw; }
