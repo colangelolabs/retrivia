@@ -7,6 +7,7 @@ import { compareAttempts, previousAttempt, rootOf } from '../lib/playStats';
 import { store } from '../lib/store';
 import { DIFFICULTIES, SUBJECTS, subjectName } from '../lib/subjects';
 import type { BankCount, Card, RoundSummary } from '../lib/types';
+import GameDoor from './GameDoor';
 
 type Result = 'right' | 'wrong';
 /** What happened on one question: the verdict and what the player answered ('' when they passed). */
@@ -194,60 +195,60 @@ export default function Play({ data }: { data: AppData }) {
 
   if (!round) {
     return (
-      <main className="panel">
-        <h2>Play together</h2>
-        <p>One person runs a buzzer game and everyone joins from their phone.</p>
-        <div className="row"><a className="btn primary" href="#game">Start a game</a><a className="btn quiet" href="#join">Join a game</a></div>
-        <h2>Play a round</h2>
-        <p>Random questions from every public deck. Choose what you want to be asked, or leave everything unselected for a mix.</p>
-        <fieldset className="picks">
-          <legend>Subjects</legend>
-          {SUBJECTS.filter((s) => !counts || perSubject.has(s.id)).map((s) => (
-            <button key={s.id} type="button" className="pick" aria-pressed={subjects.includes(s.id)} onClick={() => setSubjects(toggle(subjects, s.id))}>
-              {s.name}{perSubject.has(s.id) && <small>{perSubject.get(s.id)}</small>}
-            </button>
-          ))}
-        </fieldset>
-        <fieldset className="picks">
-          <legend>Difficulty</legend>
-          {DIFFICULTIES.map((d) => (
-            <button key={d.id} type="button" className="pick" aria-pressed={levels.includes(d.id)} onClick={() => setLevels(toggle(levels, d.id))}>{d.name}</button>
-          ))}
-        </fieldset>
-        <fieldset className="picks">
-          <legend>Questions</legend>
-          {[5, 10, 20].map((n) => (
-            <button key={n} type="button" className="pick" aria-pressed={size === n} onClick={() => setSize(n)}>{n}</button>
-          ))}
-        </fieldset>
-        <fieldset className="picks">
-          <legend>Timer</legend>
-          {TIMERS.map((t) => (
-            <button key={t.id} type="button" className="pick" aria-pressed={timer === t.id} onClick={() => chooseTimer(t.id)}>{t.name}</button>
-          ))}
-          <p className="msg plain">{timer === 'off' ? 'Take as long as you like.' : `About ${timer === 'fast' ? 15 : 25} seconds a question, more for long ones. An answer after time runs out does not count.`}</p>
-        </fieldset>
-        <div className="row">
-          <button className="btn primary" type="button" disabled={busy || (counts !== null && available === 0)} onClick={() => void start()}>Start</button>
-          {counts !== null && <p className="msg plain" role="status">{available === 0 ? 'No questions match that choice.' : `${available.toLocaleString()} ${available === 1 ? 'question' : 'questions'} to draw from`}</p>}
-        </div>
-        {history.length > 0 && (
-          <section className="stack tight" aria-label="Past rounds">
-            <h3>Past rounds</h3>
-            {history.slice(0, 10).map((r) => (
-              <div className="item" key={r.id}>
-                <p className="q">{r.answered < r.questions ? `Stopped after ${r.answered} of ${r.questions}` : `${percentOf(r)}% · ${r.correct} of ${r.questions} right`}</p>
-                <div className="meta">
-                  <span>{whenOf(r.created_at)}</span>
-                  <span>{r.subjects.length ? r.subjects.map(subjectName).join(', ') : 'All subjects'}</span>
-                  {r.timer !== 'off' && <span>{r.timer} timer</span>}
-                  {r.replay_of && <span>replay</span>}
-                  <button className="link" type="button" disabled={busy} onClick={() => void start(r)}>Play these again</button>
-                </div>
-              </div>
+      <main className="stack">
+        <GameDoor mayStart />
+        <section className="panel">
+          <h2>Play a round</h2>
+          <p>Random questions from every public deck. Choose what you want to be asked, or leave everything unselected for a mix.</p>
+          <fieldset className="picks">
+            <legend>Subjects</legend>
+            {SUBJECTS.filter((s) => !counts || perSubject.has(s.id)).map((s) => (
+              <button key={s.id} type="button" className="pick" aria-pressed={subjects.includes(s.id)} onClick={() => setSubjects(toggle(subjects, s.id))}>
+                {s.name}{perSubject.has(s.id) && <small>{perSubject.get(s.id)}</small>}
+              </button>
             ))}
-          </section>
-        )}
+          </fieldset>
+          <fieldset className="picks">
+            <legend>Difficulty</legend>
+            {DIFFICULTIES.map((d) => (
+              <button key={d.id} type="button" className="pick" aria-pressed={levels.includes(d.id)} onClick={() => setLevels(toggle(levels, d.id))}>{d.name}</button>
+            ))}
+          </fieldset>
+          <fieldset className="picks">
+            <legend>Questions</legend>
+            {[5, 10, 20].map((n) => (
+              <button key={n} type="button" className="pick" aria-pressed={size === n} onClick={() => setSize(n)}>{n}</button>
+            ))}
+          </fieldset>
+          <fieldset className="picks">
+            <legend>Timer</legend>
+            {TIMERS.map((t) => (
+              <button key={t.id} type="button" className="pick" aria-pressed={timer === t.id} onClick={() => chooseTimer(t.id)}>{t.name}</button>
+            ))}
+            <p className="msg plain">{timer === 'off' ? 'Take as long as you like.' : `About ${timer === 'fast' ? 15 : 25} seconds a question, more for long ones. An answer after time runs out does not count.`}</p>
+          </fieldset>
+          <div className="row">
+            <button className="btn primary" type="button" disabled={busy || (counts !== null && available === 0)} onClick={() => void start()}>Start</button>
+            {counts !== null && <p className="msg plain" role="status">{available === 0 ? 'No questions match that choice.' : `${available.toLocaleString()} ${available === 1 ? 'question' : 'questions'} to draw from`}</p>}
+          </div>
+          {history.length > 0 && (
+            <section className="stack tight" aria-label="Past rounds">
+              <h3>Past rounds</h3>
+              {history.slice(0, 10).map((r) => (
+                <div className="item" key={r.id}>
+                  <p className="q">{r.answered < r.questions ? `Stopped after ${r.answered} of ${r.questions}` : `${percentOf(r)}% · ${r.correct} of ${r.questions} right`}</p>
+                  <div className="meta">
+                    <span>{whenOf(r.created_at)}</span>
+                    <span>{r.subjects.length ? r.subjects.map(subjectName).join(', ') : 'All subjects'}</span>
+                    {r.timer !== 'off' && <span>{r.timer} timer</span>}
+                    {r.replay_of && <span>replay</span>}
+                    <button className="link" type="button" disabled={busy} onClick={() => void start(r)}>Play these again</button>
+                  </div>
+                </div>
+              ))}
+            </section>
+          )}
+        </section>
       </main>
     );
   }

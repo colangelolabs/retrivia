@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { Question } from '../lib/game';
 import { allowed, cardQuestion, CLOSEST, deal, DEFAULT_SETTINGS, MAX_SOURCES, REGULAR, splitClosest, type GameSettings } from '../lib/gameSetup';
-import { cleanCode, games, suggestCode, type QuestionSource } from '../lib/gameServer';
+import { cleanCode, games, keepCode, ownCode, type QuestionSource } from '../lib/gameServer';
 import { resolveImage } from '../lib/images';
 import { store } from '../lib/store';
 import { DIFFICULTIES, SUBJECTS, subjectName } from '../lib/subjects';
@@ -33,7 +33,7 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
   const [sources, setSources] = useState<QuestionSource[] | null>(null);
   const [loaded, setLoaded] = useState<Record<string, Question[]>>({});
   const [counts, setCounts] = useState<BankCount[]>([]);
-  const [code, setCode] = useState(suggestCode);
+  const [code, setCode] = useState(ownCode);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const [filling, setFilling] = useState('');
@@ -103,16 +103,17 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
       }))));
       if (!board.length) throw new Error('Those choices leave no questions. Add another source or level.');
       await onReady(cleanCode(code), settings, board);
+      if (!again) keepCode(cleanCode(code));
     } catch (err) { setProblem(err instanceof Error ? err.message : 'Something went wrong. Try again.'); } finally { setBusy(false); }
   }
 
   return (
-    <form className="panel" onSubmit={submit}>
+    <form className="panel sheet" onSubmit={submit}>
       <h2>{again ? 'Another round' : 'Start a game'}</h2>
       <p>Everyone joins on their own phone. Show the board on a TV or laptop if you have one.</p>
       {!again && (
         <div className="pair">
-          <label htmlFor="game-code">Code to join <input type="text" id="game-code" required minLength={4} maxLength={16} autoComplete="off" autoCapitalize="characters" value={code} onChange={(e) => setCode(e.target.value)} /></label>
+          <label htmlFor="game-code">Code to join <input type="text" id="game-code" required minLength={4} maxLength={12} autoComplete="off" autoCapitalize="characters" value={code} onChange={(e) => setCode(e.target.value)} /></label>
           <label htmlFor="host-name">Your name <input type="text" id="host-name" maxLength={16} autoComplete="off" placeholder="Empty if not playing" value={settings.hostName} onChange={(e) => set({ hostName: e.target.value })} /></label>
         </div>
       )}
@@ -157,7 +158,7 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
           </fieldset>
         </div>
       </details>
-      <div className="row">
+      <div className="row dock">
         <button className="btn primary" type="submit" disabled={busy || !total || sources === null}>{again ? 'Deal the next round' : 'Open the game'}</button>
         <p className="msg plain" role="status">{total} {total === 1 ? 'question' : 'questions'}</p>
       </div>

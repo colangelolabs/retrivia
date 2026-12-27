@@ -160,9 +160,9 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
       {!state.up && <p className="notice warn" role="status">Connecting…</p>}
       {view.phase === 'lobby' && (
         <section className="panel">
-          <h2>Join at {window.location.host}</h2>
+          <h2>On your phone, go to {window.location.host} and tap Join a game</h2>
           <p className="gamecode">{seat.current.code}</p>
-          <p>{state.tvs ? 'The TV is connected.' : <>For a TV or laptop, open <b>{window.location.host}/tv</b> there and type the code.</>}</p>
+          <p>{state.tvs ? 'The TV is connected.' : <>For a TV or laptop, go to the same address there, choose Open the TV screen and type the code.</>}</p>
           <div className="row">
             <button className="btn primary" type="button" disabled={!view.players.length} onClick={() => act((g) => start(g))}>Start with {view.players.length} {view.players.length === 1 ? 'player' : 'players'}</button>
             <button className="btn quiet" type="button" onClick={() => void share()}>Share the link</button>
@@ -221,6 +221,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
       )}
 
       <section className="panel">
+        {view.phase !== 'lobby' && <p>Code <b>{seat.current.code}</b>. {state.tvs ? 'The TV is connected.' : 'No TV is connected.'}</p>}
         <Scores view={view} me={me}>{(id) => <>{id !== me && <button className="link danger" type="button" onClick={() => void removePlayer(id)}>Remove</button>}</>}</Scores>
         {!view.players.length && <p>Nobody has joined yet.</p>}
         {!me && view.phase !== 'over' && (
