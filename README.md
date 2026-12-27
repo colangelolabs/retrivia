@@ -132,9 +132,9 @@ history of every review.
 
 ### Hosted games
 
-One person signs in, starts a game from the Play tab and chooses its code. Everyone else joins from
-their phone at `#join` with that code and a name, and a TV or laptop shows the board at `/tv`. The
-host can play too.
+One person signs in, starts a game from the Play tab and chooses its code. Everyone else taps Join a
+game on the front page, with that code, a name and no account, and a TV or laptop opens the TV screen
+(`/tv`) from there. The host can play too.
 
 - **The host's device runs the game.** It holds the questions and answers, and sends the others only
   what they may see: the answer goes out when the host shows it. The game is kept in the host's
@@ -167,6 +167,10 @@ host can play too.
   stop it for ten minutes, and the host can lock the game. Removing a player moves the game to a new
   channel. Someone already in the game could still send false messages to it, such as a buzz in
   another player's name, or read the guesses other phones send: the protection is against people who are not in it.
+- **The code** stays the same from one game to the next on the host's device until the host changes it, so
+  a TV that remembers it needs nothing typed. A TV that hears from no game says why and offers to take another code.
+- **On a phone** a browser set to show computer versions of sites shrinks every page. The app draws itself
+  larger to make up for it (`src/lib/phone.ts`). The game's pages offer to install the app where the browser can.
 - **Where the questions come from.** A host mixes regular questions, library decks and packs made for
   games. Those packs are rows in `game_packs`, with pictures and sounds in `game_media`, which can be
   read only from inside a game. A pack with a `host_id` is kept to that account, which fills it from a

@@ -29,13 +29,13 @@ export default function GameJoin({ code: given }: { code: string }) {
 
   if (saved) return <Playing key={saved.seat.seat} saved={saved} onLeave={leave} />;
   return (
-    <form className="panel" onSubmit={submit}>
+    <form className="panel sheet" onSubmit={submit}>
       <h2>Join a game</h2>
       <label htmlFor="join-code">Code<input type="text" id="join-code" required autoComplete="off" autoCapitalize="characters" maxLength={16} value={code} onChange={(e) => setCode(e.target.value)} /></label>
       <label htmlFor="join-name">Your name<input type="text" id="join-name" required autoComplete="nickname" maxLength={16} value={name} onChange={(e) => setName(e.target.value)} /></label>
       <div className="row"><button className="btn primary" type="submit" disabled={busy || !cleanCode(code) || !name.trim()}>Join</button></div>
       {problem && <p className="msg err" role="alert">{problem}</p>}
-      <p>On a TV or laptop that everyone can see, open <a href="/tv.html">the TV screen</a> instead.</p>
+      <p>On a TV or laptop that everyone can see, open <a href="/tv">the TV screen</a> instead.</p>
     </form>
   );
 }
