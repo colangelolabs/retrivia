@@ -11,7 +11,29 @@ const PACKS: [string, string, number][] = [
   ['History', 'history', 311], ['Japanese Anime & Manga', 'pop-culture', 152], ['Mathematics', 'math', 51], ['Music', 'music', 363], ['Musicals & Theatres', 'arts', 28], ['Mythology', 'mythology', 49],
   ['Nobel Prize in Literature', 'literature', 90], ['Operas and musicals', 'music', 80], ['Politics', 'society', 45], ['Science & Nature', 'science', 205], ['Sports', 'sports', 141], ['Television', 'film-tv', 151],
   ['US state capitals', 'geography', 49], ['Vehicles', 'technology', 45], ['Video Games', 'games', 811], ['World capitals', 'geography', 167],
-];
+  ['Art and music class', 'arts', 31],
+  ['Biology', 'science', 38],
+  ['Books from school', 'literature', 37],
+  ['Chemistry and the periodic table', 'science', 37],
+  ['Civics', 'society', 35],
+  ['College electives', 'general', 22],
+  ['Computer science', 'technology', 25],
+  ['Disney movies', 'film-tv', 76],
+  ['Earth and space', 'science', 34],
+  ['Economics and personal finance', 'society', 30],
+  ['Emoji mix', 'general', 85],
+  ['Emoji movies', 'film-tv', 93],
+  ['English class', 'literature', 37],
+  ['Grade school', 'general', 32],
+  ['Math class', 'math', 40],
+  ['Physics', 'science', 32],
+  ['Psychology', 'science', 28],
+  ['Spanish class', 'general', 27],
+  ['US geography', 'geography', 33],
+  ['US history', 'history', 50],
+  ['Word scramble', 'games', 184],
+  ['World history', 'history', 35],
+].sort((a, b) => String(a[0]).localeCompare(String(b[0]))) as [string, string, number][];
 const DONE: Record<string, [number, number]> = { 'Flags of the world': [120, 64], 'US state capitals': [49, 46], 'World capitals': [20, 0], 'FIFA World Cup winners': [9, 5] };
 const packs: Pack[] = PACKS.map(([title, subject, questions]) => ({ id: title, title, subject, questions }));
 const studying = new Set(['Flags of the world', 'US state capitals', 'World capitals']);

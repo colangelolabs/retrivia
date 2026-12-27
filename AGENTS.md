@@ -117,8 +117,10 @@ alone leaves the next person with a schema file that lies.
 
 What the access rules rest on, and what a change must keep true:
 
-- Row-level security is on for every table. Signed-out requests get
-  nothing.
+- Row-level security is on for every table. Signed-out requests can read no
+  table. They can call three functions, which let a player into a hosted game
+  that has given them its code: `join_game`, `game_channel` and
+  `read_game_media`. `supabase/tests/games.sql` fails if there is a fourth.
 - Signed-in users hold column-level grants: they can write the columns the
   app edits and no others. A new user-editable column needs a grant; a
   column users must not set (`image`, `source`, `license`, `distractors`,
