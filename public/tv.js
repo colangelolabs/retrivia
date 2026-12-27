@@ -406,7 +406,7 @@
   /** Draws the page again when something on it has changed. */
   function draw() {
     if (!view) return;
-    var v = view, waiting = v.phase === 'ask' && hostNow() < v.showAt;
+    var v = view, waiting = v.phase === 'ask' && hostNow() < v.showAt, missed = Object.keys(v.marks).pop();
     if (!stage) setStage();
     var state = JSON.stringify([v.phase, v.players, v.picker, v.board, v.asked, v.up, v.marks, waiting, ending(), v.answer && 1, live, v.question && v.question.unit && [Object.keys(v.guessed).length, online()]]);
     if (state !== drawn) {
@@ -431,7 +431,7 @@
         add(main, questionBlock(!!v.up));
         if (v.question.unit) add(main, el('p', 'rule', 'Type a number on your phone. The closest guess wins ' + v.question.level * 100 + '.'), el('p', 'muted', Object.keys(v.guessed).length + ' of ' + online() + ' guesses are in'));
         else if (v.up) add(main, bigName(nameOf(v.up)), v.dueAt ? add(el('div', 'time'), el('i')) : null, v.dueAt ? el('p', 'clock', '') : null);
-        else add(main, v.question.sound ? el('p', 'tune', soundReady() ? '' : 'The sound is off on this TV') : null, el('p', 'muted', Object.keys(v.marks).length ? nameOf(Object.keys(v.marks).pop()) + ' missed. The others can buzz.' : 'Buzz when you know it'));
+        else add(main, v.question.sound ? el('p', 'tune', soundReady() ? '' : 'The sound is off on this TV') : null, missed ? el('p', 'rule', nameOf(missed) + ' missed') : null, el('p', 'muted', missed ? 'Everyone else can buzz' : 'Buzz when you know it'));
       } else if (v.phase === 'judge' && v.question.unit) {
         add(main, questionBlock(true), answerBlock(), guesses());
       } else if (v.phase === 'judge') {
