@@ -21,6 +21,7 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .playing .screen > .fill { flex: 1 1 0; }
 .playing .fill { min-height: 0; margin: 0 -4px; padding: 0 4px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; overscroll-behavior: contain; }
 .playing .fill > * { flex: none; }
+.playing * { scrollbar-width: thin; scrollbar-color: #4a4654 transparent; }
 .playing .top { flex-wrap: nowrap; align-items: center; min-height: 40px; }
 .playing .top .row { flex-wrap: nowrap; }
 .playing .brand svg { display: block; }
