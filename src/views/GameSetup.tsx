@@ -38,7 +38,7 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
   const [code, setCode] = useState(ownCode);
   const [busy, setBusy] = useState(false);
   /** One screen each, so that none has to scroll. */
-  const [page, setPage] = useState<'start' | 'questions' | 'rules' | 'subjects'>('start');
+  const [page, setPage] = useState<'start' | 'questions' | 'kinds' | 'rules'>('start');
   const [problem, setProblem] = useState('');
   const [filling, setFilling] = useState('');
   const set = (change: Partial<GameSettings>) => setSettings((s) => ({ ...s, ...change }));
@@ -113,6 +113,7 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
 
   const names = (list: string[], none: string) => (list.length ? list.join(', ') : none);
   const rules = [names(DIFFICULTIES.filter((d) => settings.levels.includes(d.id)).map((d) => d.name), 'Every level'), settings.answerSeconds ? `${settings.answerSeconds} seconds to answer` : 'No time limit', settings.losePoints ? 'a miss loses points' : 'a miss costs nothing'].join(', ');
+  const kinds = [names(settings.subjects.map(subjectName), 'Any subject'), settings.pictures ? 'pictures' : 'no pictures', settings.sounds ? 'tunes' : 'no tunes'].join(', ');
   const count = `${total} ${total === 1 ? 'question' : 'questions'}`;
 
   if (page !== 'start') {
@@ -143,6 +144,7 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
                   {more.map((s) => <option key={s.id} value={s.id}>{s.title} ({s.size})</option>)}
                 </select>
               ))}
+              <button type="button" className="choice" onClick={() => setPage('kinds')}><span><b>Kinds and subjects</b><small>{kinds}</small></span></button>
             </>
           )}
           {page === 'rules' && (
@@ -159,20 +161,19 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
                   {ANSWER_SECONDS.map((n) => <button key={n} type="button" className="pick" aria-pressed={settings.answerSeconds === n} onClick={() => set({ answerSeconds: n })}>{n ? `${n} seconds` : 'No limit'}</button>)}
                 </fieldset>
                 <label className="check"><input type="checkbox" checked={settings.losePoints} onChange={(e) => set({ losePoints: e.target.checked })} />A wrong answer loses the points</label>
-                <label className="check"><input type="checkbox" checked={settings.pictures} onChange={(e) => set({ pictures: e.target.checked })} />Picture questions</label>
-                <label className="check"><input type="checkbox" checked={settings.sounds} onChange={(e) => set({ sounds: e.target.checked })} />Questions with a tune</label>
-                <button type="button" className="choice" onClick={() => setPage('subjects')}><span><b>Regular questions about</b><small>{names(settings.subjects.map(subjectName), 'Any subject')}</small></span></button>
               </div>
             </>
           )}
-          {page === 'subjects' && (
+          {page === 'kinds' && (
             <>
-              <h2>Regular questions about</h2>
-              <p>Choose none for any subject.</p>
+              <h2>Kinds and subjects</h2>
+              <label className="check"><input type="checkbox" checked={settings.pictures} onChange={(e) => set({ pictures: e.target.checked })} />Picture questions</label>
+              <label className="check"><input type="checkbox" checked={settings.sounds} onChange={(e) => set({ sounds: e.target.checked })} />Questions with a tune</label>
+              <p>Subjects for the regular questions. Choose none for any.</p>
               <div className="fill"><div className="picks">{SUBJECTS.map((s) => <button key={s.id} type="button" className="pick" aria-pressed={settings.subjects.includes(s.id)} onClick={() => set({ subjects: toggle(settings.subjects, s.id) })}>{s.name}</button>)}</div></div>
             </>
           )}
-          <div className="dock"><button className="btn primary" type="button" onClick={() => setPage(page === 'subjects' ? 'rules' : 'start')}>Done</button><p role="status">{count}</p></div>
+          <div className="dock"><button className="btn primary" type="button" onClick={() => setPage(page === 'kinds' ? 'questions' : 'start')}>Done</button><p role="status">{count}</p></div>
         </div>
       </>
     );
