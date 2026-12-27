@@ -9,6 +9,8 @@ export interface GameSettings {
   mix: Record<string, number>;
   /** Subjects for the regular questions. Empty means any. */
   subjects: string[];
+  /** Decades and genres for Name That Tune. Empty means any. */
+  songs: string[];
   /** Empty means every level. */
   levels: number[];
   pictures: boolean;
@@ -25,7 +27,7 @@ export const REGULAR = 'regular';
 export const CLOSEST = 'closest';
 /** The most sources one game can mix: each gets at least one row of the board. */
 export const MAX_SOURCES = MAX_ROWS;
-export const DEFAULT_SETTINGS: GameSettings = { mix: {}, subjects: [], levels: [], pictures: true, sounds: true, losePoints: false, answerSeconds: 5, hostName: '' };
+export const DEFAULT_SETTINGS: GameSettings = { mix: {}, subjects: [], songs: [], levels: [], pictures: true, sounds: true, losePoints: false, answerSeconds: 5, hostName: '' };
 
 /** A question from the shared bank or a deck, as a game uses it. */
 export function cardQuestion(c: Pick<Card, 'id' | 'question' | 'answer' | 'note' | 'alternatives' | 'difficulty' | 'source'>, row: string, picture: string | null): Question {
@@ -58,7 +60,7 @@ function shuffle<T>(list: T[], random: () => number): T[] {
 /** A source of questions. `title` names the row that gathers its smaller subjects. */
 export interface Source { title: string; questions: Question[]; count: number }
 
-/** Takes `count` questions in at most `rows` rows, going round the rows and levels in turn. */
+/** Takes `count` questions in at most `rows` rows, going round the rows and levels in turn. Each row starts a level above the one before, so that a short round has every level too. */
 function take({ title, questions, count }: Source, rows: number, random: () => number): Question[] {
   const byRow = new Map<string, Question[]>();
   for (const q of shuffle(questions, random)) byRow.set(q.row, [...(byRow.get(q.row) ?? []), q]);
@@ -74,9 +76,9 @@ function take({ title, questions, count }: Source, rows: number, random: () => n
   const board = names.slice(0, rows).map((name) => byRow.get(name)!);
   const out: Question[] = [];
   for (let turn = 0; out.length < count && board.some((left) => left.length); turn++) {
-    for (const left of board) {
+    for (const [i, left] of board.entries()) {
       if (!left.length || out.length >= count) continue;
-      const wanted = left.findIndex((q) => q.level === (turn % 3) + 1);
+      const wanted = left.findIndex((q) => q.level === ((turn + i) % 3) + 1);
       out.push(...left.splice(Math.max(wanted, 0), 1));
     }
   }

@@ -26,3 +26,18 @@ export function hear(typed: string, q: Pick<Question, 'text' | 'answer' | 'also'
   });
   return close ? 'close' : 'wrong';
 }
+
+/** Whether a name was said, by itself or among other words. A small typo still counts. */
+function named(typed: string, names: string[]): Heard {
+  const said = normalize(typed).split(' ');
+  const found = names.map(normalize).some((name) => {
+    const n = name.split(' ').length;
+    return said.some((_, i) => [n - 1, n, n + 1].some((length) => length > 0 && alike(said.slice(i, i + length).join(' '), name)));
+  });
+  return found ? 'right' : names.map((answer) => hear(typed, { text: '', answer, also: [] })).find((h) => h !== 'wrong') ?? 'wrong';
+}
+
+/** The same check for a tune, where the song and the artist each count. Any one of several artists will do. */
+export function hearTune(typed: string, title: string, artist: string): { song: Heard; artist: Heard } {
+  return { song: named(typed, [title, title.replace(/\s*\(.*?\)/g, '')]), artist: named(typed, [artist, ...artist.split(' and ')]) };
+}
