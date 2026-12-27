@@ -29,7 +29,8 @@ export function fitOf(w: Window_, tallest: number): Fit {
   // Zoomed in by hand, the page stays as it is and is looked at in parts.
   const view = w.view && w.view.width > w.innerWidth * 0.95 ? w.view : { height: w.innerHeight, offsetTop: 0 };
   const height = Math.round(view.height / zoom);
-  const keys = w.touch && view.height < tallest * 0.78;
+  // Test copy only: ?packs&keys draws the layout for an open keyboard.
+  const keys = (w.touch && view.height < tallest * 0.78) || (typeof location !== 'undefined' && location.search.includes('keys'));
   return { zoom, height, top: Math.round(view.offsetTop / zoom), keys, snug: !keys && height < 640, wide: !keys && height < 500 && w.innerWidth / zoom > height * 1.2 };
 }
 
