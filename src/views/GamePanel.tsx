@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { QuestionWords } from '../components/Question';
 import { pointsFor, wordFor, type View } from '../lib/game';
 import { games, type Seat } from '../lib/gameServer';
+import { useRoom } from './GameFrame';
 import { Guesses, GuessEntry, type Sent } from './GameGuess';
 
 const EARLY_MS = 500;
@@ -45,10 +46,11 @@ function Picture({ seat, picture, alt }: { seat: Seat; picture: string; alt: str
   return src ? <img className="gamepicture" src={src} alt={alt} /> : null;
 }
 
-export function Scores({ view, me, children }: { view: View; me: string | null; children?: (id: string) => ReactNode }) {
+/** Everyone, best first, in two columns when there are many. `children` adds a button or two for each. */
+export function PlayerList({ view, me, children }: { view: View; me: string | null; children?: (id: string) => ReactNode }) {
   const ranked = [...view.players].sort((a, b) => b.score - a.score);
   return (
-    <ol className="board" aria-label="Scores">
+    <ol className={`board${children ? ' does-more' : ranked.length > 3 ? ' two' : ''}${view.phase === 'ask' ? ' asking' : ''}`} aria-label="Scores">
       {ranked.map((p) => (
         <li key={p.id}>
           <span className="rank">{ranked.findIndex((o) => o.score === p.score) + 1}</span>
@@ -61,6 +63,18 @@ export function Scores({ view, me, children }: { view: View; me: string | null; 
       ))}
     </ol>
   );
+}
+
+/** The players under a game's screen, left out where there is no room for them: the question and the buttons come first. */
+export function Scores({ view, me, extra = 0 }: { view: View; me: string | null; extra?: number }) {
+  const { height, keys, wide } = useRoom();
+  const n = view.players.length;
+  const list = (n > 3 ? Math.ceil(n / 2) : n) * 34;
+  const rows = view.board.filter((r) => r.left.some(Boolean)).length;
+  const choosing = view.phase === 'pick' && view.asked < view.total && (view.picker === me || extra > 0);
+  // What the rest of the screen takes at least.
+  const rest = view.phase === 'ask' ? 470 + extra : view.phase === 'judge' ? 9999 : choosing ? 250 + rows * 46 : 0;
+  return n > 0 && !keys && !wide && height >= rest + list ? <PlayerList view={view} me={me} /> : null;
 }
 
 /** "You and Bob": whoever holds the phone comes first. */
@@ -114,6 +128,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPi
   const mine = got.some((p) => p.id === me);
   /** While the question is open, whoever missed it last. */
   const missed = view.phase === 'ask' ? Object.keys(view.marks).at(-1) ?? null : null;
+  const rows = view.board.filter((r) => r.left.some(Boolean));
   const gotNames = together(got.map((p) => p.id), me, nameOf);
   const seconds = view.dueAt === null ? null : Math.max(0, Math.ceil((view.dueAt - now) / 1000));
 
@@ -125,8 +140,6 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPi
   }
   const early = now - offset < lockedUntil;
 
-  // A new question or the board is read from the top, wherever the last one was scrolled to.
-  useEffect(() => { window.scrollTo(0, 0); }, [view.phase, view.asked, ending]);
   useEffect(() => { if (ending && mine) navigator.vibrate?.([40, 70, 140]); }, [ending, mine]);
 
   const buzzer = () => {
@@ -155,19 +168,19 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPi
   };
 
   return (
-    <section className={`qcard game${(view.phase === 'ask' && me && view.up === me) || (ending && mine) ? ' mine' : ''}`} style={inColor(view, me)} aria-live="polite">
+    <section className={`game in-${view.phase}${ending ? ' ending' : ''}${(view.phase === 'ask' && me && view.up === me) || (ending && mine) ? ' mine' : ''}`} style={inColor(view, me)} aria-live="polite">
       <i className="spill" />
       {view.phase === 'lobby' && <p className="question">{me ? `You are in, ${view.players.find((p) => p.id === me)?.name}. The game starts soon.` : 'Waiting for everyone to join.'}</p>}
 
       {ending && <Outcome key={view.boardAt} view={view} me={me} nameOf={nameOf} onSkip={onSkip} />}
-      {!ending && q && view.phase !== 'lobby' && view.phase !== 'over' && (
-        <>
+      {!ending && q && (view.phase === 'ask' || view.phase === 'judge') && (
+        <div key={view.asked} className="ask">
           <div className="chiprow"><span className="chip">{q.row}</span><span className="chip plain">{pointsFor(q.level)}</span><span className="count">{view.asked} / {view.total}</span></div>
           {!shown && <p className="question">{q.picture ? 'Get ready: a picture' : q.sound ? 'Get ready to listen' : q.unit ? 'Get ready to guess a number' : 'Get ready'}</p>}
           {/* Loaded while everyone waits, so it is there when the question opens. */}
           {q.picture && <div hidden={!shown}><Picture key={view.asked} seat={seat} picture={q.picture} alt={q.pictureAlt} /></div>}
           {shown && <p className={`question${q.text.length > 90 ? ' long' : ''}`}><QuestionWords text={q.text} /></p>}
-        </>
+        </div>
       )}
       {view.phase === 'ask' && (!q?.unit ? buzzer() : me && open && <GuessEntry key={view.turn} unit={q.unit} points={pointsFor(q.level)} sent={guess} onGuess={onGuess} />)}
       {!ending && view.answer && view.phase !== 'over' && (
@@ -182,15 +195,19 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPi
       )}
 
       {!ending && view.phase === 'pick' && view.asked < view.total && (
-        <div className="stack tight">
+        <>
           <p className="verdict">{view.picker === me ? 'Your turn to choose' : `${nameOf(view.picker)} chooses`}</p>
-          {(view.picker === me || mayPick) && view.board.filter((r) => r.left.some(Boolean)).map((r) => (
-            <div key={r.row} className="pickrow">
-              <span>{r.row}</span>
-              {r.left.map((n, i) => <button key={i} type="button" className="btn" disabled={!n} aria-label={`${r.row} for ${pointsFor(i + 1)}`} onClick={() => onPick(r.row, i + 1)}>{pointsFor(i + 1)}</button>)}
+          {(view.picker === me || mayPick) && (
+            <div className="pickrows" style={{ '--n': rows.length } as CSSProperties}>
+              {rows.map((r) => (
+                <div key={r.row} className="pickrow">
+                  <span>{r.row}</span>
+                  {r.left.map((n, i) => <button key={i} type="button" className="btn" disabled={!n} aria-label={`${r.row} for ${pointsFor(i + 1)}`} onClick={() => onPick(r.row, i + 1)}>{pointsFor(i + 1)}</button>)}
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          )}
+        </>
       )}
       {!ending && view.phase === 'pick' && view.asked === view.total && <p className="verdict">That was the last question</p>}
       {view.phase === 'over' && <p className="question">{won.length === 1 ? `${nameOf(won[0].id)} ${won[0].id === me ? 'win' : 'wins'}!` : won.length ? 'It’s a tie!' : 'The game is over.'}</p>}

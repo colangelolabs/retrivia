@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { guestRoom, type GuestRoom, type GuestState } from '../lib/gameRoom';
 import { cleanCode, games, type Seat } from '../lib/gameServer';
+import { oneTap } from '../lib/phone';
+import { Bar, FrontBar } from './GameFrame';
 import GamePanel, { Scores, useScreenOn } from './GamePanel';
 
 const SEAT_KEY = `retrivia.game.seat${window.name}`;
@@ -29,15 +31,32 @@ export default function GameJoin({ code: given }: { code: string }) {
 
   if (saved) return <Playing key={saved.seat.seat} saved={saved} onLeave={leave} />;
   return (
-    <form className="panel sheet" onSubmit={submit}>
-      <h2>Join a game</h2>
-      <label htmlFor="join-code">Code<input type="text" id="join-code" required autoComplete="off" autoCapitalize="characters" maxLength={16} value={code} onChange={(e) => setCode(e.target.value)} /></label>
-      <label htmlFor="join-name">Your name<input type="text" id="join-name" required autoComplete="nickname" maxLength={16} value={name} onChange={(e) => setName(e.target.value)} /></label>
-      <div className="row"><button className="btn primary" type="submit" disabled={busy || !cleanCode(code) || !name.trim()}>Join</button></div>
-      {problem && <p className="msg err" role="alert">{problem}</p>}
-      <p>On a TV or laptop that everyone can see, open <a href="/tv">the TV screen</a> instead.</p>
-    </form>
+    <>
+      <FrontBar />
+      <form className="screen" onSubmit={submit}>
+        <div className="fill">
+          <h2>Join a game</h2>
+          <label htmlFor="join-code">Code<input type="text" id="join-code" required autoComplete="off" autoCapitalize="characters" maxLength={16} value={code} onChange={(e) => setCode(e.target.value)} /></label>
+          <label htmlFor="join-name">Your name<input type="text" id="join-name" required autoComplete="nickname" maxLength={16} value={name} onChange={(e) => setName(e.target.value)} /></label>
+          {problem && <p className="msg err" role="alert">{problem}</p>}
+          <p className="aside">On a TV or laptop that everyone can see, open <a href="/tv">the TV screen</a> instead.</p>
+        </div>
+        <div className="dock"><button className="btn primary" type="submit" disabled={busy || !cleanCode(code) || !name.trim()}>Join</button></div>
+      </form>
+    </>
   );
+}
+
+/** Asks once more, because it sits where a thumb may land. */
+function LeaveButton({ onLeave }: { onLeave: () => void }) {
+  const [sure, setSure] = useState(false);
+  const [once] = useState(() => oneTap());
+  useEffect(() => {
+    if (!sure) return;
+    const t = window.setTimeout(() => setSure(false), 4000);
+    return () => window.clearTimeout(t);
+  }, [sure]);
+  return <button className="barbtn" type="button" onClick={() => once(() => (sure ? onLeave() : setSure(true)))}>{sure ? 'Tap again to leave' : 'Leave'}</button>;
 }
 
 function Playing({ saved, onLeave }: { saved: Saved; onLeave: (why: string) => void }) {
@@ -61,15 +80,17 @@ function Playing({ saved, onLeave }: { saved: Saved; onLeave: (why: string) => v
   const guess = sent ? { value: sent.value, arrived: known === sent.n } : known === undefined ? null : { value: null, arrived: true };
   const inGame = view?.players.some((p) => p.id === seat.player);
   return (
-    <main className="stack">
-      {(!state?.live || !view || !inGame) && <p className="notice" role="status">{view && !inGame ? 'Letting you in…' : 'Waiting for the game master’s phone. Is its screen on?'}</p>}
-      {view && inGame && (
-        <>
-          <GamePanel view={view} me={seat.player} seat={seat} offset={state.offset} tapped={state.tapped === view.turn} guess={guess} mayPick={false} onTap={(at) => room.current?.tap(at)} onGuess={(value) => room.current?.guess(value)} onPick={(row, level) => room.current?.pick(row, level)} />
-          <section className="panel"><Scores view={view} me={seat.player} /></section>
-        </>
-      )}
-      <button className="link" type="button" onClick={() => onLeave('')}>Leave this game</button>
-    </main>
+    <>
+      <Bar><LeaveButton onLeave={() => onLeave('')} /></Bar>
+      <main className="screen">
+        {(!state?.live || !view || !inGame) && <p className="notice" role="status">{view && !inGame ? 'Letting you in…' : 'Waiting for the game master’s phone. Is its screen on?'}</p>}
+        {view && inGame && (
+          <>
+            <GamePanel view={view} me={seat.player} seat={seat} offset={state.offset} tapped={state.tapped === view.turn} guess={guess} mayPick={false} onTap={(at) => room.current?.tap(at)} onGuess={(value) => room.current?.guess(value)} onPick={(row, level) => room.current?.pick(row, level)} />
+            <Scores view={view} me={seat.player} />
+          </>
+        )}
+      </main>
+    </>
   );
 }
