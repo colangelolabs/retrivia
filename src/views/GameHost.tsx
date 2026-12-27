@@ -332,7 +332,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
               <Verdict key={view.turn} question={state.game.question} name={view.up === me ? null : nameOf(view.up)} once={once} onMark={(mark) => act((g, now) => (mark === 'wrong' ? endGo(g, now, view.players.filter((p) => view.buzzers[p.id] === 'away').map((p) => p.id)) : judge(reveal(g, now), mark, now)))} onReveal={() => act(reveal)} />
             ) : clip ? (
               <div className="row tight">
-                <button className={`btn${heardSong ? '' : ' primary'}`} type="button" onClick={() => once(() => setSong({ turn: view.turn, times: heardSong + 1 }))}>{heardSong ? 'Play it again' : 'Play the song'}</button>
+                <button className={`btn${heardSong ? '' : ' primary'}`} type="button" onClick={() => once(() => setSong({ turn: view.turn, times: heardSong + 1 }))}>{heardSong ? 'Play again' : 'Play song'}</button>
                 <button className="btn" type="button" onClick={() => press(reveal)}>Show answer</button>
                 <button className="btn quiet" type="button" onClick={() => press(drop)}>Skip song</button>
               </div>

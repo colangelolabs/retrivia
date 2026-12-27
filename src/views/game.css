@@ -75,7 +75,7 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .playing .heard.wrong { color: var(--again); }
 /* Four buttons on one line. */
 .playing .gmbar .tight { gap: 6px; }
-.playing .gmbar .tight .btn { padding: 12px 6px; font-size: 15px; letter-spacing: -0.02em; }
+.playing .gmbar .tight .btn { padding: 12px 6px; font-size: min(15px, 4.1vw / var(--z)); letter-spacing: -0.02em; }
 /* YouTube asks for at least 200 by 200 pixels, with nothing over it. The buzzer is kept well below it, for a host who plays without looking. */
 .tune { height: 210px; display: grid; place-items: center; color: var(--muted); text-align: center; }
 .tune iframe { display: block; width: min(100%, 374px); height: 100%; border: 0; background: #000; }
@@ -83,7 +83,9 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .playing .tune ~ .game > .buzzer { min-height: 130px; }
 .playing.snug .tune ~ .game > .buzzer { min-height: 104px; }
 .snug .tune ~ .game .push { --d: min(76cqw, 100cqh - 30px, 330px); }
-.snug .tune ~ .game .chiprow, .snug .tune ~ .game .line small { display: none; }
+/* The question is the same for every song. */
+.snug .tune ~ .game .ask, .snug .tune ~ .game .line small { display: none; }
+.snug .tune ~ .gmbar { padding: 10px; }
 .wide .screen:has(.tune) { display: grid; grid-template: minmax(0, 1fr) auto / 1fr 1fr; gap: 8px 12px; }
 .wide .screen:has(.tune) > :is(.gmbar, .notice) { grid-column: 1 / -1; }
 .playing.wide .tune ~ .game.in-ask { flex-direction: column; }
