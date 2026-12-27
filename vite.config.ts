@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
+import { quizPages } from './scripts/quizPages.ts';
 import { buildEnvProblem } from './src/lib/buildEnv.ts';
 
 // tv.html is the TV screen of a hosted game, a page of its own.
@@ -10,5 +11,5 @@ export default defineConfig(({ command, mode }) => {
     const problem = buildEnvProblem(loadEnv(mode, '.'));
     if (problem) throw new Error(problem);
   }
-  return { plugins: [react()], build: { assetsInlineLimit: 0, rolldownOptions: { input: ['index.html', 'tv.html'] } } };
+  return { plugins: [react(), quizPages()], build: { assetsInlineLimit: 0, rolldownOptions: { input: ['index.html', 'tv.html'] } } };
 });
