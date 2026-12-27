@@ -276,6 +276,11 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .playing .board li { min-width: 0; min-height: 34px; padding: 4px 0; gap: 9px; }
 .board.two .name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .board.two:not(.asking) .state, .board.two.asking .n { display: none; }
+/* Before the start there are no points yet, so many players fit as names only: three across on a phone, six on one held sideways. */
+.playing .board.names { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); column-gap: 10px; }
+.playing .board.names li { gap: 6px; }
+.playing .board.names .name { font-size: 15px; }
+.playing .board.names .n { display: none; }
 .people { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .people button { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 44px; padding: 4px 12px; border: 2px solid transparent; border-radius: 14px; background: #1f1d24; color: var(--ink); font: inherit; font-size: 16px; font-weight: 700; text-align: left; }
 .people button[aria-pressed="true"] { border-color: var(--ink); }

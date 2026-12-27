@@ -83,7 +83,7 @@ export function PlayerList({ view, me }: { view: View; me: string | null }) {
   const ranked = [...view.players].sort((a, b) => b.score - a.score);
   const two = ranked.length > 3;
   return (
-    <ol className={`board${two ? ' two' : ''}${view.phase === 'ask' ? ' asking' : ''}`} aria-label="Scores">
+    <ol className={`board${two ? ' two' : ''}${view.phase === 'ask' ? ' asking' : ''}${view.phase === 'lobby' && ranked.length > 6 ? ' names' : ''}`} aria-label="Scores">
       {ranked.map((p) => (
         <li key={p.id}>
           <span className="rank">{ranked.findIndex((o) => o.score === p.score) + 1}</span>
