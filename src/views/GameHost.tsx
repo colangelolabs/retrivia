@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { correct, endGo, finish, GAME_NAME, guess, join, judge, newGame, pick, playOn, playSound, reveal, skip, start, tap, toBoard, type Game, type Question, type View } from '../lib/game';
+import { correct, endGo, finish, GAME_NAME, guess, hush, join, judge, newGame, pick, playOn, playSound, reveal, skip, start, tap, toBoard, type Game, type Question, type View } from '../lib/game';
 import { hostRoom, type HostRoom, type HostState } from '../lib/gameRoom';
 import { games, type Seat } from '../lib/gameServer';
 import type { GameSettings } from '../lib/gameSetup';
@@ -165,7 +165,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   }
 
   if (setup) {
-    return <GameSetup again used={used} report={report} onBack={() => setSetup(false)} onReady={async (_, settings, questions) => { act((g) => newGame(GAME_NAME, questions, rulesOf(settings), g.players, g.turn)); setSetup(false); }} />;
+    return <GameSetup again used={used} report={report} onBack={() => setSetup(false)} onReady={async (_, settings, questions) => { act((g) => hush(newGame(GAME_NAME, questions, rulesOf(settings), g.players, g.turn), g.quiet)); setSetup(false); }} />;
   }
 
   const guessing = !!view.question?.unit;
@@ -222,6 +222,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
               </form>
             )}
             <label className="check"><input type="checkbox" checked={locked} onChange={(e) => lock(e.target.checked)} />Lock the game to new players</label>
+            <label className="check"><input type="checkbox" checked={!view.quiet} onChange={(e) => act((g) => hush(g, !e.target.checked))} />Sounds on the TV</label>
             <div className="row">
               {!ending && <button className="btn quiet" type="button" onClick={() => once(() => void share())}>Share the link</button>}
               {view.phase === 'pick' && !done && !ending && <button className="btn quiet" type="button" onClick={() => press(finish)}>Finish with the scores now</button>}

@@ -20,12 +20,15 @@
   var stage = null; // what stays on the page through a game: { page, main, list, flood, cards, states, up }
   var early = null; // the next question's emojis, kept so that they are loaded when it opens
   var audio = null, playing = null, sounds = {}, pictures = {}, played = '';
+  var effects = {}, mixer = null; // the game's own sounds, made by tv-sounds.js, and what they go through
+  var was = null; // what the screen has already made a sound or a movement for
+  var opened = null; // where on the board the tile was that has just been chosen
 
   function meta(name) { var m = document.querySelector('meta[name="' + name + '"]'); return m ? m.getAttribute('content') || '' : ''; }
   function now() { return new Date().getTime(); }
   function hostNow() { return now() + offset; }
   function save() { try { localStorage.setItem(SAVED, JSON.stringify(seat)); } catch (e) { /* only a reload is affected */ } }
-  function forget() { seat = null; view = null; newest = 0; live = false; if (line) line.close(); line = null; try { localStorage.removeItem(SAVED); } catch (e) { /* same */ } }
+  function forget() { seat = null; view = null; was = null; newest = 0; live = false; if (line) line.close(); line = null; try { localStorage.removeItem(SAVED); } catch (e) { /* same */ } }
 
   // Building the page. Text is always set as text, never as HTML.
   function el(tag, cls, text) {
@@ -185,6 +188,39 @@
     if (!Ctx) return;
     if (!audio) audio = new Ctx();
     if (audio.state === 'suspended' && audio.resume) audio.resume();
+    if (!mixer) prepare();
+  }
+  /** Makes the game's own sounds ahead of time, a few at a time, so that a slow TV does not stop for them. */
+  function prepare() {
+    try {
+      // Holds the level down when several players buzz together.
+      mixer = audio.createDynamicsCompressor ? audio.createDynamicsCompressor() : audio.createGain();
+      mixer.connect(audio.destination);
+    } catch (e) { mixer = null; return; }
+    var list = [['pick'], ['right'], ['wrong'], ['time'], ['win']];
+    for (var i = 0; i < COLORS; i++) list.push(['buzz', i]);
+    (function next() { if (list.length) { effect.apply(null, list.shift()); setTimeout(next, 30); } })();
+  }
+  function effect(name, n) {
+    var key = name + (n || '');
+    if (!effects[key]) {
+      try {
+        var samples = window.tvSound(name, n, audio.sampleRate);
+        effects[key] = audio.createBuffer(1, samples.length, audio.sampleRate);
+        effects[key].getChannelData(0).set(samples);
+      } catch (e) { return null; }
+    }
+    return effects[key];
+  }
+  /** One of the game's own sounds. The game never needs it: a TV that cannot play it carries on. */
+  function sfx(name, n) {
+    if (!soundReady() || !mixer) return;
+    try {
+      var source = audio.createBufferSource();
+      source.buffer = effect(name, n);
+      source.connect(mixer);
+      source.start(0);
+    } catch (e) { /* silence */ }
   }
   function soundReady() { return !!audio && audio.state !== 'suspended'; }
   function loadSound(ref, done) {
@@ -208,7 +244,7 @@
       playing = audio.createBufferSource();
       playing.buffer = decoded;
       playing.connect(audio.destination);
-      playing.onended = function () { if (this === playing) say(''); };
+      playing.onended = function () { if (this === playing) { playing = null; say(''); } };
       playing.start(0);
       if (after) after(null);
     });
@@ -258,6 +294,63 @@
     if (!why.textContent) document.querySelector('.other').focus();
     why.textContent = text;
   }
+  /** Where a question's tile is on the board that is still on the screen, or null. */
+  function cellOf(q) {
+    var rows = document.querySelectorAll('.main td');
+    for (var i = 0; i < view.board.length; i++) if (view.board[i].row === q.row && rows[i * 3 + q.level - 1]) return rows[i * 3 + q.level - 1].getBoundingClientRect();
+    return null;
+  }
+  /** The tile that was chosen: it comes forward from its place on the board and turns over to show what it is. */
+  function tile(q, line) {
+    var t = add(el('div', 'tile'), el('div', 'front', q.level * 100), add(el('div', 'back'), el('p', 'name' + (q.row.length > 18 ? ' long' : ''), q.row), el('p', 'tag', line)));
+    return t;
+  }
+  /** Starts the tile where it was on the board. Only once: a page drawn again finds it open. */
+  function openTile() {
+    var t = document.querySelector('.tile'), from = opened;
+    opened = null;
+    if (!t || !from) return;
+    var to = t.getBoundingClientRect();
+    if (!to.width) return;
+    t.style.webkitTransform = t.style.transform = 'translate(' + (from.left + from.width / 2 - to.left - to.width / 2) + 'px,' + (from.top + from.height / 2 - to.top - to.height / 2) + 'px) scale(' + from.height / to.height + ')';
+    t.className = 'tile shut';
+    t.offsetWidth; // the browser has to see where it starts
+    t.className = 'tile turns';
+    t.style.webkitTransform = t.style.transform = '';
+  }
+  var still = !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /** Counts a score up or down to where it is now. */
+  function count(e, to) {
+    var from = e.shown;
+    if (from === to) return;
+    e.shown = to;
+    clearInterval(e.counting);
+    if (from === undefined || still) { e.textContent = to; return; }
+    var at = now();
+    e.counting = setInterval(function () {
+      var part = Math.min(1, (now() - at) / 700);
+      e.textContent = part < 1 ? Math.round((from + (to - from) * (1 - Math.pow(1 - part, 3))) / 10) * 10 : to;
+      if (part === 1) clearInterval(e.counting);
+    }, 50);
+    // Again, for a score that moves twice in a row.
+    e.className = '';
+    e.offsetWidth;
+    e.className = 'moved';
+  }
+  /** Sparks in every player's color for the winner. */
+  function burst() {
+    if (still) return null;
+    var box = el('div', 'burst');
+    for (var n = 0; n < 36; n++) add(box, add(el('span', 'k' + n % COLORS), el('i', 'cap')));
+    setTimeout(function () {
+      for (var i = 0; i < box.children.length; i++) {
+        var a = i * 2.4, far = 16 + i * 7 % 30, e = box.children[i];
+        e.style.webkitTransform = e.style.transform = 'translate(' + Math.cos(a) * far * 1.25 + 'vw,' + (Math.sin(a) * far * 0.62 + 4) + 'vw) rotate(' + i * 67 + 'deg)';
+        e.style.opacity = 0;
+      }
+    }, 250);
+    return box;
+  }
   function soundButton() { return soundReady() ? null : button('Press OK to turn sound on', 'go sound', function () { unlock(); this.parentNode.removeChild(this); drawn = ''; draw(); }); }
 
   function nameOf(id) { for (var i = 0; i < view.players.length; i++) if (view.players[i].id === id) return view.players[i].name; return ''; }
@@ -297,7 +390,7 @@
       kept[p.id] = card;
       if (card.className !== cls) card.className = cls;
       var text = card.lastChild.children;
-      text[0].textContent = p.name; text[1].textContent = p.score; text[2].textContent = word(state) || (p.id === picker ? 'Choosing' : '');
+      text[0].textContent = p.name; count(text[1], p.score); text[2].textContent = word(state) || (p.id === picker ? 'Choosing' : '');
       if (stage.list.children[i] !== card) stage.list.insertBefore(card, stage.list.children[i] || null);
     });
     while (stage.list.children.length > view.players.length) stage.list.removeChild(stage.list.lastChild);
@@ -324,6 +417,7 @@
     f.style.top = lamp.top + lamp.height / 2 + 'px';
     f.offsetWidth; // the browser has to see where it starts
     f.className += ' on';
+    if (view.phase === 'ask') { stage.page.className = 'page'; stage.page.offsetWidth; stage.page.className = 'page jolt'; }
   }
   /** A name whose letters come up one after another. Scripts that join their letters stay whole. */
   function bigName(name) {
@@ -437,9 +531,34 @@
     m.style.marginBottom = room - need + 'px';
   }
 
+  /** The sounds of what has just happened. The game master's phone can turn them off, and a question's own sound has the TV to itself. */
+  function cues() {
+    var v = view, before = was, misses = 0, buzzed = Object.create(null), id;
+    for (id in v.marks) if (v.marks[id] === 'wrong') misses++;
+    var out = v.phase === 'ask' && v.up && v.dueAt && hostNow() >= v.dueAt ? v.dueAt : 0;
+    was = { asked: v.asked, phase: v.phase, misses: misses, boardAt: v.boardAt, out: out, buzzed: buzzed };
+    // A TV that has just come in has missed nothing.
+    if (!before) before = was;
+    var quiet = v.quiet || (playing && !v.up);
+    v.players.forEach(function (p, i) {
+      var pressed = v.phase === 'ask' && !v.question.unit && (v.buzzers[p.id] === 'buzzed' || v.buzzers[p.id] === 'first'), done = before === was || before.buzzed[p.id] === v.turn;
+      if (pressed && !done && !quiet) sfx('buzz', i % COLORS);
+      // One that waits for a question's tune to stop is made then.
+      if (done ? pressed || before.buzzed[p.id] : pressed && !quiet) buzzed[p.id] = v.turn;
+    });
+    if (v.phase === 'ask' && v.asked !== before.asked) opened = cellOf(v.question);
+    if (v.quiet) return;
+    if (v.phase === 'over') { if (before.phase !== 'over') sfx('win'); }
+    else if (v.phase === 'ask' && v.asked !== before.asked) sfx('pick');
+    else if (v.boardAt !== before.boardAt && ending()) sfx(gotIt().length ? 'right' : 'wrong');
+    else if (v.phase === 'ask' && misses > before.misses) sfx('wrong');
+    else if (out && out !== before.out) sfx('time');
+  }
+
   /** Draws the page again when something on it has changed. */
   function draw() {
     if (!view) return;
+    cues();
     var v = view, waiting = v.phase === 'ask' && hostNow() < v.showAt, missed = Object.keys(v.marks).pop();
     if (!stage) setStage();
     var state = JSON.stringify([v.phase, v.players, v.picker, v.board, v.asked, v.up, v.marks, waiting, ending(), v.answer && 1, live, v.question && v.question.unit && [Object.keys(v.guessed).length, online()]]);
@@ -456,7 +575,7 @@
         if (v.asked === v.total) add(main, el('p', 'big', 'That was the last question.'));
         else add(main, el('p', 'big', (got ? got.name + (!v.question.unit ? ' got it, and' : gotIt().length > 1 ? ' tied, and' : ' was closest, and') : nameOf(v.picker)) + (got ? ' chooses next' : ' chooses')), board());
       } else if (v.phase === 'ask' && waiting) {
-        add(main, el('p', 'tag', v.question.row + ' · ' + v.question.level * 100), el('p', 'big', v.question.picture ? 'Get ready: a picture' : v.question.sound ? 'Get ready to listen' : v.question.unit ? 'Get ready to guess a number' : 'Get ready'));
+        add(main, tile(v.question, v.question.picture ? 'Get ready: a picture' : v.question.sound ? 'Get ready to listen' : v.question.unit ? 'Get ready to guess a number' : 'Get ready'));
         // Fetched while everyone waits, so it is there when the question opens.
         if (v.question.sound && audio) loadSound(v.question.sound, function () {});
         if (v.question.picture) loadPicture(v.question.picture, function (address) { new Image().src = address; });
@@ -473,8 +592,16 @@
       } else {
         var ol = el('ol', 'final'), order = ranked(), won = winner();
         order.forEach(function (p, i) { if (p.id !== won) add(ol, el('li', '', placeOf(order, i) + '. ' + p.name + ' ' + p.score)); });
-        add(main, el('p', 'big', 'Final scores'), order[0] ? bigName(won ? order[0].name : 'It’s a tie') : null, won ? el('p', 'big', order[0].score) : null, ol);
+        add(main, el('p', 'big', 'Final scores'), order[0] ? bigName(won ? order[0].name : 'It’s a tie') : null, won ? el('p', 'big') : null, ol);
+        if (won) {
+          var points = el('b');
+          if (!stage.finished) { points.shown = 0; add(main, burst()); }
+          add(main.children[2], points);
+          count(points, order[0].score);
+        }
       }
+      if (stage.waited && !waiting && v.phase === 'ask') main.className += ' fresh';
+      stage.waited = waiting; stage.finished = v.phase === 'over';
       swap('top', head(live ? v.phase === 'lobby' ? v.title : v.title + ' · question ' + v.asked + ' of ' + v.total + ' · code ' + seat.code : 'Waiting for the game master’s phone…'));
       swap('main', main);
       var sound = document.querySelector('.sound');
@@ -483,6 +610,7 @@
       drawCards(); // the middle gets the room that the cards leave
       drawFlood();
       fit();
+      openTile();
     }
     drawCards();
     var clock = document.querySelector('.clock');
@@ -505,14 +633,14 @@
   function checkScreen() {
     unlock();
     drawn = '';
-    var list = el('ul'), done = {};
+    var list = el('ul', 'checks'), done = {};
     function row(id, text) { done[id] = add(list, el('li', 'muted', '… ' + text)).lastChild; }
     function result(id, good, text) { done[id].className = good ? 'ok' : 'warn'; done[id].textContent = (good ? '✓ ' : '✗ ') + text; }
     row('page', ''); row('server', 'Reaching the game server'); row('live', 'Live connection to the phones'); row('picture', 'Showing a picture'); row('sound', 'Playing a sound');
     var img = el('img', 'picture');
     img.alt = 'The Retrivia logo';
     img.style.maxHeight = '16vh';
-    show(head('TV check'), add(el('div', 'main'), list, img, add(el('div'), button('Play the sound again', '', function () { unlock(); play('/tv-test.wav'); }), button('Done', 'go', function () { stopSound(); joinScreen(); }))));
+    show(head('TV check'), add(el('div', 'main'), list, img, add(el('div'), button('Play the sound again', '', function () { unlock(); play('/tv-test.wav'); }), button('Hear the game’s sounds', '', hearAll), button('Done', 'go', function () { stopSound(); joinScreen(); }))));
     root.querySelector('button.go').focus();
     result('page', true, 'The page works on this browser');
     img.onload = function () { result('picture', true, 'A picture shows below'); };
@@ -534,9 +662,21 @@
     else play('/tv-test.wav', function (err) { result('sound', !err, err || 'You should hear a tune now'); });
   }
 
+  /** Plays each of the game's sounds, with its name. */
+  function hearAll() {
+    unlock(); stopSound();
+    var list = [['Choosing', 'pick'], ['Three players buzz', 'buzz', 0], ['', 'buzz', 4], ['', 'buzz', 7], ['Right', 'right'], ['Missed', 'wrong'], ['Time’s up', 'time'], ['The winner', 'win']];
+    list.forEach(function (x, i) { setTimeout(function () { var r = document.querySelector('.head .muted'); if (!r || !document.querySelector('.checks')) return; if (x[0]) r.textContent = x[0]; sfx(x[1], x[2]); }, i * 1200); });
+  }
+
+  // Any press on the remote will do for the sound, wherever it lands.
+  document.addEventListener('keydown', unlock);
+  document.addEventListener('click', unlock);
   setInterval(function () { draw(); }, 100);
   setInterval(ping, 10000);
   setInterval(function () {
+    var ask = document.querySelector('.sound');
+    if (ask && soundReady()) ask.parentNode.removeChild(ask);
     if (seat && now() - heardAt > STALE) { live = false; heardAt = now(); check(); }
     explain();
   }, 1000);
