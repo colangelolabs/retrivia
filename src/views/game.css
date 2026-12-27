@@ -59,6 +59,14 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 
 .invite { text-align: center; }
 .gamecode { font: 700 56px/1.15 var(--display) !important; letter-spacing: 0.03em; color: var(--ink) !important; overflow-wrap: anywhere; }
+/* A long press takes the whole address or code. */
+.gamecode, .invite b, .playing .screen > p b { -webkit-user-select: text; user-select: all; }
+.copies { display: flex; flex-wrap: wrap; gap: 8px; }
+.copies .barbtn { min-width: 100px; padding: 11px 12px; text-align: center; }
+.copies .barbtn:nth-child(3) { min-width: 0; }
+.invite .copies { justify-content: center; margin: 4px 0 8px; }
+.wide .invite { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 16px; }
+.wide .invite p:not(.gamecode) { flex-basis: 100%; }
 .ask > .pic { flex: 0 1 calc(24vh / var(--z)); min-height: 64px; display: flex; justify-content: center; }
 .ask > .pic[hidden] { display: none; }
 .gamepicture { display: block; width: auto; height: 100%; max-width: 100%; object-fit: contain; border-radius: 10px; }
@@ -73,6 +81,26 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .heard.right { color: var(--good); }
 .playing .heard.close { color: var(--hard); }
 .playing .heard.wrong { color: var(--again); }
+/* Four buttons on one line. */
+.playing .gmbar .tight { gap: 6px; }
+.playing .gmbar .tight .btn { padding: 12px 6px; font-size: min(15px, 4.1vw / var(--z)); letter-spacing: -0.02em; }
+/* YouTube asks for at least 200 by 200 pixels, with nothing over it. The buzzer is kept well below it, for a host who plays without looking. */
+.tune { height: 210px; display: grid; place-items: center; color: var(--muted); text-align: center; }
+.tune iframe { display: block; width: min(100%, 374px); height: 100%; border: 0; background: #000; }
+.snug .tune { height: 200px; }
+.playing .tune ~ .game > .buzzer { min-height: 130px; }
+.playing.snug .tune ~ .game > .buzzer { min-height: 104px; }
+.snug .tune ~ .game .push { --d: min(76cqw, 100cqh - 30px, 330px); }
+/* The question is the same for every song. */
+.snug .tune ~ .game .ask, .snug .tune ~ .game .line small { display: none; }
+.snug .tune ~ .gmbar { padding: 10px; }
+.wide .screen:has(.tune) { display: grid; grid-template: minmax(0, 1fr) auto / 1fr 1fr; gap: 8px 12px; }
+.wide .screen:has(.tune) > :is(.gmbar, .notice) { grid-column: 1 / -1; }
+.wide .screen:has(.tune):has(.lamps) { grid-template-rows: minmax(0, 1fr) auto auto; }
+.wide .screen:has(.lamps) > .tune { grid-row: span 2; }
+.wide .tune ~ .lamps { grid-column: 2; gap: 2px; }
+.wide .tune ~ .lamps li { font-size: 11px; }
+.playing.wide .tune ~ .game.in-ask { flex-direction: column; }
 /* With the keyboard open there is room for the question and what is being typed. */
 .keys .gmbar { gap: 8px; padding: 10px; }
 .playing.keys:has(.guess) .gmbar, .keys .chiprow, .keys .screen:has(.gmbar form) .push, .snug .screen:has(.gmbar .heard) .push, .keys .outcome .badge, .line .left { display: none; }
@@ -111,7 +139,16 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .state { font-size: 14px; color: var(--muted); text-align: right; }
 .state.ready, .state.right { color: var(--good); }
 .state.buzzed, .state.first { color: var(--ink); font-weight: 700; }
+.state.half { color: var(--hard); }
 .state.wrong { color: var(--again); }
+
+/* The same on one line, for up to 16 players: lit can press, ringed has pressed, crossed out has missed, hollow is not connected. */
+.playing .lamps { flex: none; display: flex; justify-content: center; gap: 4px; margin: 0; padding: 3px 0; list-style: none; }
+.lamps li { position: relative; flex: 0 1 40px; min-width: 0; height: 26px; display: grid; place-items: center; overflow: hidden; border-radius: 13px; background: var(--c); box-shadow: inset 0 0 0 1.5px rgba(5, 4, 6, 0.5); color: #140d0b; font-size: 12px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
+.lamps :is(.buzzed, .first) { background: #fff; box-shadow: inset 0 0 0 4px var(--c); }
+.lamps :is(.beaten, .wrong, .idle) { background: #2a2830; color: #a9a5b3; }
+.lamps .wrong::after { content: ""; position: absolute; left: 15%; right: 15%; top: 50%; height: 2px; background: #ff8d80; transform: rotate(-24deg); }
+.lamps .away { background: #0b0a0d; box-shadow: none; border: 1.5px dashed #6f6b7a; color: #a9a5b3; }
 
 /* The buzzer: a lit push button in a metal rim. wait, open, in and out are what it can look like. */
 .game > .buzzer { flex: 1 1 0; min-height: 170px; container-type: size; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; }
@@ -156,7 +193,7 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
   .mine .halo { opacity: 0 !important; }
   .playing:has(.mine) .barbtn { background: rgba(16, 12, 11, 0.14); }
   .mine, .playing:has(.mine) .top { --ink: #140d0b; --muted: #140d0b; color: #140d0b; }
-  .mine ~ .board { --ink: #140d0b; --muted: #140d0b; --good: #140d0b; --again: #140d0b; color: #140d0b; }
+  .mine ~ .board { --ink: #140d0b; --muted: #140d0b; --good: #140d0b; --hard: #140d0b; --again: #140d0b; color: #140d0b; }
 }
 
 /* The question's tile turns over while everyone waits for it to open. */
@@ -227,6 +264,9 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .guesses small { font-size: 14px; opacity: 0.7; }
 .guesses .won { background: var(--good); color: #0b0a0d; }
 
+.own { display: flex; flex-direction: column; gap: 12px; }
+.own .pair { grid-template-columns: 1fr 120px; }
+.own .pair input { min-width: 0; width: 100%; }
 .mixrow { display: grid; grid-template-columns: 1fr 48px 3ch 48px; gap: 8px; align-items: center; }
 .mixrow small { display: block; color: var(--muted); }
 .playing .mixrow .btn { padding: 10px 0; text-align: center; }
@@ -240,6 +280,11 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .playing .board li { min-width: 0; min-height: 34px; padding: 4px 0; gap: 9px; }
 .board.two .name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .board.two:not(.asking) .state, .board.two.asking .n { display: none; }
+/* Before the start there are no points yet, so many players fit as names only: three across on a phone, six on one held sideways. */
+.playing .board.names { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); column-gap: 10px; }
+.playing .board.names li { gap: 6px; }
+.playing .board.names .name { font-size: 15px; }
+.playing .board.names .n { display: none; }
 .people { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .people button { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 44px; padding: 4px 12px; border: 2px solid transparent; border-radius: 14px; background: #1f1d24; color: var(--ink); font: inherit; font-size: 16px; font-weight: 700; text-align: left; }
 .people button[aria-pressed="true"] { border-color: var(--ink); }
@@ -252,13 +297,17 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .wide .in-ask > .ask, .wide .in-ask > .buzzer, .wide .in-ask > .guess { flex: 1 1 0; min-width: 0; min-height: 0; }
 .wide .gmbar { flex-direction: row; align-items: center; padding: 8px; }
 .wide .gmbar > * { flex: 1; }
-.playing.wide .question.long { font-size: 18px; }
+.playing.wide .in-ask .question { font-size: 23px; }
+.wide .game > .pickrows { grid-template-columns: 1fr 1fr; column-gap: 22px; min-height: calc((var(--n) + 1) * 19px); max-height: calc((var(--n) + 1) * 32px); }
+.wide .pickrow { grid-template-columns: 1fr repeat(3, 46px); gap: 6px; }
+.playing.wide .in-ask .question.long { font-size: 18px; }
 .wide .outcome { flex-direction: row; flex-wrap: wrap; }
 
 .snug .outcome .badge { width: 84px; height: 84px; margin-bottom: 8px; }
 .snug .outcome .points { font-size: 60px; }
 .snug .in-judge > .ask { display: none; }
 /* The game master has the most to fit: the question, the buzzer and what someone said. */
+.playing.snug .gmbar .goon { display: none; }
 .snug .screen:has(.gmbar form) .buzzer { min-height: 104px; }
 .snug .screen:has(.gmbar form) .line small { display: none; }
 .snug .screen:has(.gmbar form) .push { --d: min(76cqw, 100cqh - 30px, 330px); }
