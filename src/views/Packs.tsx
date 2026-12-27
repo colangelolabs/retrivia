@@ -40,12 +40,15 @@ function PackItem({ pack, progress, studying, data }: { pack: Pack; progress: Pa
 /** The built-in library's themed decks, with how much of each the player has learned. */
 export default function Packs({ data }: { data: AppData }) {
   const [packs, setPacks] = useState<Pack[] | null>(null);
+  const [deckOf, setDeckOf] = useState(new Map<string, string>());
   const [subject, setSubject] = useState('');
   const cloud = store.mode === 'cloud';
   const { report } = data;
 
-  useEffect(() => { if (cloud) store.packs().then(setPacks).catch(report); }, [cloud, report]);
-  const progress = useMemo(() => packProgress(packs ?? [], Object.values(data.progress)), [packs, data.progress]);
+  useEffect(() => {
+    if (cloud) Promise.all([store.packs(), store.reviewedDecks()]).then(([p, d]) => { setPacks(p); setDeckOf(d); }).catch(report);
+  }, [cloud, report]);
+  const progress = useMemo(() => packProgress(packs ?? [], Object.values(data.progress), deckOf), [packs, data.progress, deckOf]);
 
   if (!cloud) {
     return (

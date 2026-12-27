@@ -20,8 +20,8 @@ export function dayKey(t: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-export function newProgress(card: Pick<Card, 'id' | 'deck_id'>, now: number): Progress {
-  return { card_id: card.id, deck_id: card.deck_id, due: now, interval: 0, ease: 2.5, reps: 0, lapses: 0, last: null, first_seen: now };
+export function newProgress(cardId: string, now: number): Progress {
+  return { card_id: cardId, due: now, interval: 0, ease: 2.5, reps: 0, lapses: 0, last: null, first_seen: now };
 }
 
 /** A simplified SM-2: intervals grow by the card's ease; a miss sends it back to the start. */
