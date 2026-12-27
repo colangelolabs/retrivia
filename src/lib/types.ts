@@ -12,6 +12,9 @@ export interface Deck {
   owner_name: string | null;
 }
 
+/** A themed deck from the built-in library. */
+export interface Pack { id: string; title: string; subject: string; questions: number }
+
 export interface Card {
   id: string;
   deck_id: string;
@@ -104,6 +107,9 @@ export interface Store {
   recordReview(day: string): Promise<void>;
   reviewDays(): Promise<Record<string, number>>;
   publicDecks(search: string): Promise<Deck[]>;
+  packs(): Promise<Pack[]>;
+  /** The deck of every question this user has reviewed, keyed by question id. */
+  reviewedDecks(): Promise<Map<string, string>>;
   subscribe(deckId: string): Promise<void>;
   unsubscribe(deckId: string): Promise<void>;
   reportDeck(deckId: string, reason: string): Promise<void>;

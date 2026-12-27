@@ -94,6 +94,8 @@ export function createLocalStore(): Store {
     },
     async reviewDays() { return read().days; },
     async publicDecks() { return []; },
+    async packs() { return []; },
+    async reviewedDecks() { return new Map(); },
     async subscribe() {},
     async unsubscribe() {},
     async reportDeck() {},
