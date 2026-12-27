@@ -59,6 +59,14 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 
 .invite { text-align: center; }
 .gamecode { font: 700 56px/1.15 var(--display) !important; letter-spacing: 0.03em; color: var(--ink) !important; overflow-wrap: anywhere; }
+/* A long press takes the whole address or code. */
+.gamecode, .invite b, .playing .screen > p b { -webkit-user-select: text; user-select: all; }
+.copies { display: flex; flex-wrap: wrap; gap: 8px; }
+.copies .barbtn { min-width: 100px; padding: 11px 12px; text-align: center; }
+.copies .barbtn:nth-child(3) { min-width: 0; }
+.invite .copies { justify-content: center; margin: 4px 0 8px; }
+.wide .invite { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 16px; }
+.wide .invite p:not(.gamecode) { flex-basis: 100%; }
 .ask > .pic { flex: 0 1 calc(24vh / var(--z)); min-height: 64px; display: flex; justify-content: center; }
 .ask > .pic[hidden] { display: none; }
 .gamepicture { display: block; width: auto; height: 100%; max-width: 100%; object-fit: contain; border-radius: 10px; }
