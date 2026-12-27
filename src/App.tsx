@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Logo } from './Logo';
+import { useFit } from './lib/phone';
 import { buildQueue, streakOf } from './lib/srs';
 import { store } from './lib/store';
 import type { Card, Deck, Progress, User } from './lib/types';
 import Add from './views/Add';
 import Community from './views/Community';
 import Decks from './views/Decks';
+import GameDoor from './views/GameDoor';
+import GameFrame, { FrontBar } from './views/GameFrame';
 import GameHost from './views/GameHost';
 import GameJoin from './views/GameJoin';
 import Play from './views/Play';
@@ -110,21 +113,22 @@ export default function App() {
   const longTerm = cards.filter((c) => (progress[c.id]?.interval ?? 0) >= 30).length;
   const signedOut = store.mode === 'cloud' && loaded && !user;
 
+  const { zoom } = useFit();
+
   if (game) {
     return (
-      <div className="wrap playing">
-        <header className="top"><h1 className="brand"><Logo /></h1><a href="#play">Back to the app</a></header>
+      <GameFrame>
         {error && <p className="notice warn" role="alert">{error}</p>}
-        {!game.hosting ? <GameJoin key={game.code} code={game.code} /> : !loaded ? <p className="empty">Loading…</p> : signedOut ? <SignIn report={report} /> : <GameHost report={report} />}
-      </div>
+        {!game.hosting ? <GameJoin key={game.code} code={game.code} /> : !loaded ? <p className="empty">Loading…</p> : signedOut ? <><FrontBar /><main className="screen fill"><SignIn report={report} /></main></> : <GameHost report={report} />}
+      </GameFrame>
     );
   }
 
   return (
-    <div className="wrap">
+    <div className="wrap" style={{ zoom }}>
       <header className="top">
-        <h1 className="brand">Re<span>trivia</span></h1>
-        {!signedOut && (
+        <h1 className="brand"><Logo /></h1>
+        {!signedOut && view !== 'review' && (
           <nav aria-label="Sections">
             {VIEWS.map((v) => (
               <a key={v} href={`#${v}`} aria-current={v === view && !page ? 'page' : undefined}>{LABELS[v]}</a>
@@ -139,10 +143,12 @@ export default function App() {
         <main className="stack">{page === 'credits' ? <Credits /> : <Privacy />}<a className="btn quiet" href="#review">Back</a></main>
       ) : !loaded ? (
         <p className="empty">Loading your cards…</p>
-      ) : signedOut ? (
+      ) : [signedOut, view === 'review'].includes(true) ? (
         <>
-          <p className="notice">Have a code for a game? <a href="#join">Join it</a>, no account needed.</p>
-          <SignIn report={report} />
+          <GameDoor mayStart={false} />
+          {/* For the trial copy only: it has no accounts, so this stands where the sign-in is. */}
+          <section className="panel"><h2>Run a game</h2><p>On retrivia.app you sign in here first. This trial copy lets you start right away.</p><div className="row"><a className="btn" href="#game">Start a game</a></div></section>
+          {signedOut && <SignIn report={report} />}
         </>
       ) : (
         <>
@@ -156,6 +162,7 @@ export default function App() {
             <p className="notice">Cards are saved in this browser only. Connect a Supabase project to get accounts and shared decks.</p>
           )}
           {view === 'review' && <Review data={data} queue={queue} waitingNew={waitingNew} now={now} />}
+          {view === 'review' && <GameDoor mayStart />}
           {view === 'play' && <Play data={data} />}
           {view === 'add' && <Add data={data} />}
           {view === 'decks' && <Decks data={data} now={now} />}

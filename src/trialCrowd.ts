@@ -62,7 +62,7 @@ export async function bench(n: number) {
     if (now().game.up === pressed[0].id) right++; else print(`question ${asked}: named one ${pressed.find((p) => p.id === now().game.up)?.at! - pressed[0].at} ms behind the first`);
     while (!all.every((b) => b.state?.view?.up) && Date.now() < named + 3000) await wait(5);
     heard.push(Date.now() - named);
-    host.act(reveal); host.act((g) => judge(g, 'right'));
+    host.act(reveal); host.act((g) => judge(g, 'right', Date.now()));
     await wait(700);
   }
   await wait(1500);

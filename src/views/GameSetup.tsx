@@ -1,20 +1,22 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { Question } from '../lib/game';
-import { allowed, cardQuestion, deal, DEFAULT_SETTINGS, MAX_SOURCES, REGULAR, type GameSettings } from '../lib/gameSetup';
-import { cleanCode, games, suggestCode, type QuestionSource } from '../lib/gameServer';
+import { allowed, cardQuestion, CLOSEST, deal, DEFAULT_SETTINGS, MAX_SOURCES, REGULAR, splitClosest, type GameSettings } from '../lib/gameSetup';
+import { cleanCode, games, keepCode, ownCode, type QuestionSource } from '../lib/gameServer';
 import { resolveImage } from '../lib/images';
 import { store } from '../lib/store';
 import { DIFFICULTIES, SUBJECTS, subjectName } from '../lib/subjects';
 import { kindsOf, loadOwnSongs, readLink, saveOwnSongs, songQuestions, TUNES, TUNES_TITLE, type OwnSong } from '../lib/tunes';
 import type { BankCount } from '../lib/types';
+import { Bar, FrontBar } from './GameFrame';
 
-const SETTINGS_KEY = 'retrivia.game.settings';
+const SETTINGS_KEY = 'retrivia.game.settings.tunes1';
 const STEP = 5;
 const MOST = 60;
 const ANSWER_SECONDS = [5, 10, 15, 0];
 
 function savedSettings(): GameSettings | null {
-  try { const raw = localStorage.getItem(SETTINGS_KEY); return raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : null; } catch { return null; }
+  // For the trial copy only: the first time, the new kinds of question are in the mix.
+  try { const raw = localStorage.getItem(SETTINGS_KEY), old = localStorage.getItem('retrivia.game.settings'); return raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : old ? { ...DEFAULT_SETTINGS, ...JSON.parse(old), mix: {} } : null; } catch { return null; }
 }
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
@@ -25,33 +27,33 @@ async function regularQuestions(s: GameSettings): Promise<Question[]> {
   return batches.flat().map((c) => cardQuestion(c, subjectName(c.subject), resolveImage(c.image)));
 }
 
-/** Adds and removes the host's own songs. It sits in the setup form, so it has no form of its own. */
+/** Adds and removes the host's own songs. */
 function OwnSongs({ songs, onChange }: { songs: OwnSong[]; onChange: (songs: OwnSong[]) => void }) {
   const [link, setLink] = useState('');
   const [title, setTitle] = useState('');
   const [artist, setArtist] = useState('');
   const [start, setStart] = useState('');
   const clip = readLink(link);
-  function add() {
+  function add(e: FormEvent) {
+    e.preventDefault();
     if (!clip || !title.trim()) return;
     onChange([...songs.filter((s) => s.video !== clip.video), { video: clip.video, start: start ? Math.max(0, Number(start)) : clip.start, title: title.trim(), artist: artist.trim() }]);
     setLink(''); setTitle(''); setArtist(''); setStart('');
   }
   return (
-    <details className="wide">
-      <summary>Add your own songs{songs.length > 0 && ` (${songs.length})`}</summary>
-      <div className="stack">
+    <div className="fill">
+      <form className="own" onSubmit={add}>
         <label htmlFor="song-link">Link from YouTube or YouTube Music <input type="url" id="song-link" autoComplete="off" value={link} onChange={(e) => setLink(e.target.value)} /></label>
         {link.trim() && !clip && <p className="msg err">That is not a link to a song on YouTube.</p>}
         <label htmlFor="song-title">Title of the song <input type="text" id="song-title" autoComplete="off" maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-        <div className="pair songpair">
-          <label htmlFor="song-artist">Artist <input type="text" id="song-artist" autoComplete="off" maxLength={80} placeholder="If it counts too" value={artist} onChange={(e) => setArtist(e.target.value)} /></label>
+        <div className="pair">
+          <label htmlFor="song-artist">Artist <input type="text" id="song-artist" autoComplete="off" maxLength={80} placeholder="Worth half" value={artist} onChange={(e) => setArtist(e.target.value)} /></label>
           <label htmlFor="song-start">Start at second <input type="number" id="song-start" min={0} inputMode="numeric" placeholder={String(clip?.start ?? 0)} value={start} onChange={(e) => setStart(e.target.value)} /></label>
         </div>
-        <button className="btn" type="button" disabled={!clip || !title.trim()} onClick={add}>Add this song</button>
-        {songs.map((s) => <div key={s.video} className="row"><span className="grow">{s.title}</span><button className="link danger" type="button" onClick={() => onChange(songs.filter((o) => o !== s))}>Remove</button></div>)}
-      </div>
-    </details>
+        <button className="btn" type="submit" disabled={!clip || !title.trim()}>Add this song</button>
+      </form>
+      {songs.map((s) => <div key={s.video} className="row"><span className="grow">{s.title}</span><button className="link danger" type="button" onClick={() => onChange(songs.filter((o) => o !== s))}>Remove</button></div>)}
+    </div>
   );
 }
 
@@ -59,13 +61,15 @@ function OwnSongs({ songs, onChange }: { songs: OwnSong[]; onChange: (songs: Own
  * Everything the host chooses before a game. `again` is set for another round with the same players,
  * who keep the code they joined with. `used` holds the questions already asked on this device.
  */
-export default function GameSetup({ again, used, onReady, report }: { again: boolean; used: ReadonlySet<string>; onReady: (code: string, settings: GameSettings, questions: Question[]) => Promise<void>; report: (e: unknown) => void }) {
+export default function GameSetup({ again, used, onReady, onBack, report }: { again: boolean; onBack?: () => void; used: ReadonlySet<string>; onReady: (code: string, settings: GameSettings, questions: Question[]) => Promise<void>; report: (e: unknown) => void }) {
   const [settings, setSettings] = useState<GameSettings>(() => savedSettings() ?? DEFAULT_SETTINGS);
   const [sources, setSources] = useState<QuestionSource[] | null>(null);
   const [loaded, setLoaded] = useState<Record<string, Question[]>>({});
   const [counts, setCounts] = useState<BankCount[]>([]);
-  const [code, setCode] = useState(suggestCode);
+  const [code, setCode] = useState(ownCode);
   const [busy, setBusy] = useState(false);
+  /** One screen each, so that none has to scroll. */
+  const [page, setPage] = useState<'start' | 'questions' | 'kinds' | 'songs' | 'own' | 'rules'>('start');
   const [problem, setProblem] = useState('');
   const [filling, setFilling] = useState('');
   const [own, setOwn] = useState<OwnSong[]>(loadOwnSongs);
@@ -75,30 +79,31 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
     Promise.all([games.sources(), store.bankCounts()]).then(([found, bank]) => {
       setSources(found);
       setCounts(bank);
-      const known = new Set([REGULAR, TUNES, ...found.map((s) => s.id)]);
+      const known = new Set([CLOSEST, REGULAR, TUNES, ...found.map((s) => s.id)]);
       setSettings((s) => {
         const mix = Object.fromEntries(Object.entries(s.mix).filter(([id]) => known.has(id)));
         if (Object.keys(mix).length) return { ...s, mix };
-        const pack = found.find((x) => x.kind === 'pack');
-        return { ...s, mix: found.length === 1 ? { [TUNES]: 10 } : pack ? { [pack.id]: 10, ...(bank.length ? { [REGULAR]: 10 } : {}) } : { [REGULAR]: 20 } };
+        const pack = found.find((x) => x.kind === 'pack' && x.size > 0);
+        return { ...s, mix: pack ? { [TUNES]: 5, [pack.id]: 5 } : { [REGULAR]: 20 } };
       });
     }).catch(report);
   }, [report]);
 
-  // A chosen source is loaded at once, so the number of questions shown is the real one.
+  // A chosen source is loaded at once, so the number of questions shown is the real one, and every pack is, to find the closest-guess questions.
   const chosen = Object.keys(settings.mix);
   useEffect(() => {
     for (const s of sources ?? []) {
-      if (s.id in settings.mix && !(s.id in loaded)) s.load().then((qs) => setLoaded((l) => ({ ...l, [s.id]: qs }))).catch(report);
+      if ((s.kind === 'pack' || s.id in settings.mix) && !(s.id in loaded)) s.load().then((qs) => setLoaded((l) => ({ ...l, [s.id]: qs }))).catch(report);
     }
   }, [sources, settings.mix, loaded, report]);
 
+  const ready = useMemo(() => splitClosest(loaded), [loaded]);
   const songs = useMemo(() => songQuestions(settings.songs, own), [settings.songs, own]);
   const left = useMemo(() => {
     const out: Record<string, number> = { [REGULAR]: counts.filter((c) => (!settings.subjects.length || settings.subjects.includes(c.subject)) && (!settings.levels.length || settings.levels.includes(c.difficulty))).reduce((n, c) => n + Number(c.questions), 0), [TUNES]: allowed(songs, settings, used).length };
-    for (const [id, qs] of Object.entries(loaded)) out[id] = allowed(qs, settings, used).length;
+    for (const [id, qs] of Object.entries(ready)) out[id] = allowed(qs, settings, used).length;
     return out;
-  }, [counts, loaded, settings, songs, used]);
+  }, [counts, ready, settings, songs, used]);
 
   async function fill(source: QuestionSource, file: File) {
     setProblem(''); setFilling('Reading the file…');
@@ -112,14 +117,14 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
 
   const take = (id: string) => Math.min(settings.mix[id] ?? 0, left[id] ?? settings.mix[id] ?? 0);
   const total = chosen.reduce((n, id) => n + take(id), 0);
-  const titleOf = (id: string) => (id === REGULAR ? 'Regular questions' : id === TUNES ? TUNES_TITLE : sources?.find((s) => s.id === id)?.title ?? '');
+  const titleOf = (id: string) => (id === REGULAR ? 'Regular questions' : id === CLOSEST ? 'Closest guess' : id === TUNES ? TUNES_TITLE : sources?.find((s) => s.id === id)?.title ?? '');
   const change = (id: string, by: number) => {
     const next = Math.max(0, Math.min((settings.mix[id] ?? 0) + by, left[id] ?? MOST, (settings.mix[id] ?? 0) + MOST - total));
     const { [id]: _, ...rest } = settings.mix;
     set({ mix: next ? { ...settings.mix, [id]: next } : rest });
   };
   const fillable = (id: string) => sources?.find((s) => s.id === id && s.fill);
-  const offered = [...(sources ?? []).filter((s) => s.kind === 'pack').map((s) => s.id), REGULAR, TUNES];
+  const offered = [...(sources ?? []).filter((s) => s.kind === 'pack').map((s) => s.id), REGULAR, ...(ready[CLOSEST].length || settings.mix[CLOSEST] ? [CLOSEST] : []), TUNES];
   const rows = [...new Set([...offered, ...chosen])];
   const more = (sources ?? []).filter((s) => !rows.includes(s.id));
 
@@ -131,77 +136,123 @@ export default function GameSetup({ again, used, onReady, report }: { again: boo
       try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* the choices just are not remembered */ }
       const board = deal(await Promise.all(chosen.map(async (id) => ({
         title: id === REGULAR ? 'Mixed bag' : titleOf(id), count: take(id),
-        questions: allowed(id === REGULAR ? await regularQuestions(settings) : id === TUNES ? songs : loaded[id] ?? [], settings, used),
+        questions: allowed(id === REGULAR ? await regularQuestions(settings) : id === TUNES ? songs : ready[id] ?? [], settings, used),
       }))));
       if (!board.length) throw new Error('Those choices leave no questions. Add another source or level.');
       await onReady(cleanCode(code), settings, board);
+      if (!again) keepCode(cleanCode(code));
     } catch (err) { setProblem(err instanceof Error ? err.message : 'Something went wrong. Try again.'); } finally { setBusy(false); }
   }
 
+  const names = (list: string[], none: string) => (list.length ? list.join(', ') : none);
+  const rules = [names(DIFFICULTIES.filter((d) => settings.levels.includes(d.id)).map((d) => d.name), 'Every level'), settings.answerSeconds ? `${settings.answerSeconds} seconds to answer` : 'No time limit', settings.losePoints ? 'a miss loses points' : 'a miss costs nothing'].join(', ');
+  const kinds = [names(settings.subjects.map(subjectName), 'Any subject'), settings.pictures ? 'pictures' : 'no pictures', settings.sounds ? 'tunes' : 'no tunes'].join(', ');
+  const count = `${total} ${total === 1 ? 'question' : 'questions'}`;
+
+  if (page !== 'start') {
+    return (
+      <>
+        <Bar />
+        <div className="screen">
+          {page === 'questions' && (
+            <>
+              <h2>Questions</h2>
+              <div className="mix fill" role="group" aria-label="Questions from">
+                {sources === null && <p role="status">Loading the packs…</p>}
+                {sources !== null && rows.map((id) => (
+                  <div key={id} className="mixrow">
+                    <span><b>{titleOf(id)}</b><small>{left[id] === undefined ? '' : `${left[id].toLocaleString()} to draw from`}</small></span>
+                    <button type="button" className="btn quiet" aria-label={`Fewer from ${titleOf(id)}`} disabled={!settings.mix[id]} onClick={() => change(id, -STEP)}>−</button>
+                    <output>{take(id)}</output>
+                    <button type="button" className="btn quiet" aria-label={`More from ${titleOf(id)}`} disabled={total >= MOST || left[id] === 0 || (!settings.mix[id] && chosen.length >= MAX_SOURCES)} onClick={() => change(id, STEP)}>+</button>
+                    {fillable(id) && <label className="link">{fillable(id)!.size ? 'Replace its questions from a file' : 'Load its questions from a file'}<input type="file" accept=".json,application/json" disabled={filling !== ''} onChange={(e) => { const f = e.target.files?.[0]; if (f) void fill(fillable(id)!, f); e.target.value = ''; }} /></label>}
+                  </div>
+                ))}
+              </div>
+              {filling && <p role="status">{filling}</p>}
+              {problem && <p className="msg err" role="alert">{problem}</p>}
+              {more.length > 0 && (chosen.length >= MAX_SOURCES ? <p>{MAX_SOURCES} is the most for one game. Take one down to 0 to add another.</p> : (
+                <select aria-label="Add a category" value="" onChange={(e) => change(e.target.value, STEP)}>
+                  <option value="">Add a category…</option>
+                  {more.map((s) => <option key={s.id} value={s.id}>{s.title} ({s.size})</option>)}
+                </select>
+              ))}
+              {settings.mix[TUNES] !== undefined && <button type="button" className="choice" onClick={() => setPage('songs')}><span><b>Songs for {TUNES_TITLE}</b><small>{names(settings.songs, 'Any decade and genre')}</small></span></button>}
+              <button type="button" className="choice" onClick={() => setPage('kinds')}><span><b>Kinds and subjects</b><small>{kinds}</small></span></button>
+            </>
+          )}
+          {page === 'rules' && (
+            <>
+              <h2>Rules</h2>
+              <div className="fill">
+                <fieldset className="picks">
+                  <legend>Difficulty</legend>
+                  {DIFFICULTIES.map((d) => <button key={d.id} type="button" className="pick" aria-pressed={settings.levels.includes(d.id)} onClick={() => set({ levels: toggle(settings.levels, d.id) })}>{d.name}</button>)}
+                  <p className="msg plain">{settings.levels.length ? '' : 'All three. '}Easy is worth 100, medium 200 and hard 300.</p>
+                </fieldset>
+                <fieldset className="picks">
+                  <legend>Time to answer after buzzing</legend>
+                  {ANSWER_SECONDS.map((n) => <button key={n} type="button" className="pick" aria-pressed={settings.answerSeconds === n} onClick={() => set({ answerSeconds: n })}>{n ? `${n} seconds` : 'No limit'}</button>)}
+                </fieldset>
+                <label className="check"><input type="checkbox" checked={settings.losePoints} onChange={(e) => set({ losePoints: e.target.checked })} />A wrong answer loses the points</label>
+              </div>
+            </>
+          )}
+          {page === 'songs' && (
+            <>
+              <h2>{TUNES_TITLE}</h2>
+              <div className="fill">
+                <div className="picks" role="group" aria-label="Decades and genres">{kindsOf(own).map((k) => <button key={k} type="button" className="pick" aria-pressed={settings.songs.includes(k)} onClick={() => set({ songs: toggle(settings.songs, k) })}>{k}</button>)}</div>
+                <p>{settings.songs.length ? '' : 'Choose none for any. '}Songs play on this phone in YouTube's player, which shows the title: no peeking if you play too. Only the song or only the artist earns half the points.</p>
+                <p>By using it you agree to <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube's terms</a>.</p>
+              </div>
+              <button type="button" className="choice" onClick={() => setPage('own')}><span><b>Your own songs</b><small>{own.length ? `${own.length} added` : 'None yet'}</small></span></button>
+            </>
+          )}
+          {page === 'own' && (
+            <>
+              <h2>Your own songs</h2>
+              <OwnSongs songs={own} onChange={(next) => { setOwn(next); saveOwnSongs(next); if (!next.length) set({ songs: settings.songs.filter((k) => kindsOf(next).includes(k)) }); }} />
+            </>
+          )}
+          {page === 'kinds' && (
+            <>
+              <h2>Kinds and subjects</h2>
+              <label className="check"><input type="checkbox" checked={settings.pictures} onChange={(e) => set({ pictures: e.target.checked })} />Picture questions</label>
+              <label className="check"><input type="checkbox" checked={settings.sounds} onChange={(e) => set({ sounds: e.target.checked })} />Questions with a tune</label>
+              <p>Subjects for the regular questions. Choose none for any.</p>
+              <div className="fill"><div className="picks">{SUBJECTS.map((s) => <button key={s.id} type="button" className="pick" aria-pressed={settings.subjects.includes(s.id)} onClick={() => set({ subjects: toggle(settings.subjects, s.id) })}>{s.name}</button>)}</div></div>
+            </>
+          )}
+          <div className="dock"><button className="btn primary" type="button" onClick={() => setPage(page === 'own' ? 'songs' : page === 'kinds' || page === 'songs' ? 'questions' : 'start')}>Done</button><p role="status">{count}</p></div>
+        </div>
+      </>
+    );
+  }
+
   return (
-    <form className="panel" onSubmit={submit}>
-      <h2>{again ? 'Another round' : 'Start a game'}</h2>
-      <p>Everyone joins on their own phone. Show the board on a TV or laptop if you have one.</p>
-      {!again && (
-        <div className="pair">
-          <label htmlFor="game-code">Code to join <input type="text" id="game-code" required minLength={4} maxLength={16} autoComplete="off" autoCapitalize="characters" value={code} onChange={(e) => setCode(e.target.value)} /></label>
-          <label htmlFor="host-name">Your name <input type="text" id="host-name" maxLength={16} autoComplete="off" placeholder="Empty if not playing" value={settings.hostName} onChange={(e) => set({ hostName: e.target.value })} /></label>
+    <>
+      {again ? <Bar><button className="barbtn" type="button" onClick={onBack}>Back to the scores</button></Bar> : <FrontBar />}
+      <form className="screen" onSubmit={submit}>
+        <div className="fill">
+          <h2>{again ? 'Another round' : 'Start a game'}</h2>
+          {/* For the trial copy only. */}
+          <p className="aside"><b>Trial copy, Sunday.</b> New: Name That Tune. Songs play on this phone, so turn its sound up.</p>
+          {!again && (
+            <div className="pair">
+              <label htmlFor="game-code">Code to join <input type="text" id="game-code" required minLength={4} maxLength={12} autoComplete="off" autoCapitalize="characters" value={code} onChange={(e) => setCode(e.target.value)} /></label>
+              <label htmlFor="host-name">Your name <input type="text" id="host-name" maxLength={16} autoComplete="off" placeholder="Empty if not playing" value={settings.hostName} onChange={(e) => set({ hostName: e.target.value })} /></label>
+            </div>
+          )}
+          <button type="button" className="choice" onClick={() => setPage('questions')}><span><b>Questions</b><small>{sources === null ? 'Loading the packs…' : names(chosen.filter(take).map((id) => `${take(id)} ${titleOf(id)}`), 'None yet')}</small></span></button>
+          <button type="button" className="choice" onClick={() => setPage('rules')}><span><b>Rules</b><small>{rules}</small></span></button>
+          {problem && <p className="msg err" role="alert">{problem}</p>}
         </div>
-      )}
-      <fieldset className="mix">
-        <legend>Questions from</legend>
-        {sources === null && <p role="status">Loading the packs…</p>}
-        {sources !== null && rows.map((id) => (
-          <div key={id} className="mixrow">
-            <span><b>{titleOf(id)}</b><small>{left[id] === undefined ? '' : `${left[id].toLocaleString()} to draw from`}</small></span>
-            <button type="button" className="btn quiet" aria-label={`Fewer from ${titleOf(id)}`} disabled={!settings.mix[id]} onClick={() => change(id, -STEP)}>−</button>
-            <output>{take(id)}</output>
-            <button type="button" className="btn quiet" aria-label={`More from ${titleOf(id)}`} disabled={total >= MOST || left[id] === 0 || (!settings.mix[id] && chosen.length >= MAX_SOURCES)} onClick={() => change(id, STEP)}>+</button>
-            {fillable(id) && <label className="link">{fillable(id)!.size ? 'Replace its questions from a file' : 'Load its questions from a file'}<input type="file" accept=".json,application/json" disabled={filling !== ''} onChange={(e) => { const f = e.target.files?.[0]; if (f) void fill(fillable(id)!, f); e.target.value = ''; }} /></label>}
-          </div>
-        ))}
-        {filling && <p role="status">{filling}</p>}
-        {more.length > 0 && chosen.length < MAX_SOURCES && (
-          <select aria-label="Add a pack" value="" onChange={(e) => change(e.target.value, STEP)}>
-            <option value="">Add a pack…</option>
-            {more.map((s) => <option key={s.id} value={s.id}>{s.title} ({s.size})</option>)}
-          </select>
-        )}
-      </fieldset>
-      {settings.mix[TUNES] !== undefined && (
-        <fieldset className="picks">
-          <legend>Songs for {TUNES_TITLE}</legend>
-          {kindsOf(own).map((k) => <button key={k} type="button" className="pick" aria-pressed={settings.songs.includes(k)} onClick={() => set({ songs: toggle(settings.songs, k) })}>{k}</button>)}
-          <p className="msg plain">{settings.songs.length ? '' : 'Any of them. '}Songs play on this device in YouTube's player, which shows the title: no peeking if you play too. Naming only the song or only the artist earns half the points. By using it you agree to <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube's terms</a>.</p>
-          <OwnSongs songs={own} onChange={(next) => { setOwn(next); saveOwnSongs(next); if (!next.length) set({ songs: settings.songs.filter((k) => kindsOf(next).includes(k)) }); }} />
-        </fieldset>
-      )}
-      <fieldset className="picks">
-        <legend>Difficulty</legend>
-        {DIFFICULTIES.map((d) => <button key={d.id} type="button" className="pick" aria-pressed={settings.levels.includes(d.id)} onClick={() => set({ levels: toggle(settings.levels, d.id) })}>{d.name}</button>)}
-        <p className="msg plain">{settings.levels.length ? '' : 'All three. '}Easy is worth 100, medium 200 and hard 300.</p>
-      </fieldset>
-      <fieldset className="picks">
-        <legend>Time to answer after buzzing</legend>
-        {ANSWER_SECONDS.map((n) => <button key={n} type="button" className="pick" aria-pressed={settings.answerSeconds === n} onClick={() => set({ answerSeconds: n })}>{n ? `${n} seconds` : 'No limit'}</button>)}
-      </fieldset>
-      <label className="check"><input type="checkbox" checked={settings.losePoints} onChange={(e) => set({ losePoints: e.target.checked })} />A wrong answer loses the points</label>
-      <details>
-        <summary>More choices</summary>
-        <div className="stack">
-          <label className="check"><input type="checkbox" checked={settings.pictures} onChange={(e) => set({ pictures: e.target.checked })} />Picture questions</label>
-          <label className="check"><input type="checkbox" checked={settings.sounds} onChange={(e) => set({ sounds: e.target.checked })} />Questions with a tune</label>
-          <fieldset className="picks">
-            <legend>Subjects for the regular questions</legend>
-            {SUBJECTS.map((s) => <button key={s.id} type="button" className="pick" aria-pressed={settings.subjects.includes(s.id)} onClick={() => set({ subjects: toggle(settings.subjects, s.id) })}>{s.name}</button>)}
-          </fieldset>
+        <div className="dock">
+          <button className="btn primary" type="submit" disabled={busy || !total || sources === null}>{again ? 'Deal the next round' : 'Open the game'}</button>
+          <p role="status">{count}</p>
         </div>
-      </details>
-      <div className="row">
-        <button className="btn primary" type="submit" disabled={busy || !total || sources === null}>{again ? 'Deal the next round' : 'Open the game'}</button>
-        <p className="msg plain" role="status">{total} {total === 1 ? 'question' : 'questions'}</p>
-      </div>
-      {problem && <p className="msg err" role="alert">{problem}</p>}
-    </form>
+      </form>
+    </>
   );
 }

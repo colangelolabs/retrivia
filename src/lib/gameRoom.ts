@@ -3,7 +3,7 @@
 //
 // Every message is sent to everyone and may be lost, so each side repeats itself: the host sends the
 // whole view on every change and every few seconds, and a phone repeats a tap until the view shows it.
-import { deadline, join, pick, remove, tap, tick, viewOf, type Game, type View } from './game';
+import { deadline, guess, join, newGame, pick, remove, tap, tick, viewOf, type Game, type View } from './game';
 
 /** A connection to everyone in the game. Nothing is delivered while it is down. `onUp` is never called before open returns. */
 export interface Link { send(message: GuestMessage | HostMessage): void; close(): void }
@@ -14,6 +14,7 @@ export type GuestMessage =
   | { t: 'ping'; id: string; c: number; tv?: boolean }
   | { t: 'tap'; id: string; turn: number; at: number }
   | { t: 'pick'; id: string; row: string; level: number }
+  | { t: 'guess'; id: string; turn: number; value: number; n: number }
   /** The phone's screen went off, or it went to another app. */
   | { t: 'away'; id: string };
 export type HostMessage =
@@ -21,7 +22,9 @@ export type HostMessage =
   | { t: 'view'; n: number; view: View }
   | { t: 'pong'; id: string; c: number; h: number }
   /** The game moved to a new channel, or ended: ask the server for a seat again. */
-  | { t: 'moved' };
+  | { t: 'moved' }
+  /** The host has ended the game. A device that misses this finds out by asking the server. */
+  | { t: 'ended' };
 
 export const BEAT_MS = 4000;
 const RESEND_MS = 350;
@@ -44,6 +47,7 @@ export function readGuestMessage(m: unknown): GuestMessage | null {
   if (r.t === 'hi') return str(r.name) ? { t: 'hi', id: r.id, name: r.name } : null;
   if (r.t === 'ping') return num(r.c) ? { t: 'ping', id: r.id, c: r.c, tv: r.tv === true } : null;
   if (r.t === 'tap') return num(r.turn) && num(r.at) ? { t: 'tap', id: r.id, turn: r.turn, at: r.at } : null;
+  if (r.t === 'guess') return num(r.turn) && num(r.value) && num(r.n) ? { t: 'guess', id: r.id, turn: r.turn, value: r.value, n: r.n } : null;
   if (r.t === 'away') return { t: 'away', id: r.id };
   if (r.t === 'pick') return str(r.row) && num(r.level) ? { t: 'pick', id: r.id, row: r.row, level: r.level } : null;
   return null;
@@ -57,18 +61,22 @@ export interface HostRoom {
   moveWithout(id: string, channel: string): void;
   /** Connects afresh, for a phone that has been in another app: its old connection may be dead without knowing. */
   wake(): void;
+  /** Tells everyone that the game has ended, a few times, and closes. */
+  end(): void;
   close(): void;
 }
 
 /** `own` is the player on the host's own device. `now` and `onChange` are the device's clock and what to redraw with. */
 export function hostRoom(open: OpenLink, channel: string, first: Game, own: string | null, onChange: (s: HostState) => void, now: () => number = Date.now): HostRoom {
-  let game = first;
+  // A game saved by an older version of the page may lack what was added since.
+  let game: Game = { ...newGame('', [], first), ...first };
   let up = false;
   let upSince = now();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let repeat: typeof timer;
   const seen = new Map(first.players.map((p) => [p.id, now()]));
   const tvs = new Map<string, number>();
+  let ended = false;
   let link = connect(channel);
 
   function connect(to: string): Link {
@@ -80,6 +88,7 @@ export function hostRoom(open: OpenLink, channel: string, first: Game, own: stri
   /** The host's own player is never heard from here. */
   const isAway = (id: string) => id !== own && !recent(seen, id);
   function publish() {
+    if (ended) return;
     const view = viewOf(game, game.players.map((p) => p.id).filter(isAway));
     if (up) link.send({ t: 'view', n: now(), view });
     onChange({ game, view, up, tvs: [...tvs.keys()].filter((id) => recent(tvs, id)).length });
@@ -117,6 +126,7 @@ export function hostRoom(open: OpenLink, channel: string, first: Game, own: stri
     if (back) publish();
     if (m.t === 'hi') act((g) => join(g, m.id, m.name));
     if (m.t === 'tap') act((g, t) => tap(g, m.id, m.turn, m.at, t));
+    if (m.t === 'guess') act((g, t) => guess(g, m.id, m.turn, m.value, m.n, t));
     if (m.t === 'pick' && game.picker === m.id) act((g, t) => pick(g, m.row, m.level, t));
   }
 
@@ -130,6 +140,7 @@ export function hostRoom(open: OpenLink, channel: string, first: Game, own: stri
   const beat = setInterval(() => {
     if (!up && now() - upSince > STALE_MS) wake(); else publish();
   }, BEAT_MS);
+  function stop() { clearInterval(beat); clearTimeout(timer); clearTimeout(repeat); }
   publish();
   arm();
   return {
@@ -145,7 +156,15 @@ export function hostRoom(open: OpenLink, channel: string, first: Game, own: stri
       link = connect(to);
       act((g, t) => remove(g, id, t));
     },
-    close() { clearInterval(beat); clearTimeout(timer); clearTimeout(repeat); link.close(); },
+    end() {
+      ended = true;
+      stop();
+      const say = () => link.send({ t: 'ended' });
+      say();
+      setTimeout(say, 300);
+      setTimeout(() => { say(); link.close(); }, 1000);
+    },
+    close() { stop(); if (!ended) link.close(); },
   };
 }
 
@@ -153,13 +172,18 @@ export interface GuestState {
   view: View | null;
   /** False when nothing has been heard from the host for a while. */
   live: boolean;
+  /** The host has ended the game, and nothing more will come. */
+  ended: boolean;
   /** The turn this phone has pressed for, or 0. */
   tapped: number;
+  /** The last closest guess sent from here, and the turn it was for. It has arrived once the view's `guessed` holds its `n`. */
+  guess: { turn: number; value: number; n: number } | null;
   /** Add to this device's clock to get the host's. */
   offset: number;
 }
 export interface GuestRoom {
   tap(at: number): void;
+  guess(value: number): void;
   pick(row: string, level: number): void;
   /** Checks the connection at once, for a phone that has just been woken. */
   wake(): void;
@@ -170,7 +194,7 @@ export interface GuestRoom {
 
 /** `reseat` asks the server which channel this device's seat is good for: null means it has none any more. */
 export function guestRoom(open: OpenLink, channel: string, me: { id: string; name: string }, reseat: () => Promise<string | null>, onChange: (s: GuestState | null) => void, now: () => number = Date.now): GuestRoom {
-  let state: GuestState = { view: null, live: false, tapped: 0, offset: 0 };
+  let state: GuestState = { view: null, live: false, ended: false, tapped: 0, guess: null, offset: 0 };
   let up = false;
   let heardAt = now();
   let newest = 0;
@@ -213,6 +237,7 @@ export function guestRoom(open: OpenLink, channel: string, me: { id: string; nam
       if (!samples.length) ping();
       set({ view, live: true, offset: samples.length ? state.offset : atLeast });
     } else if (m.t === 'moved') void check();
+    else if (m.t === 'ended' && !closed) { set({ ended: true }); close(); }
   }
   /** Finds out where the game is now, and reconnects there. */
   async function check() {
@@ -233,6 +258,8 @@ export function guestRoom(open: OpenLink, channel: string, me: { id: string; nam
   const resend = setInterval(() => {
     if (!up) return;
     if (mine) link.send({ t: 'tap', id: me.id, ...mine });
+    const { view, guess: sent } = state;
+    if (sent && view?.phase === 'ask' && view.turn === sent.turn && view.guessed[me.id] !== sent.n) link.send({ t: 'guess', id: me.id, ...sent });
     if (wantedPick) link.send({ t: 'pick', id: me.id, row: wantedPick.row, level: wantedPick.level });
   }, RESEND_MS);
   const pings = setInterval(ping, PING_MS);
@@ -248,6 +275,13 @@ export function guestRoom(open: OpenLink, channel: string, me: { id: string; nam
       mine = { turn: view.turn, at: at + state.offset };
       set({ tapped: view.turn });
       if (up) link.send({ t: 'tap', id: me.id, ...mine });
+    },
+    guess(value) {
+      const { view } = state;
+      if (!view || view.phase !== 'ask') return;
+      const sent = { turn: view.turn, value, n: Math.max(now(), (state.guess?.n ?? 0) + 1) };
+      set({ guess: sent });
+      if (up) link.send({ t: 'guess', id: me.id, ...sent });
     },
     pick(row, level) {
       const { view } = state;

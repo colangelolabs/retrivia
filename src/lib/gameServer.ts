@@ -40,8 +40,18 @@ export function suggestCode(): string {
   return String(100_000 + n);
 }
 
+const CODE_KEY = 'retrivia.game.code';
+/** This phone's code, the same for every game it starts, so that a TV or a player already holding it is never left with an old one. */
+export function ownCode(): string {
+  let code = '';
+  try { code = localStorage.getItem(CODE_KEY) ?? ''; } catch { /* a new one each time will do */ }
+  if (!code) keepCode(code = suggestCode());
+  return code;
+}
+export function keepCode(code: string) { try { localStorage.setItem(CODE_KEY, code); } catch { /* same */ } }
+
 const PROBLEMS: Record<string, string> = {
-  code: 'No game has that code. Check it with the game master.',
+  code: 'No game is open with that code. Check it with the game master.',
   full: 'That game is full.',
   locked: 'The game master has locked this game.',
   taken: 'That code is in use. Choose another.',
@@ -128,7 +138,8 @@ export function localGames(): GameServer {
     async lock() {},
     async end() {},
     async sources() {
-      const { SAMPLE_QUESTIONS } = await import('./samplePack');
+      // For the trial copy only: without the food questions there is a row for every kind.
+      const SAMPLE_QUESTIONS = (await import('./samplePack')).SAMPLE_QUESTIONS.filter((q) => q.row !== 'Food');
       return [{ id: 'sample', kind: 'pack', title: 'Sample pack', description: 'A few easy questions to try a game with.', size: SAMPLE_QUESTIONS.length, load: async () => SAMPLE_QUESTIONS }];
     },
     async media(_, ref) { return ref; },

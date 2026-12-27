@@ -84,7 +84,7 @@ export default function Privacy() {
         </section>
       )}
 
-      <p className="foot">Last updated: 26 December 2026</p>
+      <p className="foot">Last updated: 27 December 2026</p>
     </>
   );
 }
