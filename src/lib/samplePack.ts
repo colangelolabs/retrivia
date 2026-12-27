@@ -9,6 +9,8 @@ const q = (row: string, level: number, text: string, answer: string, more: Parti
 
 export const SAMPLE_QUESTIONS: Question[] = [
   q('Animals', 1, 'What is a baby cat called?', 'A kitten'),
+  q('Long questions', 1, 'This animal sleeps for up to twenty hours a day, eats almost nothing but the leaves of a single kind of tree, carries its young in a pouch and then on its back, and is often called a bear although it is not one at all. It lives wild in only one country, where it is a national symbol. What is it?', 'A koala, which is a marsupial and not a bear, whatever people call it', { also: ['koala'] }),
+  q('Long questions', 2, 'Which country, with more lakes than all other countries together, two official languages, ten provinces and three territories, and a leaf on its flag, has the longest coastline in the world?', 'Canada'),
   q('Animals', 1, 'Which animal is known for its black and white stripes and looks like a horse?', 'A zebra'),
   q('Animals', 2, 'How many legs does a spider have?', 'Eight'),
   q('Animals', 2, 'What is the largest animal on Earth?', 'The blue whale'),
