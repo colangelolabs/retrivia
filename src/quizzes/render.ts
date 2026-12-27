@@ -1,14 +1,20 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Logo } from '../Logo';
 import { quizzes } from './index';
-import type { FlagChoice, Quiz, QuizCard, QuizSection } from './types';
+import { keepKey } from './keep';
+import { isFlag, type FlagChoice, type Quiz, type QuizCard, type QuizSection } from './types';
 
 export const SITE = 'https://retrivia.app';
 const HUB = '/quizzes';
 const HUB_TITLE = 'Free Trivia Quizzes With Answers';
 const HUB_DESCRIPTION = 'Short trivia quizzes to play in your browser, with no account. Every answer comes with the reason behind it and a way to remember it.';
 
-const isFlag = (c: string | FlagChoice): c is FlagChoice => typeof c !== 'string';
+/**
+ * Whether anyone can make an account. Turning it on makes the end of a quiz offer to keep the missed questions,
+ * and changes what the pages say about accounts. Run supabase/seed/quizzes.sql before that.
+ */
+export const SIGN_UPS_OPEN = false;
+
 const LETTERS = 'ABCD';
 
 export const quizPath = (q: Quiz) => `${HUB}/${q.slug}`;
@@ -73,7 +79,7 @@ export function answerText(c: QuizCard) {
   return isFlag(right) ? LETTERS[c.answer] : right;
 }
 
-const card = (c: QuizCard, n: number) => `<li class="qcard" data-answer="${c.answer}">
+const card = (c: QuizCard, n: number) => `<li class="qcard" data-answer="${c.answer}" data-keep="${esc(keepKey(c))}">
 <p class="count">${n}</p>
 <h3 class="question${c.q.length > 80 ? ' long' : ''}">${esc(c.q)}</h3>
 <div class="choices${c.choices.some(isFlag) ? ' flags' : ''}">${c.choices.map(choice).join('')}</div>
@@ -102,10 +108,15 @@ function sourceName(url: string) {
 
 const quizList = (list: Quiz[]) => `<ul class="quizlist">${list.map((q) => `<li><a class="item" href="${quizPath(q)}"><span class="q">${esc(q.heading)}</span><span class="a">${esc(q.summary)}</span></a></li>`).join('')}</ul>`;
 
-/** The app is described as it is: accounts are not open to everyone, so nothing here asks for a sign-up. */
-const about = `<section class="panel"><h2>What Retrivia is</h2><p>Retrivia is an app for remembering trivia. It asks you each question again around the time you would forget it, and waits longer each time you get it right. New accounts aren’t open yet, but these quizzes are free to play.</p></section>`;
+const about = (open: boolean) => `<section class="panel"><h2>What Retrivia is</h2><p>Retrivia is an app for remembering trivia. It asks you each question again around the time you would forget it, and waits longer each time you get it right. ${open ? 'It is free, and so are these quizzes, which need no account.' : 'New accounts aren’t open yet, but these quizzes are free to play.'}</p></section>`;
 
-export function quizPage(quiz: Quiz) {
+/** Shown only when questions were missed. quiz.js fills in how many. */
+const offer = `<div class="offer" hidden><h3></h3>
+<p>Retrivia can ask you these again: soon at first, then further apart each time you get them right. That takes a free account, which is an email address and no password.</p>
+<button type="button" class="btn quiet" data-do="keep"></button>
+<p class="credit">Nothing is saved unless you press this.</p></div>`;
+
+export function quizPage(quiz: Quiz, open = SIGN_UPS_OPEN) {
   const cards = cardsOf(quiz);
   const path = quizPath(quiz);
   const sources = [...new Set(cards.flatMap((c) => c.sources))];
@@ -138,11 +149,11 @@ ${quiz.groups.map((g) => {
   const items = g.cards.map((c) => card(c, ++n)).join('\n');
   return `<h2>${esc(g.heading ?? 'The quiz')}</h2>\n<ol class="cards">${items}</ol>`;
 }).join('\n')}
-<section class="panel finish" hidden><h2></h2><p></p><button type="button" class="btn primary" data-do="again"></button></section>
+<section class="panel finish" hidden><h2></h2><p></p><ul class="missed"></ul><button type="button" class="btn primary" data-do="again"></button>${open ? offer : ''}</section>
 </div>
 ${(quiz.after ?? []).map(section).join('\n')}
 <section class="more"><h2>More quizzes</h2>${quizList(quizzes.filter((q) => q !== quiz))}</section>
-${about}
+${about(open)}
 <details class="sources"><summary>Where the answers were checked</summary>
 <p>Last checked ${day(quiz.checked)}.</p>
 <ul>${sources.map((s) => `<li><a href="${esc(s)}">${esc(sourceName(s))}</a></li>`).join('')}</ul></details>
@@ -150,12 +161,12 @@ ${about}
   });
 }
 
-export const hubPage = () => page({
+export const hubPage = (open = SIGN_UPS_OPEN) => page({
   path: HUB, title: HUB_TITLE, description: HUB_DESCRIPTION,
   body: `<main class="stack">
 <div class="intro"><h1>Trivia quizzes</h1><p>Play in your browser, with no account. Every answer comes with the reason behind it and a way to remember it.</p></div>
 ${quizList(quizzes)}
-${about}
+${about(open)}
 </main>`,
 });
 

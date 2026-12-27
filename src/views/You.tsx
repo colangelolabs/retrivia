@@ -4,7 +4,8 @@ import { streakOf } from '../lib/srs';
 import { store } from '../lib/store';
 import PlayStats from './PlayStats';
 
-export function SignIn({ report }: { report: (e: unknown) => void }) {
+/** `waiting` is how many questions missed in a public quiz will go into this person's reviews once they are in. */
+export function SignIn({ report, waiting = 0, onForget }: { report: (e: unknown) => void; waiting?: number; onForget?: () => void }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [sent, setSent] = useState(false);
@@ -27,13 +28,16 @@ export function SignIn({ report }: { report: (e: unknown) => void }) {
 
   return (
     <form className="panel" onSubmit={submit}>
-      <h2>Sign in</h2>
-      <p>Remember the trivia you learn. Sign in with your password, or leave it empty and we will email you a sign-in link.</p>
+      <h2>{!waiting ? 'Sign in' : waiting === 1 ? 'Keep the one you missed' : `Keep the ${waiting} you missed`}</h2>
+      {waiting
+        ? <p>Type your email address and we will send you a link that signs you in. If you are new, it makes your account too. Open it in this browser, because that is where your questions are waiting.</p>
+        : <p>Remember the trivia you learn. Sign in with your password, or leave it empty and we will email you a sign-in link.</p>}
       <label htmlFor="email">Email<input type="email" id="email" required value={email} autoComplete="username" onChange={(e) => setEmail(e.target.value)} /></label>
       <label htmlFor="password">Password <em>(optional)</em><input type="password" id="password" value={password} autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} /></label>
       <div className="row">
         <button className="btn primary" type="submit" disabled={busy}>{password ? 'Sign in' : 'Send sign-in link'}</button>
-        {sent && <p className="msg" role="status">Link sent. Open it on this device.</p>}
+        {!!waiting && <button className="btn quiet" type="button" onClick={onForget}>No thanks</button>}
+        {sent && <p className="msg" role="status">{waiting ? 'Link sent. Open it in this browser.' : 'Link sent. Open it on this device.'}</p>}
       </div>
     </form>
   );

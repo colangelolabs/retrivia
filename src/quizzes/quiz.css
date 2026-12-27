@@ -39,6 +39,16 @@ summary { cursor: pointer; font-weight: 700; }
 .cards .answer .a { font-size: 24px; }
 .tip b { color: var(--accent-text); }
 .finish .btn { align-self: flex-start; }
+.missed { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.missed:empty { display: none; }
+.missed li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 15px; line-height: 1.35; }
+.missed b { flex: 0 1 auto; max-width: 45%; text-align: right; }
+.missed img { width: 56px; height: auto; border-radius: 4px; box-shadow: 0 0 0 1px var(--line); }
+.offer { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; border-radius: 18px; background: var(--bg); padding: 16px; }
+.offer[hidden] { display: none; }
+.offer h3 { margin: 0; font-size: 17px; }
+.offer p { font-size: 15px; }
+.offer .credit { font-size: 13px; color: var(--muted); }
 
 .more { display: flex; flex-direction: column; gap: 10px; }
 .quizlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
