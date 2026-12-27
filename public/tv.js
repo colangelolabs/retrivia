@@ -10,9 +10,11 @@
   var LOCAL = URL_.indexOf('http') !== 0;
   var SAVED = 'retrivia.tv';
   var STALE = 11000;
+  var SLOW = 8000; // how long to wait for the game before saying what may be wrong
+  var LOST = 45000; // how long the board stays up without a word from the game master's phone
 
   var seat = null; // { code, channel, seat, player }
-  var view = null, newest = 0, heardAt = 0, live = false, offset = 0, samples = [], atLeast = -Infinity;
+  var view = null, newest = 0, heardAt = 0, viewAt = 0, live = false, offset = 0, samples = [], atLeast = -Infinity;
   var line = null; // the connection
   var drawn = '', notice = '', checking = false;
   var stage = null; // what stays on the page through a game: { page, main, list, flood, cards, states, up }
@@ -71,7 +73,7 @@
       done(null, value);
     });
   }
-  var PROBLEMS = { code: 'No game has that code.', full: 'That game is full.', locked: 'The game master has locked this game.', wait: 'Too many wrong codes. Wait ten minutes.' };
+  var PROBLEMS = { code: 'No game is open with that code. Open the game on the game master’s phone first.', full: 'That game is full.', locked: 'The game master has locked this game.', wait: 'Too many wrong codes. Wait ten minutes.' };
   function enter(code, done) {
     if (LOCAL) return done(null, { code: code, channel: code, seat: 'tv', player: 'tv-' + now() });
     call('join_game', { p_code: code }, function (err, r) {
@@ -87,7 +89,7 @@
       ws = new BroadcastChannel('game:' + channel);
       ws.onmessage = function (e) { receive(e.data); };
       setTimeout(sync, 50);
-      return { send: function (m) { ws.postMessage(m); }, close: function () { ws.close(); } };
+      return { up: function () { return true; }, send: function (m) { ws.postMessage(m); }, close: function () { ws.close(); } };
     }
     function push(t, event, payload) { ref++; ws.send(JSON.stringify({ topic: t, event: event, payload: payload, ref: String(ref), join_ref: t === topic ? '1' : null })); }
     function open() {
@@ -108,6 +110,7 @@
     }
     open();
     return {
+      up: function () { return up; },
       send: function (m) { if (up) push(topic, 'broadcast', { type: 'broadcast', event: 'm', payload: m }); },
       close: function () { closed = true; clearTimeout(retry); clearInterval(beat); ws.close(); }
     };
@@ -124,7 +127,7 @@
       if (samples.length > 8) samples.shift();
       offset = samples.reduce(function (a, b) { return b.rtt < a.rtt ? b : a; }).offset;
     } else if (m.t === 'view' && m.n > newest) {
-      newest = m.n; heardAt = now(); live = true; view = m.view;
+      newest = m.n; heardAt = viewAt = now(); live = true; view = m.view;
       // A view cannot arrive before it was sent, which will do for a clock until a reading comes back.
       atLeast = Math.max(atLeast, m.n - now());
       if (!samples.length) { offset = atLeast; ping(); }
@@ -139,7 +142,7 @@
     call('game_channel', { p_seat: seat.seat }, function (err, channel) {
       checking = false;
       if (err || !seat) return;
-      if (channel === null) { forget(); stopSound(); joinScreen('That game is over, or this TV was removed from it.'); return; }
+      if (channel === null) { var old = seat.code; forget(); stopSound(); joinScreen('That game is over, or this TV was removed from it.', old); return; }
       seat.channel = channel; save();
       if (line) line.close();
       line = connect(channel);
@@ -200,10 +203,11 @@
     });
   }
 
-  function joinScreen(problem) {
+  /** `code` is one to start from: a game master's phone keeps its code from one game to the next. */
+  function joinScreen(problem, code) {
     drawn = '';
     var input = el('input'), msg = el('p', 'warn', problem || '');
-    input.setAttribute('inputmode', 'numeric'); input.setAttribute('aria-label', 'Game code'); input.setAttribute('autocomplete', 'off'); input.maxLength = 16;
+    input.setAttribute('inputmode', 'numeric'); input.setAttribute('aria-label', 'Game code'); input.setAttribute('autocomplete', 'off'); input.maxLength = 16; input.value = code || '';
     function go() {
       unlock();
       var code = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -221,8 +225,25 @@
   function begin(s) {
     seat = s; save(); heardAt = now(); newest = 0; view = null;
     line = connect(s.channel);
-    drawn = '';
-    show(head('Code ' + s.code), add(el('div', 'main'), el('p', 'big', 'Waiting for the game master’s phone…')), soundButton());
+    waitScreen();
+  }
+  /** Shown until the game answers. The code is on it, to compare, and so is a way to type another. */
+  function waitScreen() {
+    drawn = ''; viewAt = now();
+    show(head('TV screen'), add(el('div', 'main'), el('p', 'big', 'Waiting for the game with the code'), el('p', 'huge', seat.code), el('p', 'why', ''), add(el('div'), button('Type another code', 'other', function () { var old = seat.code; unlock(); forget(); joinScreen('', old); }))), soundButton());
+  }
+  /** Says what is wrong once the game has been quiet for a while. */
+  function explain() {
+    if (!seat) return;
+    var quiet = now() - viewAt;
+    if (view && quiet > LOST) { view = null; stopSound(); waitScreen(); quiet = SLOW + 1; }
+    var why = document.querySelector('.why');
+    if (view || !why) return;
+    var text = quiet < SLOW ? '' : !line.up() ? 'This TV cannot reach the game. Check its internet connection.' : 'No game with this code is answering. The code on the game master’s phone has to be the same, and its screen has to be on.';
+    if (why.textContent === text) return;
+    // The remote's OK button is on the way out, now that there is a reason to take it.
+    if (!why.textContent) document.querySelector('.other').focus();
+    why.textContent = text;
   }
   function soundButton() { return soundReady() ? null : button('Press OK to turn sound on', 'go sound', function () { unlock(); this.parentNode.removeChild(this); drawn = ''; draw(); }); }
 
@@ -413,7 +434,7 @@
       drawn = state;
       var main = el('div', 'main ' + v.phase);
       if (v.phase === 'lobby') {
-        add(main, el('p', 'big', 'Join on your phone at ' + location.host), el('p', 'huge', seat.code), el('p', 'muted', v.players.length ? 'In so far:' : 'Nobody is in yet.'));
+        add(main, el('p', 'big', 'On your phone, go to ' + location.host), el('p', 'big', 'and tap Join a game'), el('p', 'huge', seat.code), el('p', 'muted', v.players.length ? 'In so far:' : 'Nobody is in yet.'));
       } else if (ending()) {
         outcome(main);
       } else if (v.phase === 'pick') {
@@ -504,6 +525,7 @@
   setInterval(ping, 10000);
   setInterval(function () {
     if (seat && now() - heardAt > STALE) { live = false; heardAt = now(); check(); }
+    explain();
   }, 1000);
 
   var last = null;
