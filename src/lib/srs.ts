@@ -2,6 +2,8 @@ import type { Card, Progress } from './types';
 
 export const DAY = 86_400_000;
 export const NEW_PER_DAY = 20;
+/** A card whose reviews are at least this many days apart counts as learned. */
+export const LEARNED_DAYS = 30;
 /** 0 forgot, 1 hard, 2 got it, 3 easy */
 export type Grade = 0 | 1 | 2 | 3;
 export const GRADE_NAMES = ['Forgot', 'Hard', 'Got it', 'Easy'] as const;
@@ -56,7 +58,7 @@ export function formatInterval(p: Progress, now: number): string {
 
 export function stageOf(p: Progress | undefined): number {
   const d = p?.interval ?? 0;
-  return d === 0 ? 0 : d < 7 ? 1 : d < 30 ? 2 : d < 180 ? 3 : 4;
+  return d === 0 ? 0 : d < 7 ? 1 : d < LEARNED_DAYS ? 2 : d < 180 ? 3 : 4;
 }
 
 export function streakOf(days: Record<string, number>, now: number): number {

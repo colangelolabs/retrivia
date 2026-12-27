@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Logo } from './Logo';
 import { forgetQuestions, waitingQuestions } from './lib/kept';
 import { useFit } from './lib/phone';
-import { buildQueue, streakOf } from './lib/srs';
+import { LEARNED_DAYS, buildQueue, streakOf } from './lib/srs';
 import { store } from './lib/store';
 import type { Card, Deck, Progress, User } from './lib/types';
 import Add from './views/Add';
@@ -12,14 +12,17 @@ import GameDoor from './views/GameDoor';
 import GameFrame, { FrontBar } from './views/GameFrame';
 import GameHost from './views/GameHost';
 import GameJoin from './views/GameJoin';
+import Packs from './views/Packs';
 import Play from './views/Play';
 import Privacy from './views/Privacy';
 import Review from './views/Review';
 import You, { Credits, SignIn } from './views/You';
 
-const VIEWS = ['review', 'play', 'add', 'decks', 'community', 'you'] as const;
+const TABS = ['review', 'play', 'add', 'decks', 'community', 'you'] as const;
+/** Packs is a second screen of the Decks tab: a seventh tab would wrap on a phone and push the question card down. */
+const VIEWS = [...TABS, 'packs'] as const;
 type View = (typeof VIEWS)[number];
-const LABELS: Record<View, string> = { review: 'Review', play: 'Play', add: 'Add', decks: 'Decks', community: 'Community', you: 'You' };
+const LABELS: Record<(typeof TABS)[number], string> = { review: 'Review', play: 'Play', add: 'Add', decks: 'Decks', community: 'Community', you: 'You' };
 
 const PAGES = ['credits', 'privacy'] as const;
 type Page = (typeof PAGES)[number];
@@ -130,7 +133,8 @@ export default function App() {
   }), [user, decks, cards, picked, progress, days, reload, report]);
 
   const { queue, waitingNew } = useMemo(() => buildQueue(cards, progress, now), [cards, progress, now]);
-  const longTerm = cards.filter((c) => (progress[c.id]?.interval ?? 0) >= 30).length;
+  const longTerm = cards.filter((c) => (progress[c.id]?.interval ?? 0) >= LEARNED_DAYS).length;
+  const tab = view === 'packs' ? 'decks' : view;
   const signedOut = store.mode === 'cloud' && loaded && !user;
 
   const { zoom } = useFit();
@@ -150,8 +154,8 @@ export default function App() {
         <h1 className="brand"><Logo /></h1>
         {!signedOut && (
           <nav aria-label="Sections">
-            {VIEWS.map((v) => (
-              <a key={v} href={`#${v}`} aria-current={v === view && !page ? 'page' : undefined}>{LABELS[v]}</a>
+            {TABS.map((v) => (
+              <a key={v} href={`#${v}`} aria-current={v === tab && !page ? 'page' : undefined}>{LABELS[v]}</a>
             ))}
           </nav>
         )}
@@ -185,7 +189,14 @@ export default function App() {
           {view === 'review' && <GameDoor mayStart />}
           {view === 'play' && <Play data={data} />}
           {view === 'add' && <Add data={data} />}
+          {tab === 'decks' && (
+            <nav aria-label="Decks">
+              <a href="#decks" aria-current={view === 'decks' ? 'page' : undefined}>Your decks</a>
+              <a href="#packs" aria-current={view === 'packs' ? 'page' : undefined}>Packs</a>
+            </nav>
+          )}
           {view === 'decks' && <Decks data={data} now={now} />}
+          {view === 'packs' && <Packs data={data} />}
           {view === 'community' && <Community data={data} />}
           {view === 'you' && <You data={data} now={now} />}
         </>
