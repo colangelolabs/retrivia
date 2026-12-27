@@ -71,7 +71,7 @@ function Outcome({ view, me, nameOf, onSkip }: { view: View; me: string | null; 
   const got = view.players.filter((p) => view.marks[p.id] === 'right').map((p) => p.id);
   const mine = me !== null && got.includes(me);
   const points = pointsFor(view.question?.level ?? 0);
-  const names = got.map(nameOf).join(' and ');
+  const names = (mine ? [me, ...got.filter((id) => id !== me)] : got).map(nameOf).join(' and ');
   const line = !got.length ? 'Nobody got it' : !view.question?.unit ? `${names} got it` : got.length > 1 ? `${names} tied` : `${names} ${mine ? 'were' : 'was'} closest`;
   const only = view.players.find((p) => p.id === got[0]);
   return (
