@@ -37,7 +37,7 @@ export async function bench(n: number) {
   const channel = `trial-bench-${Math.random()}`;
   let h: HostState | null = null;
   const now = () => h as HostState;
-  const host = hostRoom(connection(), channel, newGame('Bench', SAMPLE_QUESTIONS, { losePoints: false, answerMs: 5000 }), (s) => { h = s; });
+  const host = hostRoom(connection(), channel, newGame('Bench', SAMPLE_QUESTIONS, { losePoints: false, answerMs: 5000 }), null, (s) => { h = s; });
   const all = bots(channel, n);
   const t0 = Date.now();
   while (now().game.players.length < n && Date.now() - t0 < 20_000) await wait(50);
@@ -62,7 +62,7 @@ export async function bench(n: number) {
     if (now().game.up === pressed[0].id) right++; else print(`question ${asked}: named one ${pressed.find((p) => p.id === now().game.up)?.at! - pressed[0].at} ms behind the first`);
     while (!all.every((b) => b.state?.view?.up) && Date.now() < named + 3000) await wait(5);
     heard.push(Date.now() - named);
-    host.act(reveal); host.act((g) => judge(g, 'right'));
+    host.act(reveal); host.act((g) => judge(g, 'right', Date.now()));
     await wait(700);
   }
   await wait(1500);
