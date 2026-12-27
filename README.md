@@ -151,6 +151,9 @@ host can play too.
   (`src/lib/heard.ts`). What is typed stays on the host's device.
 - **After a miss** the buzzers open again for everyone who has
   not yet had a go.
+- **How a question ended** is shown on every screen for a few seconds before the board comes back: who
+  got it and the points, or that nobody did. The host can tap to go on sooner. A changed mark shows it
+  again, with the scores put right.
 - **A closest guess** has no buzzers: everyone types a whole number, and the closest wins the points,
   whether it is above or below. A tie pays everyone in it, and no guess costs points. The host's device
   sends the guesses to the screens only once the answer is shown. The host closes the question, and can

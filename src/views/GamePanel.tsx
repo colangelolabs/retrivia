@@ -64,14 +64,40 @@ export function Scores({ view, me, children }: { view: View; me: string | null; 
 }
 
 /**
+ * How the question ended, on every phone at once, before the board comes back. Drawn in the color of
+ * whoever got it. The host's phone gets `onSkip`, which a tap anywhere here calls.
+ */
+function Outcome({ view, me, nameOf, onSkip }: { view: View; me: string | null; nameOf: (id: string) => string; onSkip?: () => void }) {
+  const got = view.players.filter((p) => view.marks[p.id] === 'right').map((p) => p.id);
+  const mine = me !== null && got.includes(me);
+  const points = pointsFor(view.question?.level ?? 0);
+  const names = got.map(nameOf).join(' and ');
+  const line = !got.length ? 'Nobody got it' : !view.question?.unit ? `${names} got it` : got.length > 1 ? `${names} tied` : `${names} ${mine ? 'were' : 'was'} closest`;
+  const only = view.players.find((p) => p.id === got[0]);
+  return (
+    <div className={`outcome${got.length ? ' won' : ''}`} style={inColor(view, mine ? me : got[0] ?? null)} role="status" onClick={onSkip}>
+      <span className="badge"><i /><i /><svg viewBox="0 0 48 48" aria-hidden="true"><path d={got.length ? 'M13 25.5l7.5 7.5L35 17' : 'M15 24h18'} /></svg></span>
+      <p className="who">{line}{got.length > 0 && '!'}</p>
+      {got.length > 0 && <p className="points">+{points}{got.length > 1 && <small> each</small>}</p>}
+      {got.length === 1 && only && <p className="total">{mine ? 'You have' : 'Now on'} {only.score}</p>}
+      {view.answer && <p className="a">{view.answer.answer}</p>}
+      {onSkip && !view.question?.unit && <button className="btn quiet" type="button">Tap to go on</button>}
+    </div>
+  );
+}
+
+/**
  * What a player sees and can do, on the host's phone as well as everyone else's. `me` is null for a
  * host who is not playing, who may still choose for the others (`mayPick`). `guess` is for
  * the question that is up.
  */
-export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPick, onTap, onGuess, onPick }: {
-  view: View; me: string | null; seat: Seat; offset: number; tapped: boolean; guess: Sent | null; mayPick: boolean; onTap: (at: number) => void; onGuess: (value: number) => void; onPick: (row: string, level: number) => void;
+export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPick, onTap, onGuess, onPick, onSkip }: {
+  view: View; me: string | null; seat: Seat; offset: number; tapped: boolean; guess: Sent | null; mayPick: boolean; onTap: (at: number) => void; onGuess: (value: number) => void; onPick: (row: string, level: number) => void; onSkip?: () => void;
 }) {
-  const now = useHostNow(offset, view.phase === 'ask');
+  const closing = (view.phase === 'pick' || view.phase === 'judge') && Date.now() + offset < view.boardAt;
+  const now = useHostNow(offset, view.phase === 'ask' || closing);
+  /** Every screen shows how the question ended, and the board waits. */
+  const ending = closing && now < view.boardAt;
   const [lockedUntil, setLockedUntil] = useState(0);
   const handled = useRef(false);
   const nameOf = (id: string | null) => (id === me ? 'You' : view.players.find((p) => p.id === id)?.name ?? '');
@@ -80,6 +106,9 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPi
   const open = now >= view.openAt;
   const won = view.players.filter((p) => view.players.every((o) => o.score <= p.score));
   const got = view.players.filter((p) => view.marks[p.id] === 'right');
+  const mine = got.some((p) => p.id === me);
+  /** While the question is open, whoever missed it last. */
+  const missed = view.phase === 'ask' ? Object.keys(view.marks).at(-1) ?? null : null;
   const gotNames = got.map((p) => nameOf(p.id)).join(' and ');
   const seconds = view.dueAt === null ? null : Math.max(0, Math.ceil((view.dueAt - now) / 1000));
 
@@ -92,7 +121,8 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPi
   const early = now - offset < lockedUntil;
 
   // A new question or the board is read from the top, wherever the last one was scrolled to.
-  useEffect(() => { window.scrollTo(0, 0); }, [view.phase, view.asked]);
+  useEffect(() => { window.scrollTo(0, 0); }, [view.phase, view.asked, ending]);
+  useEffect(() => { if (ending && mine) navigator.vibrate?.([40, 70, 140]); }, [ending, mine]);
 
   const buzzer = () => {
     if (!me) return view.up && <p className="line" role="status">{nameOf(view.up)} buzzed first{seconds !== null && (seconds ? `: ${seconds}` : '. Time’s up')}</p>;
@@ -101,9 +131,10 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPi
     const [look, word, line, more] =
       view.up === me ? seconds === 0 ? ['in', 'Time’s up', 'Did you get it?', mayPick ? 'Mark it below to go on.' : 'The game master decides.'] : ['in', seconds ?? 'Go', 'You’re first. Say your answer!']
       : view.up ? [view.beaten.includes(me) ? 'out' : 'wait', view.beaten.includes(me) ? 'Too late' : 'Wait', seconds === 0 ? `Time’s up for ${nameOf(view.up)}` : `${nameOf(view.up)} buzzed first`, view.beaten.includes(me) ? 'You buzzed too, just after.' : '']
-      : view.marks[me] ? ['out', 'Missed', 'You missed this one', 'The others can still buzz.']
+      : view.marks[me] ? ['out missed', 'Missed', view.losePoints ? `You missed this one: −${pointsFor(q?.level ?? 0)}` : 'You missed this one', 'The others can still buzz.']
       : !canPress ? ['in', 'Buzzed', heard ? 'Checking who was first' : 'Sending it…']
       : early ? ['out', 'Too early', 'Press again when it lights up']
+      : missed ? [open ? 'open' : 'wait', open ? 'Buzz' : 'Wait', `${nameOf(missed)} missed`, 'Press if you know it.']
       : open ? ['open', 'Buzz', 'Press when you know it']
       : ['wait', 'Wait', 'It lights up when you can buzz'];
     // A click with no press before it comes from a keyboard or a screen reader.
@@ -119,11 +150,12 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPi
   };
 
   return (
-    <section className={`qcard game${view.phase === 'ask' && me && view.up === me ? ' mine' : ''}`} style={inColor(view, me)} aria-live="polite">
+    <section className={`qcard game${(view.phase === 'ask' && me && view.up === me) || (ending && mine) ? ' mine' : ''}`} style={inColor(view, me)} aria-live="polite">
       <i className="spill" />
       {view.phase === 'lobby' && <p className="question">{me ? `You are in, ${view.players.find((p) => p.id === me)?.name}. The game starts soon.` : 'Waiting for everyone to join.'}</p>}
 
-      {q && view.phase !== 'lobby' && view.phase !== 'over' && (
+      {ending && <Outcome key={view.boardAt} view={view} me={me} nameOf={nameOf} onSkip={onSkip} />}
+      {!ending && q && view.phase !== 'lobby' && view.phase !== 'over' && (
         <>
           <div className="chiprow"><span className="chip">{q.row}</span><span className="chip plain">{pointsFor(q.level)}</span><span className="count">{view.asked} / {view.total}</span></div>
           {!shown && <p className="question">{q.picture ? 'Get ready: a picture' : q.sound ? 'Get ready to listen' : q.unit ? 'Get ready to guess a number' : 'Get ready'}</p>}
@@ -133,7 +165,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPi
         </>
       )}
       {view.phase === 'ask' && (!q?.unit ? buzzer() : me && open && <GuessEntry key={view.turn} unit={q.unit} points={pointsFor(q.level)} sent={guess} onGuess={onGuess} />)}
-      {view.answer && view.phase !== 'over' && (
+      {!ending && view.answer && view.phase !== 'over' && (
         <div className="answer">
           {view.phase === 'pick' && Object.keys(view.marks).length > 0 && <p className="result" role="status">{!got.length ? 'Nobody got it' : q?.unit ? `Closest: ${gotNames}, ${pointsFor(q.level)} points${got.length > 1 ? ' each' : ''}` : `${gotNames} got it: ${pointsFor(q?.level ?? 0)} points`}</p>}
           <p className="a">{view.answer.answer}</p>
@@ -144,7 +176,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPi
         </div>
       )}
 
-      {view.phase === 'pick' && view.asked < view.total && (
+      {!ending && view.phase === 'pick' && view.asked < view.total && (
         <div className="stack tight">
           <p className="verdict">{view.picker === me ? 'Your turn to choose' : `${nameOf(view.picker)} chooses`}</p>
           {(view.picker === me || mayPick) && view.board.filter((r) => r.left.some(Boolean)).map((r) => (
@@ -155,7 +187,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPi
           ))}
         </div>
       )}
-      {view.phase === 'pick' && view.asked === view.total && <p className="verdict">That was the last question</p>}
+      {!ending && view.phase === 'pick' && view.asked === view.total && <p className="verdict">That was the last question</p>}
       {view.phase === 'over' && <p className="question">{won.length === 1 ? `${nameOf(won[0].id)} ${won[0].id === me ? 'win' : 'wins'}!` : won.length ? 'It’s a tie!' : 'The game is over.'}</p>}
     </section>
   );

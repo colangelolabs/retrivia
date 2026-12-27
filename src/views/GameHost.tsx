@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { endGo, finish, GAME_NAME, guess, join, judge, newGame, pick, playOn, playSound, reveal, setMark, start, tap, toBoard, type Game, type Question, type View } from '../lib/game';
+import { correct, endGo, finish, GAME_NAME, guess, join, judge, newGame, pick, playOn, playSound, reveal, skip, start, tap, toBoard, type Game, type Question, type View } from '../lib/game';
 import { hostRoom, type HostRoom, type HostState } from '../lib/gameRoom';
 import { games, type Seat } from '../lib/gameServer';
 import type { GameSettings } from '../lib/gameSetup';
@@ -171,7 +171,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
       )}
 
       {view.phase !== 'lobby' && (
-        <GamePanel view={view} me={me} seat={seat.current} offset={0} tapped={false} guess={me && state.game.guesses[me] ? { value: state.game.guesses[me].value, arrived: true } : null} mayPick onTap={(at) => me && act((g, now) => tap(g, me, g.turn, at, now))} onGuess={(value) => me && act((g, now) => guess(g, me, g.turn, value, now, now))} onPick={(row, level) => act((g, now) => pick(g, row, level, now))} />
+        <GamePanel view={view} me={me} seat={seat.current} offset={0} tapped={false} guess={me && state.game.guesses[me] ? { value: state.game.guesses[me].value, arrived: true } : null} mayPick onTap={(at) => me && act((g, now) => tap(g, me, g.turn, at, now))} onGuess={(value) => me && act((g, now) => guess(g, me, g.turn, value, now, now))} onPick={(row, level) => act((g, now) => pick(g, row, level, now))} onSkip={() => act(skip)} />
       )}
 
       {(view.phase === 'ask' || view.phase === 'judge') && (
@@ -188,12 +188,12 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
             <>
               <h2>{view.up === me ? 'Were you right? Ask the room.' : `Was ${nameOf(view.up)} right?`}</h2>
               <div className="row">
-                <button className="btn primary" type="button" onClick={() => act((g) => judge(g, 'right'))}>Right</button>
-                <button className="btn" type="button" onClick={() => act((g) => judge(g, 'wrong'))}>Wrong</button>
+                <button className="btn primary" type="button" onClick={() => act((g, now) => judge(g, 'right', now))}>Right</button>
+                <button className="btn" type="button" onClick={() => act((g, now) => judge(g, 'wrong', now))}>Wrong</button>
               </div>
             </>
           ) : view.up && state.game.question ? (
-            <Verdict key={view.turn} question={state.game.question} name={view.up === me ? null : nameOf(view.up)} onRight={() => act((g) => judge(reveal(g), 'right'))} onWrong={() => act((g, now) => endGo(g, now, view.players.filter((p) => view.buzzers[p.id] === 'away').map((p) => p.id)))} onReveal={() => act(reveal)} />
+            <Verdict key={view.turn} question={state.game.question} name={view.up === me ? null : nameOf(view.up)} onRight={() => act((g, now) => judge(reveal(g, now), 'right', now))} onWrong={() => act((g, now) => endGo(g, now, view.players.filter((p) => view.buzzers[p.id] === 'away').map((p) => p.id)))} onReveal={() => act(reveal)} />
           ) : (
             <div className="row">
               {Object.keys(view.marks).length > 0 && <h2 className="wide">Wait for another buzz, or show the answer to go on</h2>}
@@ -209,10 +209,10 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
           {markable.map((p) => (
             <div key={p.id} className="row">
               <span className="grow">{p.name}</span>
-              {guessing ? <button className="btn quiet" type="button" onClick={() => act((g) => setMark(g, p.id, view.marks[p.id] === 'right' ? 'wrong' : 'right'))}>{view.marks[p.id] === 'right' ? 'Take the points' : 'Give the points'}</button> : (
+              {guessing ? <button className="btn quiet" type="button" onClick={() => act((g, now) => correct(g, p.id, view.marks[p.id] === 'right' ? 'wrong' : 'right', now))}>{view.marks[p.id] === 'right' ? 'Take the points' : 'Give the points'}</button> : (
                 <>
-                  <button className="btn quiet" type="button" disabled={view.marks[p.id] === 'right'} onClick={() => act((g) => setMark(g, p.id, 'right'))}>Right</button>
-                  <button className="btn quiet" type="button" disabled={view.marks[p.id] === 'wrong'} onClick={() => act((g) => setMark(g, p.id, 'wrong'))}>Wrong</button>
+                  <button className="btn quiet" type="button" disabled={view.marks[p.id] === 'right'} onClick={() => act((g, now) => correct(g, p.id, 'right', now))}>Right</button>
+                  <button className="btn quiet" type="button" disabled={view.marks[p.id] === 'wrong'} onClick={() => act((g, now) => correct(g, p.id, 'wrong', now))}>Wrong</button>
                 </>
               )}
             </div>
