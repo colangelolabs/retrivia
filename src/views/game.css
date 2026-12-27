@@ -107,6 +107,36 @@ main:has(.gmbar) .push { --d: min(66vw, 32vh, 280px); }
   .mine, .playing:has(.mine) .top, .playing:has(.mine) > main > .link { --ink: #140d0b; --muted: #140d0b; color: #140d0b; }
 }
 
+/* How a question ended. The player who got it keeps their color all over the phone, and everyone else sees it in the badge. */
+.outcome { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 5vh 0 12px; text-align: center; }
+.outcome p { margin: 0; }
+.outcome .badge { position: relative; width: 112px; height: 112px; margin-bottom: 16px; border-radius: 50%; background: #2a2830; color: var(--muted); }
+.outcome .badge i { position: absolute; inset: 0; border-radius: 50%; opacity: 0; }
+.outcome .badge svg { position: absolute; inset: 0; fill: none; stroke: currentColor; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 40; }
+.outcome .who { font-size: 25px; font-weight: 700; line-height: 1.15; letter-spacing: -0.035em; overflow-wrap: anywhere; }
+.outcome .points { font-size: 76px; font-weight: 700; line-height: 1; letter-spacing: -0.06em; }
+.outcome .points small { font-size: 26px; letter-spacing: -0.03em; }
+.outcome .total { color: var(--muted); font-size: 17px; }
+.outcome .a { margin-top: 14px; font-size: 21px; font-weight: 700; line-height: 1.2; letter-spacing: -0.03em; overflow-wrap: anywhere; }
+.outcome .btn { margin-top: 14px; }
+.outcome:not(.won) { animation: arrive 0.3s ease-out backwards; }
+.won .badge { background: var(--c); color: #140d0b; animation: land 0.55s cubic-bezier(0.2, 1.4, 0.4, 1) backwards; }
+.won .badge i { box-shadow: 0 0 0 3px var(--c); animation: spread 1s 0.2s cubic-bezier(0.2, 0.6, 0.3, 1); }
+.won .badge i + i { animation-delay: 0.42s; }
+.won .badge svg { animation: stroke 0.38s 0.22s ease-out backwards; }
+.won .who { animation: arrive 0.4s 0.24s ease-out backwards; }
+.won .points { animation: land 0.55s 0.38s cubic-bezier(0.2, 1.4, 0.4, 1) backwards; }
+.won :is(.total, .a) { animation: arrive 0.4s 0.62s ease-out backwards; }
+.mine .won .badge { background: #140d0b; color: var(--c); }
+.mine .won .badge i { box-shadow: 0 0 0 3px #140d0b; }
+@keyframes land { from { opacity: 0; transform: scale(0.4); } }
+@keyframes spread { from { opacity: 0.8; transform: none; } to { opacity: 0; transform: scale(2.3); } }
+@keyframes stroke { from { stroke-dashoffset: 40; } }
+@keyframes arrive { from { opacity: 0; transform: translateY(12px); } }
+/* A miss is one short shake of the buzzer. */
+.push.missed { animation: nudge 0.36s ease-out; }
+@keyframes nudge { 25% { transform: translateX(-9px); } 60% { transform: translateX(6px); } }
+
 /* A closest guess: a number typed here, then everyone's once the answer is shown. */
 .guess { display: flex; flex-direction: column; gap: 12px; }
 .guess label { font-size: 18px; font-weight: 700; }

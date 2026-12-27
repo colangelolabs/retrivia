@@ -74,7 +74,7 @@ describe('twelve phones with different clocks and connections', () => {
     expect(hostNow.view.up).toBe('p11');
     expect(phones.every((p) => p.state!.view!.up === 'p11')).toBe(true);
     expect(JSON.stringify(phones.map((p) => p.state))).not.toContain('SECRET');
-    host.act(reveal); host.act((g) => judge(g, 'right'));
+    host.act(reveal); host.act((g, t) => judge(g, 'right', t));
     await run(5000);
     expect(phones[3].state!.view!.players.find((p) => p.id === 'p11')!.score).toBe(100);
     expect(phones[3].state!.view!.answer!.answer).toBe('SECRET a');
