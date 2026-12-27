@@ -119,7 +119,8 @@ export function Scores({ view, me, extra = 0 }: { view: View; me: string | null;
   const rest = view.phase === 'ask' ? (view.question?.picture ? 580 : 490) + extra : view.phase === 'judge' ? 9999 : choosing ? 250 + rows * 46 : 0;
   if (!n || keys) return null;
   if (!wide && height >= rest + list) return <PlayerList view={view} me={me} />;
-  return view.phase === 'ask' ? <Lamps view={view} me={me} /> : null;
+  // A closest guess has no buzzers, and its form needs the room.
+  return view.phase === 'ask' && !view.question?.unit ? <Lamps view={view} me={me} /> : null;
 }
 
 /** "You and Bob": whoever holds the phone comes first. */
