@@ -96,6 +96,9 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .snug .tune ~ .gmbar { padding: 10px; }
 .wide .screen:has(.tune) { display: grid; grid-template: minmax(0, 1fr) auto / 1fr 1fr; gap: 8px 12px; }
 .wide .screen:has(.tune) > :is(.gmbar, .notice) { grid-column: 1 / -1; }
+.wide .screen:has(.tune):has(.lamps) { grid-template-rows: minmax(0, 1fr) auto auto; }
+.wide .screen:has(.lamps) > .tune { grid-row: span 2; }
+.wide .tune ~ .lamps { grid-column: 2; }
 .playing.wide .tune ~ .game.in-ask { flex-direction: column; }
 /* With the keyboard open there is room for the question and what is being typed. */
 .keys .gmbar { gap: 8px; padding: 10px; }
@@ -293,13 +296,16 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .wide .in-ask > .ask, .wide .in-ask > .buzzer, .wide .in-ask > .guess { flex: 1 1 0; min-width: 0; min-height: 0; }
 .wide .gmbar { flex-direction: row; align-items: center; padding: 8px; }
 .wide .gmbar > * { flex: 1; }
-.playing.wide .question.long { font-size: 18px; }
+.playing.wide .in-ask .question { font-size: 23px; }
+.wide .game > .pickrows { grid-template-columns: 1fr 1fr; column-gap: 22px; min-height: calc((var(--n) + 1) * 19px); max-height: calc((var(--n) + 1) * 32px); }
+.playing.wide .in-ask .question.long { font-size: 18px; }
 .wide .outcome { flex-direction: row; flex-wrap: wrap; }
 
 .snug .outcome .badge { width: 84px; height: 84px; margin-bottom: 8px; }
 .snug .outcome .points { font-size: 60px; }
 .snug .in-judge > .ask { display: none; }
 /* The game master has the most to fit: the question, the buzzer and what someone said. */
+.playing.snug .gmbar .goon { display: none; }
 .snug .screen:has(.gmbar form) .buzzer { min-height: 104px; }
 .snug .screen:has(.gmbar form) .line small { display: none; }
 .snug .screen:has(.gmbar form) .push { --d: min(76cqw, 100cqh - 30px, 330px); }
