@@ -49,14 +49,15 @@ function Picture({ seat, picture, alt }: { seat: Seat; picture: string; alt: str
 /** Everyone, best first, in two columns when there are many. `children` adds a button or two for each. */
 export function PlayerList({ view, me, children }: { view: View; me: string | null; children?: (id: string) => ReactNode }) {
   const ranked = [...view.players].sort((a, b) => b.score - a.score);
+  const two = !children && ranked.length > 3;
   return (
-    <ol className={`board${children ? ' does-more' : ranked.length > 3 ? ' two' : ''}${view.phase === 'ask' ? ' asking' : ''}`} aria-label="Scores">
+    <ol className={`board${children ? ' does-more' : two ? ' two' : ''}${view.phase === 'ask' ? ' asking' : ''}`} aria-label="Scores">
       {ranked.map((p) => (
         <li key={p.id}>
           <span className="rank">{ranked.findIndex((o) => o.score === p.score) + 1}</span>
           <i className="dot" style={inColor(view, p.id)} />
-          <span className="name">{p.name}{p.id === me && ' (you)'}</span>
-          <span className={`state ${view.buzzers[p.id]}`}>{wordFor(view, p.id)}</span>
+          <span className="name">{p.id !== me ? p.name : two ? 'You' : `${p.name} (you)`}</span>
+          <span className={`state ${view.buzzers[p.id]}`}>{two && view.buzzers[p.id] === 'first' ? 'First' : wordFor(view, p.id)}</span>
           {children?.(p.id)}
           <span className="n">{p.score}</span>
         </li>
@@ -71,9 +72,9 @@ export function Scores({ view, me, extra = 0 }: { view: View; me: string | null;
   const n = view.players.length;
   const list = (n > 3 ? Math.ceil(n / 2) : n) * 34;
   const rows = view.board.filter((r) => r.left.some(Boolean)).length;
-  const choosing = view.phase === 'pick' && view.asked < view.total && (view.picker === me || extra > 0);
+  const choosing = view.phase === 'pick' && view.asked < view.total;
   // What the rest of the screen takes at least.
-  const rest = view.phase === 'ask' ? 470 + extra : view.phase === 'judge' ? 9999 : choosing ? 250 + rows * 46 : 0;
+  const rest = view.phase === 'ask' ? (view.question?.picture ? 580 : 490) + extra : view.phase === 'judge' ? 9999 : choosing ? 250 + rows * 46 : 0;
   return n > 0 && !keys && !wide && height >= rest + list ? <PlayerList view={view} me={me} /> : null;
 }
 
@@ -178,7 +179,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPi
           <div className="chiprow"><span className="chip">{q.row}</span><span className="chip plain">{pointsFor(q.level)}</span><span className="count">{view.asked} / {view.total}</span></div>
           {!shown && <p className="question">{q.picture ? 'Get ready: a picture' : q.sound ? 'Get ready to listen' : q.unit ? 'Get ready to guess a number' : 'Get ready'}</p>}
           {/* Loaded while everyone waits, so it is there when the question opens. */}
-          {q.picture && <div hidden={!shown}><Picture key={view.asked} seat={seat} picture={q.picture} alt={q.pictureAlt} /></div>}
+          {q.picture && <div className="pic" hidden={!shown}><Picture key={view.asked} seat={seat} picture={q.picture} alt={q.pictureAlt} /></div>}
           {shown && <p className={`question${q.text.length > 90 ? ' long' : ''}`}><QuestionWords text={q.text} /></p>}
         </div>
       )}
@@ -197,16 +198,15 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPi
       {!ending && view.phase === 'pick' && view.asked < view.total && (
         <>
           <p className="verdict">{view.picker === me ? 'Your turn to choose' : `${nameOf(view.picker)} chooses`}</p>
-          {(view.picker === me || mayPick) && (
-            <div className="pickrows" style={{ '--n': rows.length } as CSSProperties}>
-              {rows.map((r) => (
-                <div key={r.row} className="pickrow">
-                  <span>{r.row}</span>
-                  {r.left.map((n, i) => <button key={i} type="button" className="btn" disabled={!n} aria-label={`${r.row} for ${pointsFor(i + 1)}`} onClick={() => onPick(r.row, i + 1)}>{pointsFor(i + 1)}</button>)}
-                </div>
-              ))}
-            </div>
-          )}
+          {/* The others see the board too, but only the one who chooses can press. */}
+          <div className={`pickrows${view.picker === me || mayPick ? '' : ' watch'}`} style={{ '--n': rows.length } as CSSProperties}>
+            {rows.map((r) => (
+              <div key={r.row} className="pickrow">
+                <span>{r.row}</span>
+                {r.left.map((n, i) => <button key={i} type="button" className="btn" disabled={!n || !(view.picker === me || mayPick)} data-left={n} aria-label={`${r.row} for ${pointsFor(i + 1)}`} onClick={() => onPick(r.row, i + 1)}>{pointsFor(i + 1)}</button>)}
+              </div>
+            ))}
+          </div>
         </>
       )}
       {!ending && view.phase === 'pick' && view.asked === view.total && <p className="verdict">That was the last question</p>}
