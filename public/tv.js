@@ -144,7 +144,7 @@
     setTimeout(function () { if (!seat && document.querySelector('.final')) next(old); }, 12000);
   }
   /** Without a server the seat is still good, so the next game with this code shows by itself. */
-  function next(old) { if (LOCAL) begin(old); else joinScreen('', old.code); }
+  function next(old) { if (LOCAL || old.channel.indexOf('trial-') === 0) begin(old); else joinScreen('', old.code); }
   /** Asks where the game is now, and connects there. */
   function check() {
     if (checking || !seat) return;
