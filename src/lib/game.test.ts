@@ -273,7 +273,7 @@ describe('what players are sent', () => {
   });
   it('never holds which video a tune comes from', () => {
     const g = pick(start(join(newGame('Test', [q('a', 'Songs', 1, { artist: 'SECRET-artist', clip: { video: 'SECRET-video', start: 0 } })], RULES), 'ann', 'Ann'), () => 0), 'Songs', 1, T);
-    expect(viewOf(g).question?.tune).toBe(true);
+    expect(viewOf(g).question).toMatchObject({ tune: true, both: true });
     for (const x of [g, reveal(g, T)]) expect(JSON.stringify(viewOf(x))).not.toMatch(/SECRET-(video|artist)/);
   });
   it('holds only the current answer afterwards', () => {

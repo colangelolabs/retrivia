@@ -56,7 +56,7 @@ function advise(said: string, q: Question): Advice {
   if (song === 'right' && artist === 'right') return { mark: 'right', close: false, says: '' };
   if (song === 'right' || artist === 'right') {
     const [got, other, how] = song === 'right' ? ['song', 'artist', artist] : ['artist', 'song', song];
-    return { mark: 'half', close: true, says: `That is the ${got}. The ${other} is ${how === 'close' ? 'close' : 'not a match'}.` };
+    return { mark: 'half', close: true, says: `That is the ${got}. ${how === 'close' ? `The ${other} is close.` : `No match for the ${other}.`}` };
   }
   const close = song === 'close' || artist === 'close';
   return { mark: close ? null : 'wrong', close, says: close ? 'That is close. You decide.' : 'No match for the song or the artist.' };
@@ -71,29 +71,38 @@ const marksFor = (q: Question | null): [Mark, string][] => (q?.artist ? [['right
  */
 function Verdict({ question, name, once, onMark, onReveal }: { question: Question; name: string | null; once: (act: () => void) => void; onMark: (mark: Mark) => void; onReveal: () => void }) {
   const [said, setSaid] = useState('');
+  /** For a tune, which has a box each for the song and the artist. Either order counts. */
+  const [by, setBy] = useState('');
   const [heard, setHeard] = useState<Advice | null>(null);
   const field = useRef<HTMLInputElement>(null);
+  const second = useRef<HTMLInputElement>(null);
+  const both = !!question.artist;
+  const all = `${said} ${by}`.trim();
   function check(e: FormEvent) {
     e.preventDefault();
-    if (!said.trim()) return;
+    if (!all) return;
     once(() => {
-      const result = advise(said, question);
+      const result = advise(all, question);
       if (result.mark === 'right') { onMark('right'); return; }
       setHeard(result);
       // Puts the keyboard away, so the buttons are in sight.
       field.current?.blur();
+      second.current?.blur();
     });
   }
-  function type(text: string) {
-    setSaid(text);
+  function type(box: HTMLInputElement, set: (text: string) => void) {
+    set(box.value);
     // A phone's keyboard may still correct the last word as it closes, which is not new typing.
-    if (document.activeElement === field.current) setHeard(null);
+    if (document.activeElement === box) setHeard(null);
   }
+  const box = { type: 'text', className: 'grow', autoComplete: 'off', autoCapitalize: 'none', spellCheck: false, maxLength: 80 } as const;
+  const who = name ? `${name} said` : 'you said';
   return (
     <>
       <form className="row" onSubmit={check}>
-        <input ref={field} type="text" className="grow" aria-label={name ? `What ${name} said` : 'What you said'} placeholder={name ? `What did ${name} say?` : 'What did you say?'} autoFocus autoComplete="off" autoCapitalize="none" spellCheck={false} enterKeyHint="go" maxLength={80} value={said} onChange={(e) => type(e.target.value)} />
-        <button className="btn" type="submit" disabled={!said.trim()} {...stay}>Check</button>
+        <input {...box} ref={field} aria-label={both ? `The song ${who}` : `What ${who}`} placeholder={both ? 'Song' : name ? `What did ${name} say?` : 'What did you say?'} autoFocus enterKeyHint={both ? 'next' : 'go'} value={said} onChange={(e) => type(e.target, setSaid)} onKeyDown={(e) => { if (both && !by && e.key === 'Enter') { e.preventDefault(); second.current?.focus(); } }} />
+        {both && <input {...box} ref={second} aria-label={`The artist ${who}`} placeholder="Artist" enterKeyHint="go" value={by} onChange={(e) => type(e.target, setBy)} />}
+        <button className="btn" type="submit" disabled={!all} {...stay}>Check</button>
       </form>
       {heard && <p className={`heard ${heard.close ? 'close' : 'wrong'}`} role="status">{heard.says}</p>}
       <div className={`row${question.artist ? ' tight' : ''}`}>
@@ -284,7 +293,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
             <div className="row">
               {view.phase === 'pick' && !done && !ending && <button className="btn quiet" type="button" onClick={() => press(finish)}>Final scores now</button>}
               {ending
-                ? <><button className="btn danger" type="button" onClick={() => once(() => { room.current?.end(); onEnd(); })}>End it for everyone</button><button className="btn quiet" type="button" onClick={() => once(() => setEnding(false))}>Keep playing</button></>
+                ? <><button className="btn danger" type="button" onClick={() => once(() => { room.current?.end(); onEnd(); })}>End for everyone</button><button className="btn quiet" type="button" onClick={() => once(() => setEnding(false))}>Keep playing</button></>
                 : <button className="btn quiet" type="button" onClick={() => once(() => setEnding(true))}>End the game</button>}
             </div>
           </div>
@@ -341,7 +350,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
               </>
             ) : view.phase === 'judge' ? (
               <>
-                <h2>{view.up === me ? 'Were you right? Ask the room.' : view.question?.tune ? `What did ${nameOf(view.up)} get?` : `Was ${nameOf(view.up)} right?`}</h2>
+                <h2>{view.up === me ? 'Were you right? Ask the room.' : view.question?.both ? `What did ${nameOf(view.up)} get?` : `Was ${nameOf(view.up)} right?`}</h2>
                 <div className="row">
                   {marks.map(([mark, word]) => <button key={mark} className={`btn${mark === 'right' ? ' primary' : ''}`} type="button" onClick={() => press((g, now) => judge(g, mark, now))}>{word}</button>)}
                 </div>

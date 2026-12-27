@@ -152,7 +152,8 @@ every phone say so and offer the next one.
   the content security policy lets in as a frame and nothing more. Retrivia keeps the video's id,
   title and artist, never audio. The player shows the title and YouTube forbids covering it, so the
   other devices are only told that a song plays, and a host who plays along has to look away.
-  Naming the song and the artist earns the points, and naming one of them earns half.
+  Players say both the song and the artist out loud, which earns the points; one of them earns half.
+  The host marks what was said, or types it into a box for each to have it checked.
   A song that does not play can be skipped, which costs nobody anything.
 - **When the time to answer runs out** the screens say so and nothing else happens: only the host
   decides whether an answer was right.
