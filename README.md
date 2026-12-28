@@ -235,8 +235,8 @@ every phone say so and offer the next one.
   read only from inside a game. A pack with a `host_id` is kept to that account, which fills it from a
   file on the setup screen; adding the row itself is done in the database.
 - **The board.** Regular questions are one row, "General trivia", with every subject in turn, unless the host
-  asks for separate subjects. The emoji decks are also offered together as "Emojis", and emoji puzzles come
-  up nowhere else. A question is never dealt twice, whichever sources hold it (`src/lib/gameSetup.ts`).
+  asks for separate subjects. The emoji decks are also offered together as "Emojis", and emoji puzzles and word
+  scrambles come up only when their decks are chosen. A question is never dealt twice, whichever sources hold it (`src/lib/gameSetup.ts`).
 - `supabase/tests/games.sql` checks all of these access rules and rolls itself back.
 - With no Supabase project a game runs between the tabs of one browser, with a few sample questions.
 
