@@ -7,17 +7,17 @@ import { soundPlayer } from '../lib/gameSound';
 import { hear, hearTune, type Heard } from '../lib/heard';
 import { copyText, oneTap, stay } from '../lib/phone';
 import { playerAddress } from '../lib/tunes';
-import { Bar } from './GameFrame';
+import { Bar, HomeCheck } from './GameFrame';
 import GamePanel, { inColor, MyScore, PlayerList, Scores, useScreenOn } from './GamePanel';
 import GameSetup from './GameSetup';
 
 const HOST_KEY = 'retrivia.game.hosting';
 const USED_KEY = 'retrivia.game.used';
 /** The game lives here, answers included, so a reload carries on where it was. `at` is when it last changed. */
-interface Saved { seat: Seat; playing: boolean; game: Game; at: number }
+interface Saved { seat: Seat; playing: boolean; game: Game; at: number; locked?: boolean }
 /** A game left open for longer than this is over, so that a new evening does not start in the last one. */
-const OLD_MS = 6 * 60 * 60 * 1000;
-const lastGame = () => { const s = load<Saved | null>(HOST_KEY, null); return s && Date.now() - s.at < OLD_MS ? s : null; };
+export const OLD_MS = 6 * 60 * 60 * 1000;
+export const lastGame = () => { const s = load<Saved | null>(HOST_KEY, null); return s && Date.now() - s.at < OLD_MS ? s : null; };
 function load<T>(key: string, fallback: T): T { try { return JSON.parse(localStorage.getItem(key) ?? 'null') ?? fallback; } catch { return fallback; } }
 function keep(key: string, value: unknown) { try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(value)); } catch { /* only a reload is affected */ } }
 
@@ -159,10 +159,15 @@ const rulesOf = (s: GameSettings) => ({ losePoints: s.losePoints, answerMs: s.an
 function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: ReadonlySet<string>; onAsked: (id: string) => void; onEnd: () => void; report: (e: unknown) => void }) {
   const [state, setState] = useState<HostState | null>(null);
   const [setup, setSetup] = useState(false);
-  const [menu, setMenu] = useState<'menu' | 'players' | null>(null);
+  const [menu, setMenu] = useState<'menu' | 'players' | 'home' | null>(null);
   /** The player whose result or place is being changed on the menu. */
   const [chosen, setChosen] = useState<string | null>(null);
-  const [locked, setLocked] = useState(false);
+  /** The turn after which the host has taken over the choice, and from whom. */
+  const [choosingFor, setChoosingFor] = useState<{ turn: number; id: string } | null>(null);
+  const [locked, setLocked] = useState(!!first.locked);
+  const shut = useRef(locked);
+  /** How many changes the server has not answered yet. Leaving waits for them, or the game would come back without them. */
+  const asking = useRef(0);
   const [ending, setEnding] = useState(false);
   const [playing, setPlaying] = useState(first.playing);
   const [name, setName] = useState('');
@@ -179,7 +184,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   useEffect(() => {
     const r = hostRoom(games.open, seat.current.channel, load<Saved>(HOST_KEY, first).game, first.seat.player, (s) => {
       setState(s);
-      keep(HOST_KEY, { seat: seat.current, playing: plays.current, game: s.game, at: Date.now() });
+      keep(HOST_KEY, { seat: seat.current, playing: plays.current, game: s.game, at: Date.now(), locked: shut.current });
     });
     room.current = r;
     let hiddenAt = 0;
@@ -193,6 +198,9 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   const questionId = state?.game.question?.id;
   // The menu is never in the way of a question or a buzz.
   useEffect(() => { setMenu(null); setEnding(false); }, [view?.phase, view?.up, view?.turn]);
+  // Draws the board's own button once the screens are done showing how the question ended.
+  const [, redraw] = useState(0);
+  useEffect(() => { const t = window.setTimeout(() => redraw((n) => n + 1), Math.max(0, (view?.boardAt ?? 0) - Date.now()) + 20); return () => window.clearTimeout(t); }, [view?.boardAt]);
   useEffect(() => { if (questionId) onAsked(questionId); }, [questionId, onAsked]);
 
   // With no TV in the game, the sound plays here.
@@ -210,6 +218,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   const press = (change: (g: Game, now: number) => Game) => once(() => act(change));
   const nameOf = (id: string | null) => view.players.find((p) => p.id === id)?.name ?? '';
 
+  const goHome = () => once(() => { if (!asking.current) setMenu('home'); });
   function playToo(e: FormEvent) {
     e.preventDefault();
     if (!name.trim()) return;
@@ -217,16 +226,35 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
     act((g) => join(g, first.seat.player, name));
   }
   async function removePlayer(id: string) {
+    asking.current++;
     try {
       const channel = await games.remove(id);
       seat.current = { ...seat.current, channel };
       room.current?.moveWithout(id, channel);
-    } catch (e) { report(e); }
+    } catch (e) { report(e); } finally { asking.current--; }
   }
-  function lock(on: boolean) { games.lock(on).then(() => setLocked(on)).catch(report); }
+  /** Kept with the game, so that the menu still shows it after a reload or a look at the home screen. */
+  async function lock(on: boolean) {
+    asking.current++;
+    try {
+      await games.lock(on);
+      shut.current = on; setLocked(on);
+      const now = load<Saved | null>(HOST_KEY, null);
+      if (now) keep(HOST_KEY, { ...now, locked: on });
+    } catch (e) { report(e); } finally { asking.current--; }
+  }
+
+  if (menu === 'home') {
+    return (
+      <>
+        <Bar onHome={goHome} />
+        <HomeCheck onStay={() => setMenu(null)}><p>The game waits until you are back. Nobody loses their place or their points, and <b>Back to your game</b> on the home screen brings you back in.</p></HomeCheck>
+      </>
+    );
+  }
 
   if (setup) {
-    return <GameSetup again used={used} report={report} onBack={() => setSetup(false)} onReady={async (_, settings, questions) => { act((g) => hush(newGame(GAME_NAME, questions, rulesOf(settings), g.players, g.turn), g.quiet)); setSetup(false); }} />;
+    return <GameSetup again used={used} report={report} onHome={goHome} onBack={() => setSetup(false)} onReady={async (_, settings, questions) => { act((g) => hush(newGame(GAME_NAME, questions, rulesOf(settings), g.players, g.turn), g.quiet)); setChoosingFor(null); setSetup(false); }} />;
   }
 
   const guessing = !!view.question?.unit;
@@ -235,6 +263,11 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   const markable = (id: string) => (view.phase === 'pick' || (view.phase === 'judge' && guessing)) && (guessing || !!view.marks[id]);
   const done = view.phase === 'pick' && view.asked === view.total;
   const marks = marksFor(state.game.question);
+  /** While every screen shows how the question ended. */
+  const showing = (view.phase === 'pick' || view.phase === 'judge') && Date.now() < view.boardAt;
+  /** Whose turn to choose it is, when that is someone else's and the board is up. */
+  const other = view.phase === 'pick' && !done && view.picker !== me && !showing ? view.picker : null;
+  const choosing = other !== null && choosingFor?.turn === view.turn && choosingFor.id === other;
   // Taken away as soon as someone is up, which stops the music.
   const clip = view.phase === 'ask' && !view.up ? state.game.question?.clip : undefined;
   const heardSong = song.turn === view.turn ? song.times : 0;
@@ -245,7 +278,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
     const right = !!who && view.marks[who.id] === 'right';
     return (
       <>
-        <Bar />
+        <Bar onHome={goHome} />
         <main className="screen">
           <h2>Players</h2>
           {!who && <p>Tap a player to correct their last result or to remove them.</p>}
@@ -275,7 +308,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   if (menu) {
     return (
       <>
-        <Bar />
+        <Bar onHome={goHome} />
         <main className="screen">
           <h2>Game menu</h2>
           <p>Code <b>{seat.current.code}</b>. {state.tvs ? 'The TV is connected.' : 'No TV is connected.'}</p>
@@ -288,7 +321,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
                 <button className="btn" type="submit" disabled={!name.trim()}>Play too</button>
               </form>
             )}
-            <label className="check"><input type="checkbox" checked={locked} onChange={(e) => lock(e.target.checked)} />Lock the game to new players</label>
+            <label className="check"><input type="checkbox" checked={locked} onChange={(e) => void lock(e.target.checked)} />Lock the game to new players</label>
             <label className="check"><input type="checkbox" checked={!view.quiet} onChange={(e) => act((g) => hush(g, !e.target.checked))} />Sounds on the TV</label>
             <div className="row">
               {view.phase === 'pick' && !done && !ending && <button className="btn quiet" type="button" onClick={() => press(finish)}>Final scores now</button>}
@@ -305,7 +338,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
 
   return (
     <>
-      <Bar><MyScore view={view} me={me} /><button className="barbtn" type="button" onClick={() => once(() => setMenu('menu'))}>Menu</button></Bar>
+      <Bar onHome={goHome}><MyScore view={view} me={me} /><button className="barbtn" type="button" onClick={() => once(() => setMenu('menu'))}>Menu</button></Bar>
       <main className="screen">
         {!state.up && <p className="notice warn" role="status">Connecting…</p>}
         {view.phase === 'lobby' ? (
@@ -321,8 +354,8 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
         ) : (
           <>
             {clip && <Tune clip={clip} playing={heardSong} />}
-            <GamePanel view={view} me={me} seat={seat.current} offset={0} tapped={false} guess={me && state.game.guesses[me] ? { value: state.game.guesses[me].value, arrived: true } : null} mayPick onTap={(at) => me && act((g, now) => tap(g, me, g.turn, at, now))} onGuess={(value) => me && act((g, now) => guess(g, me, g.turn, value, now, now))} onPick={(row, level) => press((g, now) => pick(g, row, level, now))} onSkip={() => press(skip)} />
-            <Scores view={view} me={me} extra={view.phase === 'ask' ? (clip ? 320 : 90) : 1} />
+            <GamePanel view={view} me={me} seat={seat.current} offset={0} tapped={false} guess={me && state.game.guesses[me] ? { value: state.game.guesses[me].value, arrived: true } : null} host choosing={choosing} onTap={(at) => me && act((g, now) => tap(g, me, g.turn, at, now))} onGuess={(value) => me && act((g, now) => guess(g, me, g.turn, value, now, now))} onPick={(row, level) => press((g, now) => pick(g, choosing ? g.picker : me, row, level, now))} />
+            <Scores view={view} me={me} extra={view.phase === 'ask' ? (clip ? 320 : 90) : other ? 86 : 1} />
           </>
         )}
 
@@ -331,14 +364,20 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
             <button className="btn primary" type="button" disabled={!view.players.length} onClick={() => press((g) => start(g))}>Start with {view.players.length} {view.players.length === 1 ? 'player' : 'players'}</button>
           </div>
         )}
-        {done && <div className="dock"><button className="btn primary" type="button" onClick={() => press(finish)}>Final scores</button></div>}
+        {other && (
+          <section className="gmbar" aria-label="Game master">
+            <div className="row"><button className="btn quiet" type="button" onClick={() => once(() => setChoosingFor(choosing ? null : { turn: view.turn, id: other }))}>{choosing ? `Let ${nameOf(other)} choose` : `Choose for ${nameOf(other)}`}</button></div>
+          </section>
+        )}
+        {showing && <div className="dock"><button className="btn primary" type="button" onClick={() => press(skip)}>Go on</button></div>}
+        {done && !showing && <div className="dock"><button className="btn primary" type="button" onClick={() => press(finish)}>Final scores</button></div>}
         {view.phase === 'over' && (
           <div className="dock">
             <button className="btn primary" type="button" onClick={() => once(() => setSetup(true))}>Another round</button>
             {view.asked < view.total && <button className="btn quiet" type="button" onClick={() => press(playOn)}>Back to the board</button>}
           </div>
         )}
-        {(view.phase === 'ask' || view.phase === 'judge') && (
+        {(view.phase === 'ask' || view.phase === 'judge') && !showing && (
           <section className="gmbar" aria-label="Game master">
             {guessing ? (
               <>

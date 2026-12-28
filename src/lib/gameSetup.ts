@@ -7,6 +7,8 @@ import type { Card } from './types';
 export interface GameSettings {
   /** How many questions to take from each source, by source id. REGULAR is the shared question bank. */
   mix: Record<string, number>;
+  /** The regular questions are one row that mixes every subject. Otherwise each subject has a row, and `subjects` counts. */
+  general: boolean;
   /** Subjects for the regular questions. Empty means any. */
   subjects: string[];
   /** Decades and genres for Name That Tune. Empty means any. */
@@ -23,11 +25,15 @@ export interface GameSettings {
 }
 
 export const REGULAR = 'regular';
+export const GENERAL_TITLE = 'General trivia';
+/** Every deck of emoji puzzles as one source. */
+export const EMOJIS = 'emojis';
+export const EMOJIS_TITLE = 'Emojis';
 /** The closest-guess questions of every pack, chosen apart from the packs they come in. */
 export const CLOSEST = 'closest';
 /** The most sources one game can mix: each gets at least one row of the board. */
 export const MAX_SOURCES = MAX_ROWS;
-export const DEFAULT_SETTINGS: GameSettings = { mix: {}, subjects: [], songs: [], levels: [], pictures: true, sounds: true, losePoints: false, answerSeconds: 5, hostName: '' };
+export const DEFAULT_SETTINGS: GameSettings = { mix: {}, general: true, subjects: [], songs: [], levels: [], pictures: true, sounds: true, losePoints: false, answerSeconds: 5, hostName: '' };
 
 /** A question from the shared bank or a deck, as a game uses it. */
 export function cardQuestion(c: Pick<Card, 'id' | 'question' | 'answer' | 'note' | 'alternatives' | 'difficulty' | 'source'>, row: string, picture: string | null): Question {
@@ -60,6 +66,15 @@ function shuffle<T>(list: T[], random: () => number): T[] {
 /** A source of questions. `title` names the row that gathers its smaller subjects. */
 export interface Source { title: string; questions: Question[]; count: number }
 
+/** Takes one of the wanted level where there is one, from the subject this row has had least of. */
+function next(left: Question[], level: number, had: Map<string | undefined, number>): Question {
+  const times = (q: Question) => had.get(q.subject) ?? 0;
+  const right = left.filter((q) => q.level === level);
+  const best = (right.length ? right : left).reduce((a, b) => (times(b) < times(a) ? b : a));
+  had.set(best.subject, times(best) + 1);
+  return left.splice(left.indexOf(best), 1)[0];
+}
+
 /** Takes `count` questions in at most `rows` rows, going round the rows and levels in turn. Each row starts a level above the one before, so that a short round has every level too. */
 function take({ title, questions, count }: Source, rows: number, random: () => number): Question[] {
   const byRow = new Map<string, Question[]>();
@@ -74,24 +89,36 @@ function take({ title, questions, count }: Source, rows: number, random: () => n
     byRow.set(title, rest.map((q) => ({ ...q, row: title })));
   }
   const board = names.slice(0, rows).map((name) => byRow.get(name)!);
+  const had = board.map(() => new Map<string | undefined, number>());
   const out: Question[] = [];
   for (let turn = 0; out.length < count && board.some((left) => left.length); turn++) {
     for (const [i, left] of board.entries()) {
       if (!left.length || out.length >= count) continue;
-      const wanted = left.findIndex((q) => q.level === ((turn + i) % 3) + 1);
-      out.push(...left.splice(Math.max(wanted, 0), 1));
+      out.push(next(left, ((turn + i) % 3) + 1, had[i]));
     }
   }
   return out;
 }
 
-/** Deals a board from at most MAX_ROWS sources. Each gets a row, and the larger shares get the rows left over. */
+/** What makes two questions the same: a question can be in two sources, and many flags share their words. */
+const sameAs = (q: Question) => [q.text, q.picture, q.sound, q.clip?.video].join('|');
+
+/** Deals a board from at most MAX_ROWS sources, with no question twice. Each gets a row, and the larger shares get the rows left over, if they have the subjects for them. */
 export function deal(sources: Source[], random: () => number = Math.random): Question[] {
   const wanted = sources.filter((s) => s.count > 0 && s.questions.length > 0).slice(0, MAX_ROWS);
   const rows = wanted.map(() => 1);
-  for (let spare = MAX_ROWS - wanted.length; wanted.length && spare > 0; spare--) {
-    const each = wanted.map((s, i) => s.count / rows[i]);
+  const most = wanted.map((s) => new Set(s.questions.map((q) => q.row)).size);
+  for (let spare = MAX_ROWS - wanted.length; spare > 0 && rows.some((n, i) => n < most[i]); spare--) {
+    const each = wanted.map((s, i) => (rows[i] < most[i] ? s.count / rows[i] : 0));
     rows[each.indexOf(Math.max(...each))]++;
   }
-  return wanted.flatMap((s, i) => take(s, rows[i], random));
+  // The smallest source takes first, because it has the fewest to fall back on.
+  const seen = new Set<string>();
+  const dealt = wanted.map((): Question[] => []);
+  for (const i of [...wanted.keys()].sort((a, b) => wanted[a].questions.length - wanted[b].questions.length)) {
+    const fresh = [...new Map(wanted[i].questions.map((q) => [sameAs(q), q])).values()].filter((q) => !seen.has(q.id) && !seen.has(sameAs(q)));
+    dealt[i] = take({ ...wanted[i], questions: fresh }, rows[i], random);
+    for (const q of dealt[i]) seen.add(q.id).add(sameAs(q));
+  }
+  return dealt.flat();
 }

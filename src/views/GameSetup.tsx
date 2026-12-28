@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { Question } from '../lib/game';
-import { allowed, cardQuestion, CLOSEST, deal, DEFAULT_SETTINGS, MAX_SOURCES, REGULAR, splitClosest, type GameSettings } from '../lib/gameSetup';
+import { allowed, cardQuestion, CLOSEST, deal, DEFAULT_SETTINGS, EMOJIS, EMOJIS_TITLE, GENERAL_TITLE, MAX_SOURCES, REGULAR, splitClosest, type GameSettings } from '../lib/gameSetup';
 import { cleanCode, games, keepCode, ownCode, type QuestionSource } from '../lib/gameServer';
 import { resolveImage } from '../lib/images';
+import { EMOJI_PUZZLE, SCRAMBLE } from '../lib/match';
 import { store } from '../lib/store';
 import { DIFFICULTIES, SUBJECTS, subjectName } from '../lib/subjects';
 import { kindsOf, loadOwnSongs, readLink, saveOwnSongs, songQuestions, TUNES, TUNES_TITLE, type OwnSong } from '../lib/tunes';
@@ -19,13 +20,25 @@ const ANSWER_SECONDS = [5, 10, 15, 0];
 function savedSettings(): GameSettings | null {
   try { const raw = localStorage.getItem(SETTINGS_KEY); return raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : null; } catch { return null; }
 }
+const keepSettings = (s: GameSettings) => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch { /* the choices just are not remembered */ } };
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
-/** Questions from the shared bank, a batch for each level so that none is missing. */
+/** Questions from the shared bank, a batch for each level so that none is missing. Emoji puzzles and word scrambles come only from a source of their own. */
 async function regularQuestions(s: GameSettings): Promise<Question[]> {
   const levels = s.levels.length ? s.levels : DIFFICULTIES.map((d) => d.id);
-  const batches = await Promise.all(levels.map((level) => store.sampleCards(s.subjects, [level], 50)));
-  return batches.flat().map((c) => cardQuestion(c, subjectName(c.subject), resolveImage(c.image)));
+  const batches = await Promise.all(levels.map((level) => store.sampleCards(s.general ? [] : s.subjects, [level], 50)));
+  return batches.flat().filter((c) => !EMOJI_PUZZLE.test(c.question) && !SCRAMBLE.test(c.question)).map((c) => ({ ...cardQuestion(c, s.general ? GENERAL_TITLE : subjectName(c.subject), resolveImage(c.image)), subject: c.subject }));
+}
+
+/** The decks that are played only when they are chosen, which the list to add from has a part of its own for. */
+const isPuzzle = (s: QuestionSource) => s.kind === 'deck' && (s.id === EMOJIS || s.title.startsWith('Emoji ') || s.title === 'Word scramble');
+
+/** Every deck of emoji puzzles as one more source. Each deck can still be chosen by itself. */
+function withEmojis(found: QuestionSource[]): QuestionSource[] {
+  const decks = found.filter((s) => s.kind === 'deck' && s.title.startsWith('Emoji '));
+  if (!decks.length) return found;
+  const load = async () => (await Promise.all(decks.map((s) => s.load()))).flat().map((q) => ({ ...q, row: EMOJIS_TITLE }));
+  return [{ id: EMOJIS, kind: 'deck', title: EMOJIS_TITLE, description: '', size: decks.reduce((n, s) => n + s.size, 0), load }, ...found];
 }
 
 /** Adds and removes the host's own songs. */
@@ -60,9 +73,9 @@ function OwnSongs({ songs, onChange }: { songs: OwnSong[]; onChange: (songs: Own
 
 /**
  * Everything the host chooses before a game. `again` is set for another round with the same players,
- * who keep the code they joined with. `used` holds the questions already asked on this device.
+ * who keep the code they joined with, and `onHome` then asks before leaving them. `used` holds the questions already asked on this device.
  */
-export default function GameSetup({ again, used, onReady, onBack, report }: { again: boolean; onBack?: () => void; used: ReadonlySet<string>; onReady: (code: string, settings: GameSettings, questions: Question[]) => Promise<void>; report: (e: unknown) => void }) {
+export default function GameSetup({ again, used, onReady, onBack, onHome, report }: { again: boolean; onBack?: () => void; onHome?: () => void; used: ReadonlySet<string>; onReady: (code: string, settings: GameSettings, questions: Question[]) => Promise<void>; report: (e: unknown) => void }) {
   const [settings, setSettings] = useState<GameSettings>(() => savedSettings() ?? DEFAULT_SETTINGS);
   const [sources, setSources] = useState<QuestionSource[] | null>(null);
   const [loaded, setLoaded] = useState<Record<string, Question[]>>({});
@@ -76,10 +89,10 @@ export default function GameSetup({ again, used, onReady, onBack, report }: { ag
   const [problem, setProblem] = useState('');
   const [filling, setFilling] = useState('');
   const [own, setOwn] = useState<OwnSong[]>(loadOwnSongs);
-  const set = (change: Partial<GameSettings>) => setSettings((s) => ({ ...s, ...change }));
+  const set = (change: Partial<GameSettings>) => { changed.current = true; setSettings((s) => ({ ...s, ...change })); };
 
   useEffect(() => {
-    Promise.all([games.sources(), store.bankCounts()]).then(([found, bank]) => {
+    Promise.all([games.sources().then(withEmojis), store.bankCounts()]).then(([found, bank]) => {
       setSources(found);
       setCounts(bank);
       const known = new Set([CLOSEST, REGULAR, TUNES, ...found.map((s) => s.id)]);
@@ -92,6 +105,10 @@ export default function GameSetup({ again, used, onReady, onBack, report }: { ag
     }).catch(report);
   }, [report]);
 
+  // Kept as they are made, because the way home is on every screen.
+  const changed = useRef(false);
+  useEffect(() => { if (changed.current) keepSettings(settings); }, [settings]);
+
   // A chosen source is loaded at once, so the number of questions shown is the real one, and every pack is, to find the closest-guess questions.
   const chosen = Object.keys(settings.mix);
   useEffect(() => {
@@ -103,7 +120,7 @@ export default function GameSetup({ again, used, onReady, onBack, report }: { ag
   const ready = useMemo(() => splitClosest(loaded), [loaded]);
   const songs = useMemo(() => songQuestions(settings.songs, own), [settings.songs, own]);
   const left = useMemo(() => {
-    const out: Record<string, number> = { [REGULAR]: counts.filter((c) => (!settings.subjects.length || settings.subjects.includes(c.subject)) && (!settings.levels.length || settings.levels.includes(c.difficulty))).reduce((n, c) => n + Number(c.questions), 0), [TUNES]: allowed(songs, settings, used).length };
+    const out: Record<string, number> = { [REGULAR]: counts.filter((c) => (settings.general || !settings.subjects.length || settings.subjects.includes(c.subject)) && (!settings.levels.length || settings.levels.includes(c.difficulty))).reduce((n, c) => n + Number(c.questions), 0), [TUNES]: allowed(songs, settings, used).length };
     for (const [id, qs] of Object.entries(ready)) out[id] = allowed(qs, settings, used).length;
     return out;
   }, [counts, ready, settings, songs, used]);
@@ -113,14 +130,14 @@ export default function GameSetup({ again, used, onReady, onBack, report }: { ag
     try {
       await source.fill!(JSON.parse(await file.text()), (done, of) => setFilling(`${source.title}: ${done} of ${of} pictures and sounds`));
       setLoaded(({ [source.id]: _, ...rest }) => rest);
-      setSources(await games.sources());
+      setSources(withEmojis(await games.sources()));
       setFilling('');
     } catch (err) { setFilling(''); setProblem(`${source.title} did not load. ${err instanceof Error ? err.message : ''}`); }
   }
 
   const take = (id: string) => Math.min(settings.mix[id] ?? 0, left[id] ?? settings.mix[id] ?? 0);
   const total = chosen.reduce((n, id) => n + take(id), 0);
-  const titleOf = (id: string) => (id === REGULAR ? 'Regular questions' : id === CLOSEST ? 'Closest guess' : id === TUNES ? TUNES_TITLE : sources?.find((s) => s.id === id)?.title ?? '');
+  const titleOf = (id: string) => (id === REGULAR ? (settings.general ? GENERAL_TITLE : 'Regular questions') : id === CLOSEST ? 'Closest guess' : id === TUNES ? TUNES_TITLE : sources?.find((s) => s.id === id)?.title ?? '');
   const change = (id: string, by: number, button: Element) => {
     setTouched((t) => (t.includes(id) ? t : [...t, id]));
     const next = Math.max(0, Math.min((settings.mix[id] ?? 0) + by, left[id] ?? MOST, (settings.mix[id] ?? 0) + MOST - total));
@@ -131,7 +148,7 @@ export default function GameSetup({ again, used, onReady, onBack, report }: { ag
   };
   const fillable = (id: string) => sources?.find((s) => s.id === id && s.fill && !s.size);
   const packs = (sources ?? []).filter((s) => s.kind === 'pack');
-  const offered = [...(packs.length > PACK_ROWS ? packs.filter((s) => settings.mix[s.id] || touched.includes(s.id) || (s.fill && !s.size)) : packs).map((s) => s.id), REGULAR, ...(ready[CLOSEST].length || settings.mix[CLOSEST] ? [CLOSEST] : []), TUNES];
+  const offered = [...(packs.length > PACK_ROWS ? packs.filter((s) => settings.mix[s.id] || touched.includes(s.id) || (s.fill && !s.size)) : packs).map((s) => s.id), REGULAR, ...(ready[CLOSEST].length || settings.mix[CLOSEST] ? [CLOSEST] : []), TUNES, ...(sources?.some((s) => s.id === EMOJIS) ? [EMOJIS] : [])];
   const rows = [...new Set([...offered, ...chosen, ...touched])];
   const more = (sources ?? []).filter((s) => !rows.includes(s.id));
 
@@ -139,11 +156,11 @@ export default function GameSetup({ again, used, onReady, onBack, report }: { ag
     e.preventDefault();
     if (busy || !total) return;
     setBusy(true); setProblem('');
+    keepSettings(settings);
     try {
-      try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* the choices just are not remembered */ }
       const board = deal(await Promise.all(chosen.map(async (id) => ({
         title: id === REGULAR ? 'Mixed bag' : titleOf(id), count: take(id),
-        questions: allowed(id === REGULAR ? await regularQuestions(settings) : id === TUNES ? songs : ready[id] ?? [], settings, used),
+        questions: allowed(id === REGULAR ? await regularQuestions(settings) : id === TUNES ? (chosen.length > 1 ? songs.map((q) => ({ ...q, row: TUNES_TITLE })) : songs) : ready[id] ?? [], settings, used),
       }))));
       if (!board.length) throw new Error('Those choices leave no questions. Add another source or level.');
       await onReady(cleanCode(code), settings, board);
@@ -153,13 +170,13 @@ export default function GameSetup({ again, used, onReady, onBack, report }: { ag
 
   const names = (list: string[], none: string) => (list.length ? list.join(', ') : none);
   const rules = [names(DIFFICULTIES.filter((d) => settings.levels.includes(d.id)).map((d) => d.name), 'Every level'), settings.answerSeconds ? `${settings.answerSeconds} seconds to answer` : 'No time limit', settings.losePoints ? 'a miss loses points' : 'a miss costs nothing'].join(', ');
-  const kinds = [names(settings.subjects.map(subjectName), 'Any subject'), settings.pictures ? 'pictures' : 'no pictures', settings.sounds ? 'tunes' : 'no tunes'].join(', ');
+  const kinds = [settings.general ? `${GENERAL_TITLE} in one row` : names(settings.subjects.map(subjectName), 'A row for each subject'), settings.pictures ? 'pictures' : 'no pictures', settings.sounds ? 'tunes' : 'no tunes'].join(', ');
   const count = `${total} ${total === 1 ? 'question' : 'questions'}`;
 
   if (page !== 'start') {
     return (
       <>
-        <Bar />
+        <Bar onHome={onHome} />
         <div className="screen">
           {page === 'questions' && (
             <>
@@ -181,14 +198,14 @@ export default function GameSetup({ again, used, onReady, onBack, report }: { ag
               {more.length > 0 && (chosen.length >= MAX_SOURCES ? <p>{MAX_SOURCES} is the most for one game. Take one down to 0 to add another.</p> : (
                 <select aria-label="Add a category" value="" onChange={(e) => change(e.target.value, STEP, e.currentTarget)}>
                   <option value="">{more.some((s) => s.kind === 'pack') ? 'Add a pack or category…' : 'Add a category…'}</option>
-                  {(['pack', 'deck'] as const).map((kind) => {
-                    const some = more.filter((s) => s.kind === kind);
-                    return some.length > 0 && <optgroup key={kind} label={kind === 'pack' ? 'Packs' : 'Categories'}>{some.map((s) => <option key={s.id} value={s.id}>{s.title} ({s.size})</option>)}</optgroup>;
+                  {['Packs', 'Puzzles', 'Categories'].map((part) => {
+                    const some = more.filter((s) => part === (s.kind === 'pack' ? 'Packs' : isPuzzle(s) ? 'Puzzles' : 'Categories'));
+                    return some.length > 0 && <optgroup key={part} label={part}>{some.map((s) => <option key={s.id} value={s.id}>{s.title} ({s.size})</option>)}</optgroup>;
                   })}
                 </select>
               ))}
               {settings.mix[TUNES] !== undefined && <button type="button" className="choice" onClick={() => setPage('songs')}><span><b>Songs for {TUNES_TITLE}</b><small>{names(settings.songs, 'Any decade and genre')}</small></span></button>}
-              <button type="button" className="choice" onClick={() => setPage('kinds')}><span><b>Kinds and subjects</b><small>{kinds}</small></span></button>
+              <button type="button" className="choice" onClick={() => setPage('kinds')}><span><b>Subjects and kinds</b><small>{kinds}</small></span></button>
             </>
           )}
           {page === 'rules' && (
@@ -227,11 +244,15 @@ export default function GameSetup({ again, used, onReady, onBack, report }: { ag
           )}
           {page === 'kinds' && (
             <>
-              <h2>Kinds and subjects</h2>
+              <h2>Subjects and kinds</h2>
+              <div className="picks" role="group" aria-label="Regular questions">
+                <button type="button" className="pick" aria-pressed={settings.general} onClick={() => set({ general: true })}>One General trivia row</button>
+                <button type="button" className="pick" aria-pressed={!settings.general} onClick={() => set({ general: false })}>Separate subjects</button>
+              </div>
+              <p>{settings.general ? 'The regular questions mix every subject in one row.' : 'Each subject has a row. Choose none for any.'}</p>
+              <div className="fill">{!settings.general && <div className="picks" role="group" aria-label="Subjects">{SUBJECTS.map((s) => <button key={s.id} type="button" className="pick" aria-pressed={settings.subjects.includes(s.id)} onClick={() => set({ subjects: toggle(settings.subjects, s.id) })}>{s.name}</button>)}</div>}</div>
               <label className="check"><input type="checkbox" checked={settings.pictures} onChange={(e) => set({ pictures: e.target.checked })} />Picture questions</label>
               <label className="check"><input type="checkbox" checked={settings.sounds} onChange={(e) => set({ sounds: e.target.checked })} />Questions with a tune</label>
-              <p>Subjects for the regular questions. Choose none for any.</p>
-              <div className="fill"><div className="picks">{SUBJECTS.map((s) => <button key={s.id} type="button" className="pick" aria-pressed={settings.subjects.includes(s.id)} onClick={() => set({ subjects: toggle(settings.subjects, s.id) })}>{s.name}</button>)}</div></div>
             </>
           )}
           <div className="dock"><button className="btn primary" type="button" onClick={() => setPage(page === 'own' ? 'songs' : page === 'kinds' || page === 'songs' ? 'questions' : 'start')}>Done</button><p role="status">{count}</p></div>
@@ -242,7 +263,7 @@ export default function GameSetup({ again, used, onReady, onBack, report }: { ag
 
   return (
     <>
-      {again ? <Bar><button className="barbtn" type="button" onClick={onBack}>Back to the scores</button></Bar> : <FrontBar />}
+      {again ? <Bar onHome={onHome}><button className="barbtn" type="button" onClick={onBack}>Back to the scores</button></Bar> : <FrontBar />}
       <form className="screen" onSubmit={submit}>
         <div className="fill">
           <h2>{again ? 'Another round' : 'Start a game'}</h2>

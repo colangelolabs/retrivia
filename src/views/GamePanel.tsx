@@ -116,7 +116,7 @@ export function Scores({ view, me, extra = 0 }: { view: View; me: string | null;
   const rows = view.board.filter((r) => r.left.some(Boolean)).length;
   const choosing = view.phase === 'pick' && view.asked < view.total;
   // What the rest of the screen takes at least.
-  const rest = view.phase === 'ask' ? (view.question?.picture ? 580 : 490) + extra : view.phase === 'judge' ? 9999 : choosing ? 250 + rows * 46 : 0;
+  const rest = view.phase === 'ask' ? (view.question?.picture ? 580 : 490) + extra : view.phase === 'judge' ? 9999 : choosing ? Math.max(250 + rows * 46, 440) + extra : 0;
   if (!n || keys) return null;
   if (!wide && height >= rest + list) return <PlayerList view={view} me={me} />;
   // A closest guess has no buzzers, and its form needs the room.
@@ -130,9 +130,9 @@ function together(ids: string[], me: string | null, nameOf: (id: string) => stri
 
 /**
  * How the question ended, on every phone at once, before the board comes back. Drawn in the color of
- * whoever got it. The host's phone gets `onSkip`, which a tap anywhere here calls.
+ * whoever got it. The host's phone has a button under it to go on sooner.
  */
-function Outcome({ view, me, nameOf, onSkip }: { view: View; me: string | null; nameOf: (id: string) => string; onSkip?: () => void }) {
+function Outcome({ view, me, nameOf }: { view: View; me: string | null; nameOf: (id: string) => string }) {
   const got = view.players.filter((p) => earned(view.marks[p.id], 1)).map((p) => p.id);
   const mine = me !== null && got.includes(me);
   const points = earned(view.marks[got[0]], view.question?.level ?? 0);
@@ -141,25 +141,27 @@ function Outcome({ view, me, nameOf, onSkip }: { view: View; me: string | null; 
   const line = !got.length ? 'Nobody got it' : !view.question?.unit ? `${names} got ${half ? 'half' : 'it'}` : got.length > 1 ? `${names} tied` : `${names} ${mine ? 'were' : 'was'} closest`;
   const only = view.players.find((p) => p.id === got[0]);
   return (
-    <div className={`outcome${got.length ? ' won' : ''}`} style={inColor(view, mine ? me : got[0] ?? null)} role="status" onClick={onSkip}>
+    <div className={`outcome${got.length ? ' won' : ''}`} style={inColor(view, mine ? me : got[0] ?? null)} role="status">
       <span className="badge"><i /><i /><svg viewBox="0 0 48 48" aria-hidden="true"><path d={got.length ? 'M13 25.5l7.5 7.5L35 17' : 'M15 24h18'} /></svg></span>
       <p className="who">{line}{got.length > 0 && '!'}</p>
       {got.length > 0 && <p className="points">+{points}{got.length > 1 && <small> each</small>}</p>}
       {got.length === 1 && only && <p className="total">{mine ? 'You have' : 'Now on'} {only.score}</p>}
       {view.answer && <p className="a">{view.answer.answer}</p>}
-      {onSkip && !view.question?.unit && <button className="btn quiet" type="button">Tap to go on</button>}
+      {view.answer?.note && <p className="hook">{view.answer.note}</p>}
     </div>
   );
 }
 
 /**
  * What a player sees and can do, on the host's phone as well as everyone else's. `me` is null for a
- * host who is not playing, who may still choose for the others (`mayPick`). `guess` is for
- * the question that is up.
+ * host who is not playing. Only the player whose turn it is can choose, unless the host has said that they
+ * will do it for them (`choosing`). `guess` is for the question that is up.
  */
-export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPick, onTap, onGuess, onPick, onSkip }: {
-  view: View; me: string | null; seat: Seat; offset: number; tapped: boolean; guess: Sent | null; mayPick: boolean; onTap: (at: number) => void; onGuess: (value: number) => void; onPick: (row: string, level: number) => void; onSkip?: () => void;
+export default function GamePanel({ view, me, seat, offset, tapped, guess, host, choosing, onTap, onGuess, onPick }: {
+  view: View; me: string | null; seat: Seat; offset: number; tapped: boolean; guess: Sent | null; host: boolean; choosing: boolean; onTap: (at: number) => void; onGuess: (value: number) => void; onPick: (row: string, level: number) => void;
 }) {
+  const myTurn = me !== null && view.picker === me;
+  const mayPick = choosing || myTurn;
   const closing = (view.phase === 'pick' || view.phase === 'judge') && Date.now() + offset < view.boardAt;
   const now = useHostNow(offset, view.phase === 'ask' || closing);
   /** Every screen shows how the question ended, and the board waits. */
@@ -194,7 +196,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPi
     const heard = view.heard.includes(me);
     const canPress = !view.up && !view.marks[me] && !tapped && !heard;
     const [look, word, line, more] =
-      view.up === me ? seconds === 0 ? ['in', 'Time’s up', 'Did you get it?', mayPick ? 'Mark it below to go on.' : 'The game master decides.'] : ['in', seconds ?? 'Go', q?.both ? 'Say the song and the artist!' : 'You’re first. Say your answer!', q?.both ? 'Out loud. Just one is half the points.' : '']
+      view.up === me ? seconds === 0 ? ['in', 'Time’s up', 'Did you get it?', host ? 'Mark it below to go on.' : 'The game master decides.'] : ['in', seconds ?? 'Go', q?.both ? 'Say the song and the artist!' : 'You’re first. Say your answer!', q?.both ? 'Out loud. Just one is half the points.' : '']
       : view.up ? [view.beaten.includes(me) ? 'out' : 'wait', view.beaten.includes(me) ? 'Too late' : 'Wait', seconds === 0 ? `Time’s up for ${nameOf(view.up)}` : `${nameOf(view.up)} buzzed first`, view.beaten.includes(me) ? 'You buzzed too, just after.' : q?.both ? 'They say the song and the artist.' : '']
       : view.marks[me] ? ['out missed', 'Missed', view.losePoints ? `You missed this one: −${pointsFor(q?.level ?? 0)}` : 'You missed this one', 'The others can still buzz.']
       : !canPress ? ['in', 'Buzzed', heard ? 'Checking who was first' : 'Sending it…']
@@ -219,7 +221,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPi
       <i className="spill" />
       {view.phase === 'lobby' && <p className="question">{me ? `You are in, ${view.players.find((p) => p.id === me)?.name}. The game starts soon.` : 'Waiting for everyone to join.'}</p>}
 
-      {ending && <Outcome key={view.boardAt} view={view} me={me} nameOf={nameOf} onSkip={onSkip} />}
+      {ending && <Outcome key={view.boardAt} view={view} me={me} nameOf={nameOf} />}
       {!ending && q && (view.phase === 'ask' || view.phase === 'judge') && (
         <div key={view.asked} className="ask">
           <div className="chiprow"><span className="chip">{q.row}</span><span className="chip plain">{pointsFor(q.level)}</span><span className="count">{view.asked} / {view.total}</span></div>
@@ -243,13 +245,13 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPi
 
       {!ending && view.phase === 'pick' && view.asked < view.total && (
         <>
-          <p className="verdict">{view.picker === me ? 'Your turn to choose' : `${nameOf(view.picker)} chooses`}</p>
+          <p className="verdict">{!view.picker ? 'Waiting for someone to join' : myTurn ? 'Your turn to choose' : choosing ? `Choose for ${nameOf(view.picker)}` : `${nameOf(view.picker)} chooses`}</p>
           {/* The others see the board too, but only the one who chooses can press. */}
-          <div className={`pickrows${view.picker === me || mayPick ? '' : ' watch'}`} style={{ '--n': rows.length } as CSSProperties}>
+          <div className={`pickrows${mayPick ? '' : ' watch'}`} style={{ '--n': rows.length } as CSSProperties}>
             {rows.map((r) => (
               <div key={r.row} className="pickrow">
                 <span>{r.row}</span>
-                {r.left.map((n, i) => <button key={i} type="button" className="btn" disabled={!n || !(view.picker === me || mayPick)} data-left={n} aria-label={`${r.row} for ${pointsFor(i + 1)}`} onClick={() => onPick(r.row, i + 1)}>{pointsFor(i + 1)}</button>)}
+                {r.left.map((n, i) => <button key={i} type="button" className="btn" disabled={!n || !mayPick} data-left={n} aria-label={`${r.row} for ${pointsFor(i + 1)}`} onClick={() => onPick(r.row, i + 1)}>{pointsFor(i + 1)}</button>)}
               </div>
             ))}
           </div>

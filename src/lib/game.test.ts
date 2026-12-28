@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { correct, drop, endGo, guess, join, judge, LEAD_MS, MAX_PLAYERS, MISSED_MS, newGame, pick, remove, REOPEN_MS, reveal, RIGHT_MS, setMark, SETTLE_MS, skip, start, tap, tick, toBoard, viewOf, wordFor, type Game, type Question } from './game';
+import { correct, drop, endGo, guess, join, judge, LEAD_MS, MAX_PLAYERS, MOST_READ_MS, newGame, pick, READ_MS, readMs, remove, REOPEN_MS, reveal, setMark, SETTLE_MS, skip, start, tap, tick, toBoard, viewOf, wordFor, type Game, type Question } from './game';
 import { allowed, CLOSEST, deal, splitClosest } from './gameSetup';
 
 const q = (id: string, row = 'History', level = 1, more: Partial<Question> = {}): Question => ({
@@ -16,7 +16,7 @@ function started(rules = RULES): Game {
   for (const name of ['Ann', 'Ben', 'Cat', 'Dan']) g = join(g, name.toLowerCase(), name);
   return start(g, () => 0);
 }
-const asked = (rules = RULES) => pick(started(rules), 'Music', 3, T);
+const asked = (rules = RULES) => pick(started(rules), 'ann', 'Music', 3, T);
 const OPEN = T + LEAD_MS;
 const scores = (g: Game) => Object.fromEntries(g.players.map((p) => [p.name, p.score]));
 const SETTLED = OPEN + SETTLE_MS;
@@ -80,7 +80,7 @@ describe('what each buzzer is doing', () => {
   it('keeps the marks on the board, and starts the next question clean', () => {
     const board = judge(reveal(buzzed(['ann', 'ben']), SETTLED), 'right', SETTLED);
     expect(shown(board)).toMatchObject({ ann: 'right', cat: 'idle' });
-    expect(shown(pick(board, 'History', 1, SETTLED))).toMatchObject({ ann: 'ready', ben: 'ready' });
+    expect(shown(pick(board, board.picker, 'History', 1, SETTLED))).toMatchObject({ ann: 'ready', ben: 'ready' });
   });
 });
 
@@ -96,7 +96,7 @@ describe('after a miss', () => {
     expect(tap(missed, 'ann', 2, reopened + 5, reopened + 10)).toBe(missed);
   });
   it('shows the answer once everyone here has missed, and lets a mark be changed after', () => {
-    const alone = endGo(tick(tap(pick(start(join(newGame('', [q('a')], RULES), 'ann', 'Ann'), () => 0), 'History', 1, T), 'ann', 1, OPEN, OPEN), SETTLED), SETTLED);
+    const alone = endGo(tick(tap(pick(start(join(newGame('', [q('a')], RULES), 'ann', 'Ann'), () => 0), 'ann', 'History', 1, T), 'ann', 1, OPEN, OPEN), SETTLED), SETTLED);
     expect(viewOf(alone)).toMatchObject({ phase: 'pick', up: null, picker: 'ann', marks: { ann: 'wrong' }, answer: { answer: 'SECRET-a' } });
     expect(scores(setMark(alone, 'ann', 'right')).Ann).toBe(100);
     expect(endGo(buzzed(['ann']), SETTLED, ['ben', 'cat']).phase).toBe('ask');
@@ -150,7 +150,7 @@ describe('marking', () => {
   it('gives half the points for half an answer, and the next choice', () => {
     const g = judge(shown({ ...RULES, losePoints: true }), 'half', SETTLED);
     expect(scores(g).Ann).toBe(150);
-    expect(g).toMatchObject({ phase: 'pick', picker: 'ann', boardAt: SETTLED + RIGHT_MS });
+    expect(g).toMatchObject({ phase: 'pick', picker: 'ann', boardAt: SETTLED + READ_MS });
     expect(scores(setMark(g, 'ann', 'right')).Ann).toBe(300);
   });
   it('puts a question that cannot be played away, as if it had not been chosen', () => {
@@ -161,6 +161,17 @@ describe('marking', () => {
     expect(back).toMatchObject({ phase: 'pick', question: null, asked: g.asked - 1, picker: g.chooser, marks: {} });
     expect(back.players.map((p) => p.score)).toEqual(g.players.map((p) => p.score));
     expect(viewOf(back)).toMatchObject({ answer: null, total: viewOf(g).total - 1 });
+  });
+  it('lets only the player whose turn it is choose', () => {
+    const g = started();
+    for (const by of ['ben', 'nobody', null]) expect(pick(g, by, 'Music', 3, T)).toBe(g);
+    expect(pick(g, 'ann', 'Music', 3, T).phase).toBe('ask');
+  });
+  it('gives the choice to whoever comes in after everyone was removed', () => {
+    const g = ['ann', 'ben', 'cat', 'dan'].reduce((x, id) => remove(x, id, T), started());
+    expect(join(g, 'eve', 'Eve').picker).toBe('eve');
+    expect(join(started(), 'eve', 'Eve').picker).toBe('ann');
+    expect(join(empty, 'eve', 'Eve').picker).toBeNull();
   });
   it('carries on when the player who is up, or being marked, is removed', () => {
     expect(remove(buzzed(['ann']), 'ann', SETTLED)).toMatchObject({ phase: 'ask', up: null, turn: 2, marks: {} });
@@ -173,25 +184,30 @@ describe('marking', () => {
 describe('showing how a question ended', () => {
   const up = buzzed(['ann']);
   const right = judge(reveal(up, SETTLED), 'right', SETTLED);
-  it('holds the board back for a right answer, and for less long when nobody gets it', () => {
-    expect(viewOf(right)).toMatchObject({ phase: 'pick', marks: { ann: 'right' }, boardAt: SETTLED + RIGHT_MS });
-    expect(judge(reveal(up, SETTLED), 'wrong', SETTLED).boardAt).toBe(SETTLED + MISSED_MS);
-    expect(endGo(up, SETTLED, ['ben', 'cat', 'dan'])).toMatchObject({ phase: 'pick', boardAt: SETTLED + MISSED_MS });
+  it('holds the board back until it has been read, however it ended', () => {
+    expect(viewOf(right)).toMatchObject({ phase: 'pick', marks: { ann: 'right' }, boardAt: SETTLED + READ_MS });
+    expect(judge(reveal(up, SETTLED), 'wrong', SETTLED).boardAt).toBe(SETTLED + READ_MS);
+    expect(endGo(up, SETTLED, ['ben', 'cat', 'dan'])).toMatchObject({ phase: 'pick', boardAt: SETTLED + READ_MS });
   });
-  it('does not hold it back while others can still buzz, or when the host gives up on the question', () => {
+  it('does so when the host gives up on the question, and not while others can still buzz', () => {
     expect(endGo(up, SETTLED)).toMatchObject({ phase: 'ask', boardAt: 0 });
-    expect(reveal(asked(), SETTLED).boardAt).toBe(0);
+    expect(reveal(asked(), SETTLED)).toMatchObject({ phase: 'pick', boardAt: SETTLED + READ_MS });
+  });
+  it('gives a long answer more time, up to a limit', () => {
+    expect(readMs(q('a'))).toBe(READ_MS);
+    expect(readMs(q('a', 'History', 1, { note: 'n'.repeat(100) }))).toBeGreaterThan(READ_MS + 2000);
+    expect(readMs(q('a', 'History', 1, { note: 'n'.repeat(900) }))).toBe(MOST_READ_MS);
   });
   it('can be skipped, and starts afresh with the next question', () => {
     expect(skip(right)).toEqual({ ...right, boardAt: 0 });
-    expect(pick(right, 'History', 1, SETTLED + 9000)).toMatchObject({ phase: 'ask', boardAt: 0 });
+    expect(pick(right, right.picker, 'History', 1, SETTLED + 9000)).toMatchObject({ phase: 'ask', boardAt: 0 });
   });
   it('follows a corrected mark, with the points', () => {
     const wrong = correct(right, 'ann', 'wrong', SETTLED + 9000);
-    expect(wrong).toMatchObject({ marks: { ann: 'wrong' }, boardAt: SETTLED + 9000 + MISSED_MS });
+    expect(wrong).toMatchObject({ marks: { ann: 'wrong' }, boardAt: SETTLED + 9000 + READ_MS });
     expect(scores(wrong).Ann).toBe(0);
     const ben = correct(wrong, 'ben', 'right', SETTLED + 10_000);
-    expect(ben).toMatchObject({ picker: 'ben', boardAt: SETTLED + 10_000 + RIGHT_MS });
+    expect(ben).toMatchObject({ picker: 'ben', boardAt: SETTLED + 10_000 + READ_MS });
     expect(scores(ben)).toMatchObject({ Ann: 0, Ben: 300 });
   });
 });
@@ -200,7 +216,7 @@ describe('a closest guess', () => {
   /** Cat is off by 10, Ben by 20 and Ann by 500. Dan sends nothing. */
   const up = (rules = RULES, number = 1000) => {
     const g = { ...started(rules), board: [q('n', 'Music', 3, { closest: { number, unit: 'people' } })] };
-    return pick(g, 'Music', 3, T);
+    return pick(g, g.picker, 'Music', 3, T);
   };
   const type = (g: Game, id: string, value: number, n = 1) => guess(g, id, 1, value, n, OPEN + n);
   const all = (rules = RULES) => type(type(type(up(rules), 'ann', 500), 'ben', 1020), 'cat', 990);
@@ -218,7 +234,7 @@ describe('a closest guess', () => {
   });
   it('shows who was closest before the guesses, unless nobody guessed or the points are taken back', () => {
     const g = reveal(all(), SETTLED);
-    expect(g).toMatchObject({ phase: 'judge', boardAt: SETTLED + RIGHT_MS });
+    expect(g).toMatchObject({ phase: 'judge', boardAt: SETTLED + READ_MS });
     expect(toBoard(g).boardAt).toBe(0);
     expect(reveal(up(), SETTLED).boardAt).toBe(0);
     expect(correct(g, 'cat', 'wrong', SETTLED).boardAt).toBe(0);
@@ -272,7 +288,7 @@ describe('what players are sent', () => {
     for (const g of [started(), asked(), buzzed(['ann']), endGo(buzzed(['ann']), SETTLED)]) expect(JSON.stringify(viewOf(g))).not.toMatch(/SECRET|ALSO|NOTE|CREDIT/);
   });
   it('never holds which video a tune comes from', () => {
-    const g = pick(start(join(newGame('Test', [q('a', 'Songs', 1, { artist: 'SECRET-artist', clip: { video: 'SECRET-video', start: 0 } })], RULES), 'ann', 'Ann'), () => 0), 'Songs', 1, T);
+    const g = pick(start(join(newGame('Test', [q('a', 'Songs', 1, { artist: 'SECRET-artist', clip: { video: 'SECRET-video', start: 0 } })], RULES), 'ann', 'Ann'), () => 0), 'ann', 'Songs', 1, T);
     expect(viewOf(g).question).toMatchObject({ tune: true, both: true });
     for (const x of [g, reveal(g, T)]) expect(JSON.stringify(viewOf(x))).not.toMatch(/SECRET-(video|artist)/);
   });
@@ -304,6 +320,25 @@ describe('dealing a board', () => {
   });
   it('has every level in a round with a question in each row', () => {
     expect(deal([source('Bank', pack('bank', 90, 10), 5)]).map((x) => x.level).sort()).toEqual([1, 1, 2, 2, 3]);
+  });
+  it('gives one row to a source with one subject, however large its share', () => {
+    const board = deal([source('General', pack('general', 90, 1), 20), source('Xmas', pack('xmas', 90, 3), 10)]);
+    expect(board.filter((x) => x.id.startsWith('general'))).toHaveLength(20);
+    expect(new Set(board.map((x) => x.row)).size).toBe(4);
+  });
+  it('mixes the subjects within a row at every level', () => {
+    const many = Array.from({ length: 150 }, (_, i) => ({ ...q(`m${i}`, 'General', (i % 3) + 1), subject: i < 90 ? 'big' : `s${i % 10}` }));
+    const board = deal([source('General', many, 10)]);
+    expect(new Set(board.map((x) => x.subject)).size).toBeGreaterThanOrEqual(9);
+    expect([1, 2, 3].map((n) => board.filter((x) => x.level === n).length)).toEqual([4, 3, 3]);
+  });
+  it('never deals a question twice, also when two sources hold it', () => {
+    const movies = pack('movie', 20, 1), mix = pack('mix', 20, 1);
+    for (let i = 0; i < 50; i++) {
+      const board = deal([source('Emojis', [...movies, ...mix], 20), source('Movies', movies, 15), source('Copies', movies.map((x) => ({ ...x, id: `copy-${x.id}` })), 5)]);
+      expect(board).toHaveLength(40);
+      expect(new Set(board.map((x) => x.text)).size).toBe(40);
+    }
   });
   it('gives what there is when a source is short', () => {
     expect(deal([source('Tiny', pack('tiny', 4), 10)])).toHaveLength(4);

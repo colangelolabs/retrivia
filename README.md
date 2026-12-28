@@ -180,6 +180,11 @@ every phone say so and offer the next one.
 - **The host's device runs the game.** It holds the questions and answers, and sends the others only
   what they may see: the answer goes out when the host shows it. The game is kept in the host's
   browser, so a reload carries on where it was.
+- **The logo leads home** from every screen. During a game it asks first and ends nothing: a player keeps
+  their place, and without the host the game waits. The front page then starts with **Back to your game**,
+  for six hours. On the TV the logo works before a game and not during one.
+- **Only the player whose turn it is chooses** the next question, and the host's device refuses anyone
+  else. The host can choose for them with a button of its own, for a phone that has gone.
 - **Who buzzed first** goes by when the buzzer was pressed. Each phone works out the difference
   between its clock and the host's, a question opens on every screen at the same moment, and the
   host waits half a second after the first press arrives before naming anyone (`SETTLE_MS` in
@@ -197,6 +202,8 @@ every phone say so and offer the next one.
   match without showing the answer, because the host may be playing. A right answer
   counts at once, and the mark can be changed from the menu; for the rest the host decides
   (`src/lib/heard.ts`). What is typed stays on the host's device.
+- **How a question ended**, with the answer, stays on every screen for seven seconds, or up to fifteen for
+  a long one (`readMs`). Only the host can go on sooner, so nobody skips it for the others.
 - **After a miss** the buzzers open again for everyone who has
   not yet had a go.
 - **How a question ended** is shown on every screen for a few seconds before the board comes back: who
@@ -227,6 +234,9 @@ every phone say so and offer the next one.
   games. Those packs are rows in `game_packs`, with pictures and sounds in `game_media`, which can be
   read only from inside a game. A pack with a `host_id` is kept to that account, which fills it from a
   file on the setup screen; adding the row itself is done in the database.
+- **The board.** Regular questions are one row, "General trivia", with every subject in turn, unless the host
+  asks for separate subjects. The emoji decks are also offered together as "Emojis", and emoji puzzles and word
+  scrambles come up only when their decks are chosen. A question is never dealt twice, whichever sources hold it (`src/lib/gameSetup.ts`).
 - `supabase/tests/games.sql` checks all of these access rules and rolls itself back.
 - With no Supabase project a game runs between the tabs of one browser, with a few sample questions.
 

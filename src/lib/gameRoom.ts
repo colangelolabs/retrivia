@@ -127,7 +127,7 @@ export function hostRoom(open: OpenLink, channel: string, first: Game, own: stri
     if (m.t === 'hi') act((g) => join(g, m.id, m.name));
     if (m.t === 'tap') act((g, t) => tap(g, m.id, m.turn, m.at, t));
     if (m.t === 'guess') act((g, t) => guess(g, m.id, m.turn, m.value, m.n, t));
-    if (m.t === 'pick' && game.picker === m.id) act((g, t) => pick(g, m.row, m.level, t));
+    if (m.t === 'pick') act((g, t) => pick(g, m.id, m.row, m.level, t));
   }
 
   function wake() {
@@ -293,7 +293,7 @@ export function guestRoom(open: OpenLink, channel: string, me: { id: string; nam
       if (closed) return;
       if (now() - heardAt > BEAT_MS * 2) void check(); else { hello(); sync(); }
     },
-    sleep() { if (up) link.send({ t: 'away', id: me.id }); },
+    sleep() { if (up && !closed) link.send({ t: 'away', id: me.id }); },
     close,
   };
 }
