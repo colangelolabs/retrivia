@@ -166,6 +166,8 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   const [choosingFor, setChoosingFor] = useState<{ turn: number; id: string } | null>(null);
   const [locked, setLocked] = useState(!!first.locked);
   const shut = useRef(locked);
+  /** How many changes the server has not answered yet. Leaving waits for them, or the game would come back without them. */
+  const asking = useRef(0);
   const [ending, setEnding] = useState(false);
   const [playing, setPlaying] = useState(first.playing);
   const [name, setName] = useState('');
@@ -216,7 +218,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   const press = (change: (g: Game, now: number) => Game) => once(() => act(change));
   const nameOf = (id: string | null) => view.players.find((p) => p.id === id)?.name ?? '';
 
-  const goHome = () => once(() => setMenu('home'));
+  const goHome = () => once(() => { if (!asking.current) setMenu('home'); });
   function playToo(e: FormEvent) {
     e.preventDefault();
     if (!name.trim()) return;
@@ -224,20 +226,22 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
     act((g) => join(g, first.seat.player, name));
   }
   async function removePlayer(id: string) {
+    asking.current++;
     try {
       const channel = await games.remove(id);
       seat.current = { ...seat.current, channel };
       room.current?.moveWithout(id, channel);
-    } catch (e) { report(e); }
+    } catch (e) { report(e); } finally { asking.current--; }
   }
   /** Kept with the game, so that the menu still shows it after a reload or a look at the home screen. */
   async function lock(on: boolean) {
+    asking.current++;
     try {
       await games.lock(on);
       shut.current = on; setLocked(on);
       const now = load<Saved | null>(HOST_KEY, null);
       if (now) keep(HOST_KEY, { ...now, locked: on });
-    } catch (e) { report(e); }
+    } catch (e) { report(e); } finally { asking.current--; }
   }
 
   if (menu === 'home') {
