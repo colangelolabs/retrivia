@@ -111,10 +111,14 @@ export function createLocalStore(): Store {
       }));
     },
     async sampleCards(subjects, difficulties, count) {
+      // Test copy only: a made-up bank with every subject, and emoji puzzles that a game has to leave out.
+      const made = ['general', 'geography', 'history', 'science', 'technology', 'math', 'literature', 'arts', 'music', 'film-tv', 'games', 'sports'].flatMap((subject) => [1, 2, 3].flatMap((difficulty) => Array.from({ length: 8 }, (_, i) => fill({ id: `${subject}-${difficulty}-${i}`, deck_id: 'made', question: i ? `Made-up ${subject} question ${difficulty}-${i}?` : 'Name this slip: 🌊🐴', answer: `Answer ${i}`, note: '', alternatives: [], subject, difficulty } as never))));
+      if (window.location.search.startsWith('?packs')) return made.filter((c) => (!subjects.length || subjects.includes(c.subject)) && difficulties.includes(c.difficulty)).sort(() => Math.random() - 0.5).slice(0, count);
       const pool = read().cards.map(fill).filter((c) => (!subjects.length || subjects.includes(c.subject)) && (!difficulties.length || difficulties.includes(c.difficulty)));
       return pool.map((c) => [Math.random(), c] as const).sort((a, b) => a[0] - b[0]).slice(0, count).map((x) => x[1]);
     },
     async bankCounts() {
+      if (window.location.search.startsWith('?packs')) return ['general', 'geography', 'history'].flatMap((subject) => [1, 2, 3].map((difficulty) => ({ subject, difficulty, questions: 500 })));
       const counts = new Map<string, number>();
       for (const c of read().cards.map(fill)) counts.set(`${c.subject}|${c.difficulty}`, (counts.get(`${c.subject}|${c.difficulty}`) ?? 0) + 1);
       return [...counts].map(([k, questions]) => ({ subject: k.split('|')[0], difficulty: Number(k.split('|')[1]), questions }));
