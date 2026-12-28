@@ -46,7 +46,7 @@ export function HomeCheck({ children, onStay }: { children: ReactNode; onStay: (
     <main className="screen" onKeyDown={(e) => { if (e.key === 'Escape') stay(); }}>
       <div className="fill" id="home-check"><h2>Go to the home screen?</h2>{children}</div>
       <div className="dock">
-        <button className="btn primary" type="button" autoFocus aria-describedby="home-check" onClick={() => once(stay)}>Stay in the game</button>
+        <button className="btn primary" type="button" autoFocus aria-describedby="home-check" onClick={() => once(stay)}>Keep playing</button>
         <button className="btn" type="button" onClick={() => once(() => { window.location.hash = HOME; })}>Go home</button>
       </div>
     </main>

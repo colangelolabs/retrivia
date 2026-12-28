@@ -154,7 +154,7 @@
     var old = seat, list = el('ol', 'final');
     if (view) ranked().forEach(function (p, i, order) { add(list, el('li', '', placeOf(order, i) + '. ' + p.name + ' ' + p.score)); });
     stopSound(); forget(); drawn = '';
-    show(head('Retrivia on TV'), add(el('div', 'main'), el('p', 'huge', 'Game over'), list, el('p', 'muted', 'Thanks for playing'), add(el('div'), button('Next game', 'go', function () { unlock(); next(old); }))));
+    show(head('Retrivia on TV', true), add(el('div', 'main'), el('p', 'huge', 'Game over'), list, el('p', 'muted', 'Thanks for playing'), add(el('div'), button('Next game', 'go', function () { unlock(); next(old); }))));
     root.querySelector('button.go').focus();
     // Long enough to read a full table of scores.
     setTimeout(function () { if (!seat && root.contains(list)) next(old); }, 60000);
