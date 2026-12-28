@@ -23,8 +23,8 @@ export default function GameJoin({ code: given }: { code: string }) {
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
 
-  // The code stays in the form, because a game master's phone keeps its code for the next game.
-  const leave = useCallback((why: string) => { setCode((c) => read()?.seat.code ?? c); write(null); setSaved(null); setProblem(why); }, []);
+  // The code stays in the form, because a game master's phone keeps its code for the next game. A newer game's seat, from another tab, stays too.
+  const leave = useCallback((left: Seat, why: string) => { setCode(left.code); if (read()?.seat.seat === left.seat) write(null); setSaved(null); setProblem(why); }, []);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -65,7 +65,7 @@ function LeaveButton({ onLeave }: { onLeave: () => void }) {
   return <button className="barbtn" type="button" onClick={() => once(() => (sure ? onLeave() : setSure(true)))}>{sure ? 'Tap again to leave' : 'Leave'}</button>;
 }
 
-function Playing({ saved, onLeave }: { saved: Saved; onLeave: (why: string) => void }) {
+function Playing({ saved, onLeave }: { saved: Saved; onLeave: (left: Seat, why: string) => void }) {
   const [state, setState] = useState<GuestState | null>(null);
   /** Whether the way home has been pressed, which is asked about first. */
   const [leaving, setLeaving] = useState(false);
@@ -74,7 +74,7 @@ function Playing({ saved, onLeave }: { saved: Saved; onLeave: (why: string) => v
   useScreenOn();
 
   useEffect(() => {
-    const r = guestRoom(games.open, seat.channel, { id: seat.player, name }, () => games.channel(seat), (s) => { if (s) setState(s); else onLeave('That game is over, or the game master removed you.'); });
+    const r = guestRoom(games.open, seat.channel, { id: seat.player, name }, () => games.channel(seat), (s) => { if (s) setState(s); else onLeave(seat, 'That game is over, or the game master removed you.'); });
     room.current = r;
     const wake = () => { if (document.visibilityState === 'visible') r.wake(); else r.sleep(); };
     document.addEventListener('visibilitychange', wake);
@@ -105,7 +105,7 @@ function Playing({ saved, onLeave }: { saved: Saved; onLeave: (why: string) => v
           <h2>Game over</h2>
           <p>The game master has ended the game.{view?.players.length ? ' These were the scores.' : ''}</p>
           <div className="fill">{view && <PlayerList view={{ ...view, phase: 'over', buzzers: {} }} me={seat.player} />}</div>
-          <div className="dock"><button className="btn primary" type="button" onClick={() => onLeave('')}>Join another game</button></div>
+          <div className="dock"><button className="btn primary" type="button" onClick={() => onLeave(seat, '')}>Join another game</button></div>
         </main>
       </>
     );
@@ -116,7 +116,7 @@ function Playing({ saved, onLeave }: { saved: Saved; onLeave: (why: string) => v
   const inGame = view?.players.some((p) => p.id === seat.player);
   return (
     <>
-      <Bar onHome={() => setLeaving(true)}>{view && <MyScore view={view} me={seat.player} />}<LeaveButton onLeave={() => onLeave('')} /></Bar>
+      <Bar onHome={() => setLeaving(true)}>{view && <MyScore view={view} me={seat.player} />}<LeaveButton onLeave={() => onLeave(seat, '')} /></Bar>
       <main className="screen">
         {(!state?.live || !view || !inGame) && <p className="notice" role="status">{view && !inGame ? 'Letting you in…' : 'Waiting for the game master’s phone. Is its screen on?'}</p>}
         {view && inGame && (

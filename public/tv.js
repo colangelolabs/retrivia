@@ -166,9 +166,10 @@
     if (checking || !seat) return;
     if (LOCAL) { line.close(); line = connect(seat.channel); return; }
     checking = true;
-    call('game_channel', { p_seat: seat.seat }, function (err, channel) {
+    var asked = seat;
+    call('game_channel', { p_seat: asked.seat }, function (err, channel) {
       checking = false;
-      if (err || !seat) return;
+      if (err || seat !== asked) return;
       if (channel === null) { var old = seat.code; forget(); stopSound(); joinScreen('That game is over, or this TV was removed from it.', old); return; }
       seat.channel = channel; save();
       if (line) line.close();
