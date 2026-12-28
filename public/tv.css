@@ -190,6 +190,7 @@ td.none { opacity: 0.13; }
 .burst .s2 i { top: -0.5vw; left: -0.5vw; width: 1vw; height: 1vw; border-radius: 50%; }
 .over .final li { -webkit-animation: rise 0.4s 1s ease-out backwards; animation: rise 0.4s 1s ease-out backwards; }
 .final li { display: inline-block; padding: 0.3vw 1.6vw; font-size: 2.8vw; }
+.final ~ .muted { padding-bottom: 1.4vw; }
 .sound { position: absolute; left: 17vw; top: 0; width: 32vw; margin: 0; padding: 0.4vw 0; font-size: 1.7vw; }
 
 @media (prefers-reduced-motion: reduce) {
