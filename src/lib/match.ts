@@ -47,6 +47,9 @@ export function normalize(text: string): string {
     .join(' ');
 }
 
+/** "Name this movie: " and then only emojis, which show large. public/tv.js has the same test and draws them as pictures. */
+export const EMOJI_PUZZLE = /^(.*:) ((?:\p{Extended_Pictographic}\ufe0f?)+)$/u;
+
 /** Whether two questions are worded the same. Emojis count, because in an emoji puzzle they are the question. */
 export function sameWording(a: string, b: string): boolean {
   const emojis = (s: string) => (s.match(/\p{Extended_Pictographic}/gu) ?? []).join('');
