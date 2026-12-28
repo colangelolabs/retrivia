@@ -227,7 +227,7 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .outcome .points small { font-size: 26px; letter-spacing: -0.03em; }
 .outcome .total { color: var(--muted); font-size: 17px; }
 .outcome .a { margin-top: 14px; font-size: 21px; font-weight: 700; line-height: 1.2; letter-spacing: -0.03em; overflow-wrap: anywhere; }
-.outcome .btn { margin-top: 14px; }
+.outcome .hook { max-height: 5.2em; overflow: hidden; color: var(--muted); font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; }
 .outcome:not(.won) { animation: arrive 0.3s ease-out backwards; }
 .won .badge { background: var(--c); color: #140d0b; animation: land 0.55s cubic-bezier(0.2, 1.4, 0.4, 1) backwards; }
 .won .badge i { box-shadow: 0 0 0 3px var(--c); animation: spread 1s 0.2s cubic-bezier(0.2, 0.6, 0.3, 1); }

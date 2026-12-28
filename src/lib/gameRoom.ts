@@ -293,7 +293,7 @@ export function guestRoom(open: OpenLink, channel: string, me: { id: string; nam
       if (closed) return;
       if (now() - heardAt > BEAT_MS * 2) void check(); else { hello(); sync(); }
     },
-    sleep() { if (up) link.send({ t: 'away', id: me.id }); },
+    sleep() { if (up && !closed) link.send({ t: 'away', id: me.id }); },
     close,
   };
 }

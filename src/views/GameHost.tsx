@@ -162,8 +162,8 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   const [menu, setMenu] = useState<'menu' | 'players' | 'home' | null>(null);
   /** The player whose result or place is being changed on the menu. */
   const [chosen, setChosen] = useState<string | null>(null);
-  /** The turn after which the host has taken over the choice from the player whose turn it is. */
-  const [choosingAt, setChoosingAt] = useState<number | null>(null);
+  /** The turn after which the host has taken over the choice, and from whom. */
+  const [choosingFor, setChoosingFor] = useState<{ turn: number; id: string } | null>(null);
   const [locked, setLocked] = useState(false);
   const [ending, setEnding] = useState(false);
   const [playing, setPlaying] = useState(first.playing);
@@ -234,14 +234,14 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   if (menu === 'home') {
     return (
       <>
-        <Bar />
+        <Bar onHome={goHome} />
         <HomeCheck onStay={() => setMenu(null)}><p>The game waits until you are back. Nobody loses their place or their points, and <b>Back to your game</b> on the home screen brings you back in.</p></HomeCheck>
       </>
     );
   }
 
   if (setup) {
-    return <GameSetup again used={used} report={report} onHome={goHome} onBack={() => setSetup(false)} onReady={async (_, settings, questions) => { act((g) => hush(newGame(GAME_NAME, questions, rulesOf(settings), g.players, g.turn), g.quiet)); setSetup(false); }} />;
+    return <GameSetup again used={used} report={report} onHome={goHome} onBack={() => setSetup(false)} onReady={async (_, settings, questions) => { act((g) => hush(newGame(GAME_NAME, questions, rulesOf(settings), g.players, g.turn), g.quiet)); setChoosingFor(null); setSetup(false); }} />;
   }
 
   const guessing = !!view.question?.unit;
@@ -254,7 +254,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   const showing = (view.phase === 'pick' || view.phase === 'judge') && Date.now() < view.boardAt;
   /** Whose turn to choose it is, when that is someone else's and the board is up. */
   const other = view.phase === 'pick' && !done && view.picker !== me && !showing ? view.picker : null;
-  const choosing = other !== null && choosingAt === view.turn;
+  const choosing = other !== null && choosingFor?.turn === view.turn && choosingFor.id === other;
   // Taken away as soon as someone is up, which stops the music.
   const clip = view.phase === 'ask' && !view.up ? state.game.question?.clip : undefined;
   const heardSong = song.turn === view.turn ? song.times : 0;
@@ -341,7 +341,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
         ) : (
           <>
             {clip && <Tune clip={clip} playing={heardSong} />}
-            <GamePanel view={view} me={me} seat={seat.current} offset={0} tapped={false} guess={me && state.game.guesses[me] ? { value: state.game.guesses[me].value, arrived: true } : null} host choosing={choosing} onTap={(at) => me && act((g, now) => tap(g, me, g.turn, at, now))} onGuess={(value) => me && act((g, now) => guess(g, me, g.turn, value, now, now))} onPick={(row, level) => press((g, now) => pick(g, choosing ? g.picker : me, row, level, now))} onSkip={() => press(skip)} />
+            <GamePanel view={view} me={me} seat={seat.current} offset={0} tapped={false} guess={me && state.game.guesses[me] ? { value: state.game.guesses[me].value, arrived: true } : null} host choosing={choosing} onTap={(at) => me && act((g, now) => tap(g, me, g.turn, at, now))} onGuess={(value) => me && act((g, now) => guess(g, me, g.turn, value, now, now))} onPick={(row, level) => press((g, now) => pick(g, choosing ? g.picker : me, row, level, now))} />
             <Scores view={view} me={me} extra={view.phase === 'ask' ? (clip ? 320 : 90) : other ? 86 : 1} />
           </>
         )}
@@ -353,7 +353,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
         )}
         {other && (
           <section className="gmbar" aria-label="Game master">
-            <div className="row"><button className="btn quiet" type="button" onClick={() => once(() => setChoosingAt(choosing ? null : view.turn))}>{choosing ? `Let ${nameOf(other)} choose` : `Choose for ${nameOf(other)}`}</button></div>
+            <div className="row"><button className="btn quiet" type="button" onClick={() => once(() => setChoosingFor(choosing ? null : { turn: view.turn, id: other }))}>{choosing ? `Let ${nameOf(other)} choose` : `Choose for ${nameOf(other)}`}</button></div>
           </section>
         )}
         {showing && <div className="dock"><button className="btn primary" type="button" onClick={() => press(skip)}>Go on</button></div>}

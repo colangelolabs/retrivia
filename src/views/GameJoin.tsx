@@ -18,8 +18,8 @@ export const lastSeat = () => { const s = read(); return s && !s.over && Date.no
 
 /** Joining a game with its code and a name. No account is needed. */
 export default function GameJoin({ code: given }: { code: string }) {
-  const [saved, setSaved] = useState<Saved | null>(() => { const s = read(); return s && (!given || s.seat.code === given) ? s : null; });
-  const [code, setCode] = useState(given);
+  const [saved, setSaved] = useState<Saved | null>(() => { const s = read(); return s && !s.over && (!given || s.seat.code === given) ? s : null; });
+  const [code, setCode] = useState(() => { const s = read(); return given || (s?.over ? s.seat.code : ''); });
   const [name, setName] = useState(() => read()?.name ?? '');
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
@@ -92,7 +92,7 @@ function Playing({ saved, onLeave }: { saved: Saved; onLeave: (why: string) => v
   if (leaving) {
     return (
       <>
-        <Bar />
+        <Bar onHome={() => setLeaving(true)} />
         <HomeCheck onStay={() => setLeaving(false)}><p>The game goes on without you. You keep your place and your points, and <b>Back to your game</b> on the home screen brings you back in.</p></HomeCheck>
       </>
     );
