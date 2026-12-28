@@ -130,7 +130,7 @@ function together(ids: string[], me: string | null, nameOf: (id: string) => stri
 
 /**
  * How the question ended, on every phone at once, before the board comes back. Drawn in the color of
- * whoever got it. The host's phone gets `onSkip`, which a tap anywhere here calls.
+ * whoever got it. The host's phone gets `onSkip`, which a tap anywhere here calls, and a button under it.
  */
 function Outcome({ view, me, nameOf, onSkip }: { view: View; me: string | null; nameOf: (id: string) => string; onSkip?: () => void }) {
   const got = view.players.filter((p) => earned(view.marks[p.id], 1)).map((p) => p.id);
@@ -147,7 +147,6 @@ function Outcome({ view, me, nameOf, onSkip }: { view: View; me: string | null; 
       {got.length > 0 && <p className="points">+{points}{got.length > 1 && <small> each</small>}</p>}
       {got.length === 1 && only && <p className="total">{mine ? 'You have' : 'Now on'} {only.score}</p>}
       {view.answer && <p className="a">{view.answer.answer}</p>}
-      {onSkip && !view.question?.unit && <button className="btn quiet" type="button">Tap to go on</button>}
     </div>
   );
 }

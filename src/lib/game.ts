@@ -120,13 +120,17 @@ export const SETTLE_MS = 500;
 /** The most a tap can be dated back from when it arrived. */
 export const MAX_CREDIT_MS = 2000;
 /** The wait between a question being chosen and it opening, so every screen has it (and its picture or sound) in time. */
-export const LEAD_MS = 1000;
-export const MEDIA_LEAD_MS = 3000;
-/** The wait before the buzzers open again after a miss, so they open on every phone at once. */
-export const REOPEN_MS = 600;
-/** How long the screens show who got a question, or that nobody did, before the board comes back. */
-export const RIGHT_MS = 3500;
-export const MISSED_MS = 2000;
+export const LEAD_MS = 2500;
+export const MEDIA_LEAD_MS = 3500;
+/** The wait before the buzzers open again after a miss, on every phone at once. Who missed stays on the screen after it. */
+export const REOPEN_MS = 1500;
+/** How long the screens show how a question ended before the board comes back: this, or longer for an answer that takes longer to read. The host can go on sooner. */
+export const READ_MS = 7000;
+export const MOST_READ_MS = 15_000;
+export function readMs(q: Question | null): number {
+  const letters = q ? [q.answer, ...q.also.slice(0, 4), q.note].join(' ').length : 0;
+  return Math.min(MOST_READ_MS, Math.max(READ_MS, 3000 + letters * 70));
+}
 
 /** The most digits a guess can have. Every such number is exact in JavaScript. */
 export const MAX_DIGITS = 15;
@@ -229,7 +233,7 @@ export const deadline = (g: Game) => (g.phase === 'ask' ? g.settleAt : null);
 /** Shows the answer once everyone here has missed, so that the game never waits for a press that cannot come. */
 function goOn(g: Game, now: number, away: string[] = []): Game {
   const stuck = g.phase === 'ask' && !g.up && !g.taps.length && Object.keys(g.marks).length > 0 && g.players.every((p) => g.marks[p.id] || away.includes(p.id));
-  return stuck ? { ...reveal(g, now), boardAt: now + MISSED_MS } : g;
+  return stuck ? reveal(g, now) : g;
 }
 
 /** Marks whoever is up wrong before the answer is shown, and opens the buzzers again for everyone still in. */
@@ -239,15 +243,15 @@ export function endGo(g: Game, now: number, away: string[] = []): Game {
   return g.phase === 'ask' ? goOn({ ...next, up: null, dueAt: null, beaten: [], turn: g.turn + 1, openAt: now + REOPEN_MS }, now, away) : { ...next, phase: 'pick', up: null };
 }
 
-/** Shows the answer. With nobody up there is nothing to mark, so the board comes back. The closest guess is marked right, and so is one just as close. */
+/** Shows the answer. With nobody up there is nothing to mark, so the board comes back once it has been read. The closest guess is marked right, and so is one just as close. */
 export function reveal(g: Game, now: number): Game {
   if (g.phase !== 'ask') return g;
   if (g.question?.closest) {
     const results = resultsOf(g);
-    return results.reduce<Game>((x, r) => setMark(x, r.id, r.off === results[0].off ? 'right' : 'wrong'), { ...g, phase: 'judge', picker: playerAfter(g, g.chooser), boardAt: results.length ? now + RIGHT_MS : 0 });
+    return results.reduce<Game>((x, r) => setMark(x, r.id, r.off === results[0].off ? 'right' : 'wrong'), { ...g, phase: 'judge', picker: playerAfter(g, g.chooser), boardAt: results.length ? now + readMs(g.question) : 0 });
   }
   const done: Game = { ...g, taps: [], settleAt: null, dueAt: null, picker: playerAfter(g, g.chooser) };
-  return { ...done, phase: g.up ? 'judge' : 'pick' };
+  return g.up ? { ...done, phase: 'judge' } : { ...done, phase: 'pick', boardAt: now + readMs(g.question) };
 }
 
 /** Marks the player who is up, now that the answer is shown. */
@@ -258,7 +262,7 @@ export function judge(g: Game, mark: Mark, now: number): Game {
 
 /** Sets a mark, and has every screen show how the question ended now. With the closest guess taken from someone there is nothing to show until it is given to someone else. */
 export function correct(g: Game, id: string, mark: Mark, now: number): Game {
-  return { ...setMark(g, id, mark), boardAt: mark !== 'wrong' ? now + RIGHT_MS : g.question?.closest ? 0 : now + MISSED_MS };
+  return { ...setMark(g, id, mark), boardAt: mark === 'wrong' && g.question?.closest ? 0 : now + readMs(g.question) };
 }
 /** Stops showing how the question ended. */
 export const skip = (g: Game): Game => (g.boardAt ? { ...g, boardAt: 0 } : g);

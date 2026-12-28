@@ -250,8 +250,10 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   const markable = (id: string) => (view.phase === 'pick' || (view.phase === 'judge' && guessing)) && (guessing || !!view.marks[id]);
   const done = view.phase === 'pick' && view.asked === view.total;
   const marks = marksFor(state.game.question);
+  /** While every screen shows how the question ended. */
+  const showing = (view.phase === 'pick' || view.phase === 'judge') && Date.now() < view.boardAt;
   /** Whose turn to choose it is, when that is someone else's and the board is up. */
-  const other = view.phase === 'pick' && !done && view.picker !== me && Date.now() >= view.boardAt ? view.picker : null;
+  const other = view.phase === 'pick' && !done && view.picker !== me && !showing ? view.picker : null;
   const choosing = other !== null && choosingAt === view.turn;
   // Taken away as soon as someone is up, which stops the music.
   const clip = view.phase === 'ask' && !view.up ? state.game.question?.clip : undefined;
@@ -354,14 +356,15 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
             <div className="row"><button className="btn quiet" type="button" onClick={() => once(() => setChoosingAt(choosing ? null : view.turn))}>{choosing ? `Let ${nameOf(other)} choose` : `Choose for ${nameOf(other)}`}</button></div>
           </section>
         )}
-        {done && <div className="dock"><button className="btn primary" type="button" onClick={() => press(finish)}>Final scores</button></div>}
+        {showing && <div className="dock"><button className="btn primary" type="button" onClick={() => press(skip)}>Go on</button></div>}
+        {done && !showing && <div className="dock"><button className="btn primary" type="button" onClick={() => press(finish)}>Final scores</button></div>}
         {view.phase === 'over' && (
           <div className="dock">
             <button className="btn primary" type="button" onClick={() => once(() => setSetup(true))}>Another round</button>
             {view.asked < view.total && <button className="btn quiet" type="button" onClick={() => press(playOn)}>Back to the board</button>}
           </div>
         )}
-        {(view.phase === 'ask' || view.phase === 'judge') && (
+        {(view.phase === 'ask' || view.phase === 'judge') && !showing && (
           <section className="gmbar" aria-label="Game master">
             {guessing ? (
               <>

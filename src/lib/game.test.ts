@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { correct, drop, endGo, guess, join, judge, LEAD_MS, MAX_PLAYERS, MISSED_MS, newGame, pick, remove, REOPEN_MS, reveal, RIGHT_MS, setMark, SETTLE_MS, skip, start, tap, tick, toBoard, viewOf, wordFor, type Game, type Question } from './game';
+import { correct, drop, endGo, guess, join, judge, LEAD_MS, MAX_PLAYERS, MOST_READ_MS, newGame, pick, READ_MS, readMs, remove, REOPEN_MS, reveal, setMark, SETTLE_MS, skip, start, tap, tick, toBoard, viewOf, wordFor, type Game, type Question } from './game';
 import { allowed, CLOSEST, deal, splitClosest } from './gameSetup';
 
 const q = (id: string, row = 'History', level = 1, more: Partial<Question> = {}): Question => ({
@@ -150,7 +150,7 @@ describe('marking', () => {
   it('gives half the points for half an answer, and the next choice', () => {
     const g = judge(shown({ ...RULES, losePoints: true }), 'half', SETTLED);
     expect(scores(g).Ann).toBe(150);
-    expect(g).toMatchObject({ phase: 'pick', picker: 'ann', boardAt: SETTLED + RIGHT_MS });
+    expect(g).toMatchObject({ phase: 'pick', picker: 'ann', boardAt: SETTLED + READ_MS });
     expect(scores(setMark(g, 'ann', 'right')).Ann).toBe(300);
   });
   it('puts a question that cannot be played away, as if it had not been chosen', () => {
@@ -184,14 +184,19 @@ describe('marking', () => {
 describe('showing how a question ended', () => {
   const up = buzzed(['ann']);
   const right = judge(reveal(up, SETTLED), 'right', SETTLED);
-  it('holds the board back for a right answer, and for less long when nobody gets it', () => {
-    expect(viewOf(right)).toMatchObject({ phase: 'pick', marks: { ann: 'right' }, boardAt: SETTLED + RIGHT_MS });
-    expect(judge(reveal(up, SETTLED), 'wrong', SETTLED).boardAt).toBe(SETTLED + MISSED_MS);
-    expect(endGo(up, SETTLED, ['ben', 'cat', 'dan'])).toMatchObject({ phase: 'pick', boardAt: SETTLED + MISSED_MS });
+  it('holds the board back until it has been read, however it ended', () => {
+    expect(viewOf(right)).toMatchObject({ phase: 'pick', marks: { ann: 'right' }, boardAt: SETTLED + READ_MS });
+    expect(judge(reveal(up, SETTLED), 'wrong', SETTLED).boardAt).toBe(SETTLED + READ_MS);
+    expect(endGo(up, SETTLED, ['ben', 'cat', 'dan'])).toMatchObject({ phase: 'pick', boardAt: SETTLED + READ_MS });
   });
-  it('does not hold it back while others can still buzz, or when the host gives up on the question', () => {
+  it('does so when the host gives up on the question, and not while others can still buzz', () => {
     expect(endGo(up, SETTLED)).toMatchObject({ phase: 'ask', boardAt: 0 });
-    expect(reveal(asked(), SETTLED).boardAt).toBe(0);
+    expect(reveal(asked(), SETTLED)).toMatchObject({ phase: 'pick', boardAt: SETTLED + READ_MS });
+  });
+  it('gives a long answer more time, up to a limit', () => {
+    expect(readMs(q('a'))).toBe(READ_MS);
+    expect(readMs(q('a', 'History', 1, { note: 'n'.repeat(100) }))).toBeGreaterThan(READ_MS + 2000);
+    expect(readMs(q('a', 'History', 1, { note: 'n'.repeat(900) }))).toBe(MOST_READ_MS);
   });
   it('can be skipped, and starts afresh with the next question', () => {
     expect(skip(right)).toEqual({ ...right, boardAt: 0 });
@@ -199,10 +204,10 @@ describe('showing how a question ended', () => {
   });
   it('follows a corrected mark, with the points', () => {
     const wrong = correct(right, 'ann', 'wrong', SETTLED + 9000);
-    expect(wrong).toMatchObject({ marks: { ann: 'wrong' }, boardAt: SETTLED + 9000 + MISSED_MS });
+    expect(wrong).toMatchObject({ marks: { ann: 'wrong' }, boardAt: SETTLED + 9000 + READ_MS });
     expect(scores(wrong).Ann).toBe(0);
     const ben = correct(wrong, 'ben', 'right', SETTLED + 10_000);
-    expect(ben).toMatchObject({ picker: 'ben', boardAt: SETTLED + 10_000 + RIGHT_MS });
+    expect(ben).toMatchObject({ picker: 'ben', boardAt: SETTLED + 10_000 + READ_MS });
     expect(scores(ben)).toMatchObject({ Ann: 0, Ben: 300 });
   });
 });
@@ -229,7 +234,7 @@ describe('a closest guess', () => {
   });
   it('shows who was closest before the guesses, unless nobody guessed or the points are taken back', () => {
     const g = reveal(all(), SETTLED);
-    expect(g).toMatchObject({ phase: 'judge', boardAt: SETTLED + RIGHT_MS });
+    expect(g).toMatchObject({ phase: 'judge', boardAt: SETTLED + READ_MS });
     expect(toBoard(g).boardAt).toBe(0);
     expect(reveal(up(), SETTLED).boardAt).toBe(0);
     expect(correct(g, 'cat', 'wrong', SETTLED).boardAt).toBe(0);

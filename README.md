@@ -202,6 +202,8 @@ every phone say so and offer the next one.
   match without showing the answer, because the host may be playing. A right answer
   counts at once, and the mark can be changed from the menu; for the rest the host decides
   (`src/lib/heard.ts`). What is typed stays on the host's device.
+- **How a question ended**, with the answer, stays on every screen for seven seconds, or up to fifteen for
+  a long one (`readMs`). Only the host can go on sooner, so nobody skips it for the others.
 - **After a miss** the buzzers open again for everyone who has
   not yet had a go.
 - **How a question ended** is shown on every screen for a few seconds before the board comes back: who
