@@ -2,13 +2,18 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { guestRoom, type GuestRoom, type GuestState } from '../lib/gameRoom';
 import { cleanCode, games, type Seat } from '../lib/gameServer';
 import { oneTap } from '../lib/phone';
-import { Bar, FrontBar } from './GameFrame';
+import { Bar, FrontBar, HomeCheck } from './GameFrame';
+import { OLD_MS } from './GameHost';
 import GamePanel, { MyScore, PlayerList, Scores, useScreenOn } from './GamePanel';
 
 const SEAT_KEY = 'retrivia.game.seat';
-interface Saved { seat: Seat; name: string }
+/** `at` is when this phone joined, and `over` is set once the host has ended the game. */
+interface Saved { seat: Seat; name: string; at?: number; over?: boolean }
 const read = (): Saved | null => { try { return JSON.parse(localStorage.getItem(SEAT_KEY) ?? 'null'); } catch { return null; } };
 const write = (s: Saved | null) => { try { if (s) localStorage.setItem(SEAT_KEY, JSON.stringify(s)); else localStorage.removeItem(SEAT_KEY); } catch { /* only a reload is affected */ } };
+
+/** The seat in a game that may still be on, for the front page to lead back to. */
+export const lastSeat = () => { const s = read(); return s && !s.over && Date.now() - (s.at ?? 0) < OLD_MS ? s : null; };
 
 /** Joining a game with its code and a name. No account is needed. */
 export default function GameJoin({ code: given }: { code: string }) {
@@ -25,7 +30,7 @@ export default function GameJoin({ code: given }: { code: string }) {
     e.preventDefault();
     setBusy(true); setProblem('');
     try {
-      const next = { seat: await games.join(cleanCode(code)), name: name.trim() };
+      const next = { seat: await games.join(cleanCode(code)), name: name.trim(), at: Date.now() };
       write(next); setSaved(next);
     } catch (err) { setProblem(err instanceof Error ? err.message : 'Something went wrong. Try again.'); } finally { setBusy(false); }
   }
@@ -62,6 +67,8 @@ function LeaveButton({ onLeave }: { onLeave: () => void }) {
 
 function Playing({ saved, onLeave }: { saved: Saved; onLeave: (why: string) => void }) {
   const [state, setState] = useState<GuestState | null>(null);
+  /** Whether the way home has been pressed, which is asked about first. */
+  const [leaving, setLeaving] = useState(false);
   const room = useRef<GuestRoom | null>(null);
   const { seat, name } = saved;
   useScreenOn();
@@ -72,11 +79,24 @@ function Playing({ saved, onLeave }: { saved: Saved; onLeave: (why: string) => v
     const wake = () => { if (document.visibilityState === 'visible') r.wake(); else r.sleep(); };
     document.addEventListener('visibilitychange', wake);
     window.addEventListener('online', wake);
-    return () => { document.removeEventListener('visibilitychange', wake); window.removeEventListener('online', wake); r.close(); };
+    return () => { document.removeEventListener('visibilitychange', wake); window.removeEventListener('online', wake); r.sleep(); r.close(); };
   }, [seat, name, onLeave]);
 
   const view = state?.view;
-  if (state?.ended) {
+  const ended = !!state?.ended;
+  useEffect(() => { if (ended) write({ ...saved, over: true }); }, [ended, saved]);
+  // The question is never in the way of a buzz.
+  useEffect(() => { setLeaving(false); }, [view?.phase, view?.up, view?.turn, ended]);
+
+  if (leaving) {
+    return (
+      <>
+        <Bar />
+        <HomeCheck onStay={() => setLeaving(false)}><p>The game goes on without you. You keep your place and your points, and <b>Back to your game</b> on the home screen brings you back in.</p></HomeCheck>
+      </>
+    );
+  }
+  if (ended) {
     return (
       <>
         <Bar />
@@ -95,12 +115,12 @@ function Playing({ saved, onLeave }: { saved: Saved; onLeave: (why: string) => v
   const inGame = view?.players.some((p) => p.id === seat.player);
   return (
     <>
-      <Bar>{view && <MyScore view={view} me={seat.player} />}<LeaveButton onLeave={() => onLeave('')} /></Bar>
+      <Bar onHome={() => setLeaving(true)}>{view && <MyScore view={view} me={seat.player} />}<LeaveButton onLeave={() => onLeave('')} /></Bar>
       <main className="screen">
         {(!state?.live || !view || !inGame) && <p className="notice" role="status">{view && !inGame ? 'Letting you in…' : 'Waiting for the game master’s phone. Is its screen on?'}</p>}
         {view && inGame && (
           <>
-            <GamePanel view={view} me={seat.player} seat={seat} offset={state.offset} tapped={state.tapped === view.turn} guess={guess} mayPick={false} onTap={(at) => room.current?.tap(at)} onGuess={(value) => room.current?.guess(value)} onPick={(row, level) => room.current?.pick(row, level)} />
+            <GamePanel view={view} me={seat.player} seat={seat} offset={state.offset} tapped={state.tapped === view.turn} guess={guess} host={false} choosing={false} onTap={(at) => room.current?.tap(at)} onGuess={(value) => room.current?.guess(value)} onPick={(row, level) => room.current?.pick(row, level)} />
             <Scores view={view} me={seat.player} />
           </>
         )}

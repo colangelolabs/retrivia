@@ -16,7 +16,7 @@ function started(rules = RULES): Game {
   for (const name of ['Ann', 'Ben', 'Cat', 'Dan']) g = join(g, name.toLowerCase(), name);
   return start(g, () => 0);
 }
-const asked = (rules = RULES) => pick(started(rules), 'Music', 3, T);
+const asked = (rules = RULES) => pick(started(rules), 'ann', 'Music', 3, T);
 const OPEN = T + LEAD_MS;
 const scores = (g: Game) => Object.fromEntries(g.players.map((p) => [p.name, p.score]));
 const SETTLED = OPEN + SETTLE_MS;
@@ -80,7 +80,7 @@ describe('what each buzzer is doing', () => {
   it('keeps the marks on the board, and starts the next question clean', () => {
     const board = judge(reveal(buzzed(['ann', 'ben']), SETTLED), 'right', SETTLED);
     expect(shown(board)).toMatchObject({ ann: 'right', cat: 'idle' });
-    expect(shown(pick(board, 'History', 1, SETTLED))).toMatchObject({ ann: 'ready', ben: 'ready' });
+    expect(shown(pick(board, board.picker, 'History', 1, SETTLED))).toMatchObject({ ann: 'ready', ben: 'ready' });
   });
 });
 
@@ -96,7 +96,7 @@ describe('after a miss', () => {
     expect(tap(missed, 'ann', 2, reopened + 5, reopened + 10)).toBe(missed);
   });
   it('shows the answer once everyone here has missed, and lets a mark be changed after', () => {
-    const alone = endGo(tick(tap(pick(start(join(newGame('', [q('a')], RULES), 'ann', 'Ann'), () => 0), 'History', 1, T), 'ann', 1, OPEN, OPEN), SETTLED), SETTLED);
+    const alone = endGo(tick(tap(pick(start(join(newGame('', [q('a')], RULES), 'ann', 'Ann'), () => 0), 'ann', 'History', 1, T), 'ann', 1, OPEN, OPEN), SETTLED), SETTLED);
     expect(viewOf(alone)).toMatchObject({ phase: 'pick', up: null, picker: 'ann', marks: { ann: 'wrong' }, answer: { answer: 'SECRET-a' } });
     expect(scores(setMark(alone, 'ann', 'right')).Ann).toBe(100);
     expect(endGo(buzzed(['ann']), SETTLED, ['ben', 'cat']).phase).toBe('ask');
@@ -162,6 +162,17 @@ describe('marking', () => {
     expect(back.players.map((p) => p.score)).toEqual(g.players.map((p) => p.score));
     expect(viewOf(back)).toMatchObject({ answer: null, total: viewOf(g).total - 1 });
   });
+  it('lets only the player whose turn it is choose', () => {
+    const g = started();
+    for (const by of ['ben', 'nobody', null]) expect(pick(g, by, 'Music', 3, T)).toBe(g);
+    expect(pick(g, 'ann', 'Music', 3, T).phase).toBe('ask');
+  });
+  it('gives the choice to whoever comes in after everyone was removed', () => {
+    const g = ['ann', 'ben', 'cat', 'dan'].reduce((x, id) => remove(x, id, T), started());
+    expect(join(g, 'eve', 'Eve').picker).toBe('eve');
+    expect(join(started(), 'eve', 'Eve').picker).toBe('ann');
+    expect(join(empty, 'eve', 'Eve').picker).toBeNull();
+  });
   it('carries on when the player who is up, or being marked, is removed', () => {
     expect(remove(buzzed(['ann']), 'ann', SETTLED)).toMatchObject({ phase: 'ask', up: null, turn: 2, marks: {} });
     const g = remove(shown(), 'ann', SETTLED);
@@ -184,7 +195,7 @@ describe('showing how a question ended', () => {
   });
   it('can be skipped, and starts afresh with the next question', () => {
     expect(skip(right)).toEqual({ ...right, boardAt: 0 });
-    expect(pick(right, 'History', 1, SETTLED + 9000)).toMatchObject({ phase: 'ask', boardAt: 0 });
+    expect(pick(right, right.picker, 'History', 1, SETTLED + 9000)).toMatchObject({ phase: 'ask', boardAt: 0 });
   });
   it('follows a corrected mark, with the points', () => {
     const wrong = correct(right, 'ann', 'wrong', SETTLED + 9000);
@@ -200,7 +211,7 @@ describe('a closest guess', () => {
   /** Cat is off by 10, Ben by 20 and Ann by 500. Dan sends nothing. */
   const up = (rules = RULES, number = 1000) => {
     const g = { ...started(rules), board: [q('n', 'Music', 3, { closest: { number, unit: 'people' } })] };
-    return pick(g, 'Music', 3, T);
+    return pick(g, g.picker, 'Music', 3, T);
   };
   const type = (g: Game, id: string, value: number, n = 1) => guess(g, id, 1, value, n, OPEN + n);
   const all = (rules = RULES) => type(type(type(up(rules), 'ann', 500), 'ben', 1020), 'cat', 990);
@@ -272,7 +283,7 @@ describe('what players are sent', () => {
     for (const g of [started(), asked(), buzzed(['ann']), endGo(buzzed(['ann']), SETTLED)]) expect(JSON.stringify(viewOf(g))).not.toMatch(/SECRET|ALSO|NOTE|CREDIT/);
   });
   it('never holds which video a tune comes from', () => {
-    const g = pick(start(join(newGame('Test', [q('a', 'Songs', 1, { artist: 'SECRET-artist', clip: { video: 'SECRET-video', start: 0 } })], RULES), 'ann', 'Ann'), () => 0), 'Songs', 1, T);
+    const g = pick(start(join(newGame('Test', [q('a', 'Songs', 1, { artist: 'SECRET-artist', clip: { video: 'SECRET-video', start: 0 } })], RULES), 'ann', 'Ann'), () => 0), 'ann', 'Songs', 1, T);
     expect(viewOf(g).question).toMatchObject({ tune: true, both: true });
     for (const x of [g, reveal(g, T)]) expect(JSON.stringify(viewOf(x))).not.toMatch(/SECRET-(video|artist)/);
   });

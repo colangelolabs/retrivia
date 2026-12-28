@@ -157,7 +157,8 @@ export function join(g: Game, id: string, rawName: string): Game {
   let name = base;
   for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base.slice(0, 13)} ${n}`;
   if (known) return known.name === name ? g : { ...g, players: g.players.map((p) => (p.id === id ? { ...p, name } : p)) };
-  return { ...g, players: [...g.players, { id, name, score: 0 }] };
+  // Someone has to choose, also after everyone was removed.
+  return { ...g, picker: g.phase === 'lobby' ? null : g.picker ?? id, players: [...g.players, { id, name, score: 0 }] };
 }
 
 function playerAfter(g: Game, id: string | null): string | null {
@@ -182,9 +183,9 @@ export function start(g: Game, random: () => number = Math.random): Game {
   return { ...g, phase: 'pick', picker: g.players[Math.floor(random() * g.players.length)].id };
 }
 
-/** Puts the next question of that row and level up. Refused when the cell is empty. */
-export function pick(g: Game, row: string, level: number, now: number): Game {
-  const question = g.phase === 'pick' ? g.board.find((q) => q.row === row && q.level === level) : undefined;
+/** Puts the next question of that row and level up. Refused when the cell is empty, or when it is not the turn of `by` to choose. */
+export function pick(g: Game, by: string | null, row: string, level: number, now: number): Game {
+  const question = g.phase === 'pick' && by !== null && by === g.picker ? g.board.find((q) => q.row === row && q.level === level) : undefined;
   if (!question) return g;
   const showAt = now + (question.picture || question.sound ? MEDIA_LEAD_MS : LEAD_MS);
   return {

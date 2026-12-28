@@ -7,8 +7,8 @@ import type { Card, Deck, Progress, User } from './lib/types';
 import Add from './views/Add';
 import Community from './views/Community';
 import Decks from './views/Decks';
-import GameDoor from './views/GameDoor';
-import GameFrame, { FrontBar } from './views/GameFrame';
+import GameDoor, { openGame } from './views/GameDoor';
+import GameFrame, { FrontBar, HOME } from './views/GameFrame';
 import GameHost from './views/GameHost';
 import GameJoin from './views/GameJoin';
 import Packs from './views/Packs';
@@ -131,7 +131,7 @@ export default function App() {
   return (
     <div className="wrap" style={{ zoom }}>
       <header className="top">
-        <h1 className="brand"><Logo /></h1>
+        <h1 className="brand"><a href={HOME} aria-label="Retrivia home" onClick={() => window.scrollTo(0, 0)}><Logo /></a></h1>
         {!signedOut && (
           <nav aria-label="Sections">
             {TABS.map((v) => (
@@ -154,6 +154,7 @@ export default function App() {
         </>
       ) : (
         <>
+          {view === 'review' && openGame(true) && <GameDoor mayStart />}
           <section className="stats" aria-label="Your deck">
             <div className={`stat due${queue.length ? '' : ' zero'}`}><b>{queue.length}</b><small>to review now</small></div>
             <div className="stat"><b>{cards.length}</b><small>cards</small></div>
@@ -164,7 +165,7 @@ export default function App() {
             <p className="notice">Cards are saved in this browser only. Connect a Supabase project to get accounts and shared decks.</p>
           )}
           {view === 'review' && <Review data={data} queue={queue} waitingNew={waitingNew} now={now} />}
-          {view === 'review' && <GameDoor mayStart />}
+          {view === 'review' && !openGame(true) && <GameDoor mayStart />}
           {view === 'play' && <Play data={data} />}
           {view === 'add' && <Add data={data} />}
           {tab === 'decks' && (

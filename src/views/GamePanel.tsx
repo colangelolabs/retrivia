@@ -116,7 +116,7 @@ export function Scores({ view, me, extra = 0 }: { view: View; me: string | null;
   const rows = view.board.filter((r) => r.left.some(Boolean)).length;
   const choosing = view.phase === 'pick' && view.asked < view.total;
   // What the rest of the screen takes at least.
-  const rest = view.phase === 'ask' ? (view.question?.picture ? 580 : 490) + extra : view.phase === 'judge' ? 9999 : choosing ? 250 + rows * 46 : 0;
+  const rest = view.phase === 'ask' ? (view.question?.picture ? 580 : 490) + extra : view.phase === 'judge' ? 9999 : choosing ? 250 + rows * 46 + extra : 0;
   if (!n || keys) return null;
   if (!wide && height >= rest + list) return <PlayerList view={view} me={me} />;
   // A closest guess has no buzzers, and its form needs the room.
@@ -154,12 +154,13 @@ function Outcome({ view, me, nameOf, onSkip }: { view: View; me: string | null; 
 
 /**
  * What a player sees and can do, on the host's phone as well as everyone else's. `me` is null for a
- * host who is not playing, who may still choose for the others (`mayPick`). `guess` is for
- * the question that is up.
+ * host who is not playing. Only the player whose turn it is can choose, unless the host has said that they
+ * will do it for them (`choosing`). `guess` is for the question that is up.
  */
-export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPick, onTap, onGuess, onPick, onSkip }: {
-  view: View; me: string | null; seat: Seat; offset: number; tapped: boolean; guess: Sent | null; mayPick: boolean; onTap: (at: number) => void; onGuess: (value: number) => void; onPick: (row: string, level: number) => void; onSkip?: () => void;
+export default function GamePanel({ view, me, seat, offset, tapped, guess, host, choosing, onTap, onGuess, onPick, onSkip }: {
+  view: View; me: string | null; seat: Seat; offset: number; tapped: boolean; guess: Sent | null; host: boolean; choosing: boolean; onTap: (at: number) => void; onGuess: (value: number) => void; onPick: (row: string, level: number) => void; onSkip?: () => void;
 }) {
+  const mayPick = choosing || view.picker === me;
   const closing = (view.phase === 'pick' || view.phase === 'judge') && Date.now() + offset < view.boardAt;
   const now = useHostNow(offset, view.phase === 'ask' || closing);
   /** Every screen shows how the question ended, and the board waits. */
@@ -194,7 +195,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPi
     const heard = view.heard.includes(me);
     const canPress = !view.up && !view.marks[me] && !tapped && !heard;
     const [look, word, line, more] =
-      view.up === me ? seconds === 0 ? ['in', 'Time’s up', 'Did you get it?', mayPick ? 'Mark it below to go on.' : 'The game master decides.'] : ['in', seconds ?? 'Go', q?.both ? 'Say the song and the artist!' : 'You’re first. Say your answer!', q?.both ? 'Out loud. Just one is half the points.' : '']
+      view.up === me ? seconds === 0 ? ['in', 'Time’s up', 'Did you get it?', host ? 'Mark it below to go on.' : 'The game master decides.'] : ['in', seconds ?? 'Go', q?.both ? 'Say the song and the artist!' : 'You’re first. Say your answer!', q?.both ? 'Out loud. Just one is half the points.' : '']
       : view.up ? [view.beaten.includes(me) ? 'out' : 'wait', view.beaten.includes(me) ? 'Too late' : 'Wait', seconds === 0 ? `Time’s up for ${nameOf(view.up)}` : `${nameOf(view.up)} buzzed first`, view.beaten.includes(me) ? 'You buzzed too, just after.' : q?.both ? 'They say the song and the artist.' : '']
       : view.marks[me] ? ['out missed', 'Missed', view.losePoints ? `You missed this one: −${pointsFor(q?.level ?? 0)}` : 'You missed this one', 'The others can still buzz.']
       : !canPress ? ['in', 'Buzzed', heard ? 'Checking who was first' : 'Sending it…']
@@ -243,13 +244,13 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, mayPi
 
       {!ending && view.phase === 'pick' && view.asked < view.total && (
         <>
-          <p className="verdict">{view.picker === me ? 'Your turn to choose' : `${nameOf(view.picker)} chooses`}</p>
+          <p className="verdict">{view.picker === me ? 'Your turn to choose' : choosing ? `Choose for ${nameOf(view.picker)}` : `${nameOf(view.picker)} chooses`}</p>
           {/* The others see the board too, but only the one who chooses can press. */}
-          <div className={`pickrows${view.picker === me || mayPick ? '' : ' watch'}`} style={{ '--n': rows.length } as CSSProperties}>
+          <div className={`pickrows${mayPick ? '' : ' watch'}`} style={{ '--n': rows.length } as CSSProperties}>
             {rows.map((r) => (
               <div key={r.row} className="pickrow">
                 <span>{r.row}</span>
-                {r.left.map((n, i) => <button key={i} type="button" className="btn" disabled={!n || !(view.picker === me || mayPick)} data-left={n} aria-label={`${r.row} for ${pointsFor(i + 1)}`} onClick={() => onPick(r.row, i + 1)}>{pointsFor(i + 1)}</button>)}
+                {r.left.map((n, i) => <button key={i} type="button" className="btn" disabled={!n || !mayPick} data-left={n} aria-label={`${r.row} for ${pointsFor(i + 1)}`} onClick={() => onPick(r.row, i + 1)}>{pointsFor(i + 1)}</button>)}
               </div>
             ))}
           </div>

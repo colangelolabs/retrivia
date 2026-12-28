@@ -42,6 +42,8 @@ a { color: inherit; text-underline-offset: 3px; }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .brand { margin: 0; }
 .brand svg { display: block; }
+/* The logo leads home. The room around it is for a thumb and takes none from the page. */
+h1.brand > :is(a, button) { display: block; margin: -9px -8px; padding: 9px 8px; border: 0; border-radius: 14px; background: none; color: inherit; }
 nav { display: flex; gap: 2px; }
 nav a { text-decoration: none; color: var(--muted); font-weight: 700; font-size: 15px; padding: 7px 12px; border-radius: 999px; }
 nav a[aria-current="page"] { color: var(--mark-ink); background: var(--mark); }

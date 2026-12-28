@@ -60,9 +60,9 @@ function OwnSongs({ songs, onChange }: { songs: OwnSong[]; onChange: (songs: Own
 
 /**
  * Everything the host chooses before a game. `again` is set for another round with the same players,
- * who keep the code they joined with. `used` holds the questions already asked on this device.
+ * who keep the code they joined with, and `onHome` then asks before leaving them. `used` holds the questions already asked on this device.
  */
-export default function GameSetup({ again, used, onReady, onBack, report }: { again: boolean; onBack?: () => void; used: ReadonlySet<string>; onReady: (code: string, settings: GameSettings, questions: Question[]) => Promise<void>; report: (e: unknown) => void }) {
+export default function GameSetup({ again, used, onReady, onBack, onHome, report }: { again: boolean; onBack?: () => void; onHome?: () => void; used: ReadonlySet<string>; onReady: (code: string, settings: GameSettings, questions: Question[]) => Promise<void>; report: (e: unknown) => void }) {
   const [settings, setSettings] = useState<GameSettings>(() => savedSettings() ?? DEFAULT_SETTINGS);
   const [sources, setSources] = useState<QuestionSource[] | null>(null);
   const [loaded, setLoaded] = useState<Record<string, Question[]>>({});
@@ -91,6 +91,9 @@ export default function GameSetup({ again, used, onReady, onBack, report }: { ag
       });
     }).catch(report);
   }, [report]);
+
+  // Kept as they are made, because the way home is on every screen.
+  useEffect(() => { if (sources) try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* the choices just are not remembered */ } }, [sources, settings]);
 
   // A chosen source is loaded at once, so the number of questions shown is the real one, and every pack is, to find the closest-guess questions.
   const chosen = Object.keys(settings.mix);
@@ -140,7 +143,6 @@ export default function GameSetup({ again, used, onReady, onBack, report }: { ag
     if (busy || !total) return;
     setBusy(true); setProblem('');
     try {
-      try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* the choices just are not remembered */ }
       const board = deal(await Promise.all(chosen.map(async (id) => ({
         title: id === REGULAR ? 'Mixed bag' : titleOf(id), count: take(id),
         questions: allowed(id === REGULAR ? await regularQuestions(settings) : id === TUNES ? songs : ready[id] ?? [], settings, used),
@@ -159,7 +161,7 @@ export default function GameSetup({ again, used, onReady, onBack, report }: { ag
   if (page !== 'start') {
     return (
       <>
-        <Bar />
+        <Bar onHome={onHome} />
         <div className="screen">
           {page === 'questions' && (
             <>
@@ -242,7 +244,7 @@ export default function GameSetup({ again, used, onReady, onBack, report }: { ag
 
   return (
     <>
-      {again ? <Bar><button className="barbtn" type="button" onClick={onBack}>Back to the scores</button></Bar> : <FrontBar />}
+      {again ? <Bar onHome={onHome}><button className="barbtn" type="button" onClick={onBack}>Back to the scores</button></Bar> : <FrontBar />}
       <form className="screen" onSubmit={submit}>
         <div className="fill">
           <h2>{again ? 'Another round' : 'Start a game'}</h2>

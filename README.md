@@ -180,6 +180,11 @@ every phone say so and offer the next one.
 - **The host's device runs the game.** It holds the questions and answers, and sends the others only
   what they may see: the answer goes out when the host shows it. The game is kept in the host's
   browser, so a reload carries on where it was.
+- **The logo leads home** from every screen. During a game it asks first and ends nothing: a player keeps
+  their place, and without the host the game waits. The front page then starts with **Back to your game**,
+  for six hours. On the TV the logo works before a game and not during one.
+- **Only the player whose turn it is chooses** the next question, and the host's device refuses anyone
+  else. The host can choose for them with a button of its own, for a phone that has gone.
 - **Who buzzed first** goes by when the buzzer was pressed. Each phone works out the difference
   between its clock and the host's, a question opens on every screen at the same moment, and the
   host waits half a second after the first press arrives before naming anyone (`SETTLE_MS` in
