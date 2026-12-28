@@ -47,6 +47,8 @@ export function normalize(text: string): string {
     .join(' ');
 }
 
+/** Letters joined by no-break spaces are a word scramble, as in "Unscramble this animal: E G I R T". public/tv.js has the same test. */
+export const SCRAMBLE = /^(.*:) ([A-Z](?:\u00a0[A-Z])+)$/;
 /** "Name this movie: " and then only emojis, which show large. public/tv.js has the same test and draws them as pictures. */
 export const EMOJI_PUZZLE = /^(.*:) ((?:\p{Extended_Pictographic}\ufe0f?)+)$/u;
 

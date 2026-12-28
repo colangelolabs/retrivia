@@ -3,7 +3,7 @@ import type { Question } from '../lib/game';
 import { allowed, cardQuestion, CLOSEST, deal, DEFAULT_SETTINGS, EMOJIS, EMOJIS_TITLE, GENERAL_TITLE, MAX_SOURCES, REGULAR, splitClosest, type GameSettings } from '../lib/gameSetup';
 import { cleanCode, games, keepCode, ownCode, type QuestionSource } from '../lib/gameServer';
 import { resolveImage } from '../lib/images';
-import { EMOJI_PUZZLE } from '../lib/match';
+import { EMOJI_PUZZLE, SCRAMBLE } from '../lib/match';
 import { store } from '../lib/store';
 import { DIFFICULTIES, SUBJECTS, subjectName } from '../lib/subjects';
 import { kindsOf, loadOwnSongs, readLink, saveOwnSongs, songQuestions, TUNES, TUNES_TITLE, type OwnSong } from '../lib/tunes';
@@ -23,12 +23,15 @@ function savedSettings(): GameSettings | null {
 const keepSettings = (s: GameSettings) => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch { /* the choices just are not remembered */ } };
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
-/** Questions from the shared bank, a batch for each level so that none is missing. Emoji puzzles come only from a source of their own. */
+/** Questions from the shared bank, a batch for each level so that none is missing. Emoji puzzles and word scrambles come only from a source of their own. */
 async function regularQuestions(s: GameSettings): Promise<Question[]> {
   const levels = s.levels.length ? s.levels : DIFFICULTIES.map((d) => d.id);
   const batches = await Promise.all(levels.map((level) => store.sampleCards(s.general ? [] : s.subjects, [level], 50)));
-  return batches.flat().filter((c) => !EMOJI_PUZZLE.test(c.question)).map((c) => ({ ...cardQuestion(c, s.general ? GENERAL_TITLE : subjectName(c.subject), resolveImage(c.image)), subject: c.subject }));
+  return batches.flat().filter((c) => !EMOJI_PUZZLE.test(c.question) && !SCRAMBLE.test(c.question)).map((c) => ({ ...cardQuestion(c, s.general ? GENERAL_TITLE : subjectName(c.subject), resolveImage(c.image)), subject: c.subject }));
 }
+
+/** The decks that are played only when they are chosen, which the list to add from has a part of its own for. */
+const isPuzzle = (s: QuestionSource) => s.kind === 'deck' && (s.id === EMOJIS || s.title.startsWith('Emoji ') || s.title === 'Word scramble');
 
 /** Every deck of emoji puzzles as one more source. Each deck can still be chosen by itself. */
 function withEmojis(found: QuestionSource[]): QuestionSource[] {
@@ -195,9 +198,9 @@ export default function GameSetup({ again, used, onReady, onBack, onHome, report
               {more.length > 0 && (chosen.length >= MAX_SOURCES ? <p>{MAX_SOURCES} is the most for one game. Take one down to 0 to add another.</p> : (
                 <select aria-label="Add a category" value="" onChange={(e) => change(e.target.value, STEP, e.currentTarget)}>
                   <option value="">{more.some((s) => s.kind === 'pack') ? 'Add a pack or category…' : 'Add a category…'}</option>
-                  {(['pack', 'deck'] as const).map((kind) => {
-                    const some = more.filter((s) => s.kind === kind);
-                    return some.length > 0 && <optgroup key={kind} label={kind === 'pack' ? 'Packs' : 'Categories'}>{some.map((s) => <option key={s.id} value={s.id}>{s.title} ({s.size})</option>)}</optgroup>;
+                  {['Packs', 'Puzzles', 'Categories'].map((part) => {
+                    const some = more.filter((s) => part === (s.kind === 'pack' ? 'Packs' : isPuzzle(s) ? 'Puzzles' : 'Categories'));
+                    return some.length > 0 && <optgroup key={part} label={part}>{some.map((s) => <option key={s.id} value={s.id}>{s.title} ({s.size})</option>)}</optgroup>;
                   })}
                 </select>
               ))}

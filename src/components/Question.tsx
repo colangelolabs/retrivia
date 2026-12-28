@@ -1,11 +1,9 @@
 import type { FocusEvent } from 'react';
 import { resolveImage } from '../lib/images';
-import { EMOJI_PUZZLE } from '../lib/match';
+import { EMOJI_PUZZLE, SCRAMBLE } from '../lib/match';
 import { difficultyName, subjectName } from '../lib/subjects';
 import type { Card } from '../lib/types';
 
-/** Letters joined by no-break spaces are a word scramble, as in "Unscramble this animal: E G I R T". public/tv.js has the same test. */
-const SCRAMBLE = /^(.*:) ([A-Z](?:\u00a0[A-Z])+)$/;
 /** A question's words, with the letters of a word scramble as tiles and an emoji puzzle's emojis in a row of their own. */
 export function QuestionWords({ text }: { text: string }) {
   const emoji = EMOJI_PUZZLE.exec(text);
