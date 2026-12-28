@@ -51,11 +51,12 @@ The privacy page names retrivia.app, Cloudflare and Supabase. If you run a copy 
 | `src/lib/srs.ts` | The review schedule and the daily queue. Pure functions, covered by `npm test`. |
 | `src/lib/match.ts` | Checks a typed answer: exact, alternative, shorthand, typo or unfinished. Covered by `npm test`. |
 | `src/lib/buildEnv.ts` | Which build variables must be set, checked by `vite.config.ts` before a build. Covered by `npm test`. |
+| `src/lib/packs.ts` | How much of each pack is learned, and when a pack is mastered. Covered by `npm test`. |
 | `src/lib/aliases.ts` | The built-in list of shorthands (USA, JFK, WWII and so on). Add a line to accept more. |
 | `src/lib/types.ts` | Data shapes and the `Store` interface the screens talk to. |
 | `src/lib/supabaseStore.ts` | `Store` backed by Supabase. |
 | `src/lib/localStore.ts` | `Store` backed by localStorage, for running without a backend. |
-| `src/views/` | One file per tab: Review, Play, Add, Decks, Community, You. `Privacy.tsx` is the privacy notice, linked from every screen's footer. |
+| `src/views/` | One file per tab: Review, Play, Add, Decks, Community, You. `Packs.tsx` is the second screen of the Decks tab. `Privacy.tsx` is the privacy notice, linked from every screen's footer. |
 | `src/lib/subjects.ts` | The subject list and difficulty levels. |
 | `src/lib/game.ts` | The rules of a hosted buzzer game. Pure functions, covered by `npm test`, as are the next two. |
 | `src/lib/gameSetup.ts` | The settings a host chooses, and the dealing of a board from them. |
@@ -66,6 +67,24 @@ The privacy page names retrivia.app, Cloudflare and Supabase. If you run a copy 
 | `src/lib/images.ts` | Turns a card's picture key (such as `flag:fr`) into an image. |
 | `supabase/seed/` | SQL that loads the built-in library: Open Trivia Database and flags. |
 | `supabase/schema.sql` | Tables, row-level security policies and the database functions. |
+| `src/quizzes/` | The public quiz pages: one content file each, and the code that turns them into HTML. |
+| `scripts/quizPages.ts` | The Vite plugin that writes those pages and the sitemap into the build. |
+
+### Public quiz pages
+
+Everything in the app needs an account, so search engines see only its first screen. The pages under
+`/quizzes` are for people without one. They are plain HTML written at build time by
+`scripts/quizPages.ts`, with every question and answer in the page itself; `public/quizzes/quiz.js`
+adds the scoring, the second go at missed questions and the printed answer key. Nothing a visitor
+does there is stored or sent.
+
+- **To add a quiz**, copy a content file in `src/quizzes/` and list it in `index.ts`. The address, link
+  preview, structured data and sitemap entry follow from it, and `npm test` checks them.
+- **Every question records the pages it was checked against**, and each quiz the day of the last
+  check, shown at the foot of the page. Facts that change, such as capitals, need checking again.
+- **The questions are written for these pages.** Open Trivia Database questions are CC BY-SA and would
+  bring that license with them.
+- Titles stay within 60 characters and descriptions within 160, which is about what search results show.
 
 ### Data model
 
@@ -110,6 +129,23 @@ requires credit (given on the credits page, linked from every screen's footer) a
 questions, and any edited versions of them, stay available under the same license. Each card
 records its `source` and `license` so they can be exported or removed as a set.
 
+### Packs
+
+Packs, on the Decks tab, lists every public deck marked `is_library` with the player's progress in
+it. Studying a pack is the same subscription as studying any shared deck, so its questions enter
+Review under the daily limit on new cards. A library deck added later appears without a code
+change; one that mixes subjects is filed under the first by name. Packs for hosted games
+(`game_packs`) are never listed.
+
+- A question is **learned** once its reviews are 30 or more days apart (`LEARNED_DAYS` in `srs.ts`).
+  Recalled every time, that takes four reviews over about three weeks.
+- A pack is **mastered** once 90% of its questions are learned (`MASTERED_PERCENT` in `packs.ts`).
+  Forgetting a question, or new questions arriving in the pack, can take that back.
+
+Progress counts every question reviewed, so a pack keeps it after you stop studying, and questions
+saved singly from Play count toward their pack. Play answers do not: only reviews test recall
+over time.
+
 ### Play history and statistics
 
 Every Play round is saved as it is played, so a round abandoned halfway still counts for the
@@ -144,6 +180,11 @@ every phone say so and offer the next one.
 - **The host's device runs the game.** It holds the questions and answers, and sends the others only
   what they may see: the answer goes out when the host shows it. The game is kept in the host's
   browser, so a reload carries on where it was.
+- **The logo leads home** from every screen. During a game it asks first and ends nothing: a player keeps
+  their place, and without the host the game waits. The front page then starts with **Back to your game**,
+  for six hours. On the TV the logo works before a game and not during one.
+- **Only the player whose turn it is chooses** the next question, and the host's device refuses anyone
+  else. The host can choose for them with a button of its own, for a phone that has gone.
 - **Who buzzed first** goes by when the buzzer was pressed. Each phone works out the difference
   between its clock and the host's, a question opens on every screen at the same moment, and the
   host waits half a second after the first press arrives before naming anyone (`SETTLE_MS` in
@@ -161,6 +202,8 @@ every phone say so and offer the next one.
   match without showing the answer, because the host may be playing. A right answer
   counts at once, and the mark can be changed from the menu; for the rest the host decides
   (`src/lib/heard.ts`). What is typed stays on the host's device.
+- **How a question ended**, with the answer, stays on every screen for seven seconds, or up to fifteen for
+  a long one (`readMs`). Only the host can go on sooner, so nobody skips it for the others.
 - **After a miss** the buzzers open again for everyone who has
   not yet had a go.
 - **How a question ended** is shown on every screen for a few seconds before the board comes back: who

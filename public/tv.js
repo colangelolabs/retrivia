@@ -56,7 +56,18 @@
     shape('circle', { cx: '46.6', cy: '33.5', r: '21.6', fill: '#ff7a5c' });
     return add(el('h1'), svg);
   }
-  function head(right) { return add(el('div', 'head'), brand(), el('p', 'muted', right)); }
+  /** `home` makes the name lead to the front page. Not during a game, where a stray OK on the remote would take the board away. */
+  function head(right, home) {
+    var name = brand(), link;
+    if (home) {
+      link = el('a');
+      link.href = '/';
+      link.setAttribute('aria-label', 'Retrivia home');
+      link.appendChild(name.firstChild);
+      name.appendChild(link);
+    }
+    return add(el('div', 'head'), name, el('p', 'muted', right));
+  }
 
   // The server.
   function request(method, path, body, type, done) {
@@ -143,8 +154,10 @@
     var old = seat, list = el('ol', 'final');
     if (view) ranked().forEach(function (p, i, order) { add(list, el('li', '', placeOf(order, i) + '. ' + p.name + ' ' + p.score)); });
     stopSound(); forget(); drawn = '';
-    show(head('Retrivia on TV'), add(el('div', 'main'), el('p', 'huge', 'Game over'), list, el('p', 'muted', 'Thanks for playing')));
-    setTimeout(function () { if (!seat && document.querySelector('.final')) next(old); }, 12000);
+    show(head('Retrivia on TV'), add(el('div', 'main'), el('p', 'huge', 'Game over'), list, el('p', 'muted', 'Thanks for playing'), add(el('div'), button('Next game', 'go', function () { unlock(); next(old); }))));
+    root.querySelector('button.go').focus();
+    // Long enough to read a full table of scores.
+    setTimeout(function () { if (!seat && root.contains(list)) next(old); }, 60000);
   }
   /** Without a server the seat is still good, so the next game with this code shows by itself. */
   function next(old) { if (LOCAL) begin(old); else joinScreen('', old.code); }
@@ -266,7 +279,7 @@
       });
     }
     input.onkeydown = function (e) { if (e.keyCode === 13) go(); };
-    show(head('TV screen'), add(el('div', 'main'), el('p', 'big', 'Type the game’s code'), input, add(el('div'), button('Show the game', 'go', go), button('Check this TV', '', checkScreen)), msg));
+    show(head('TV screen', true), add(el('div', 'main'), el('p', 'big', 'Type the game’s code'), input, add(el('div'), button('Show the game', 'go', go), button('Check this TV', '', checkScreen)), msg));
     input.focus();
   }
   function begin(s) {
@@ -641,7 +654,7 @@
     var img = el('img', 'picture');
     img.alt = 'The Retrivia logo';
     img.style.maxHeight = '16vh';
-    show(head('TV check'), add(el('div', 'main'), list, img, add(el('div'), button('Play the sound again', '', function () { unlock(); play('/tv-test.wav'); }), button('Hear the game’s sounds', '', hearAll), button('Done', 'go', function () { stopSound(); joinScreen(); }))));
+    show(head('TV check', true), add(el('div', 'main'), list, img, add(el('div'), button('Play the sound again', '', function () { unlock(); play('/tv-test.wav'); }), button('Hear the game’s sounds', '', hearAll), button('Done', 'go', function () { stopSound(); joinScreen(); }))));
     root.querySelector('button.go').focus();
     result('page', true, 'The page works on this browser');
     img.onload = function () { result('picture', true, 'A picture shows below'); };

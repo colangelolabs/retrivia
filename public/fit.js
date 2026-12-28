@@ -4,6 +4,6 @@ function frame(src, w, h) { var f = document.createElement('iframe'); f.src = sr
 localStorage.setItem('retrivia.game.code', '4821');
 frame(n[3] ? '/?packs&keys#game' : '/?packs#game', n[0], n[1]);
 for (var i = 1; i <= n[2]; i++) {
-  localStorage.setItem('retrivia.game.seat?packs' + i, JSON.stringify({ seat: { code: '4821', channel: '4821', seat: 's' + i, player: 'p' + i }, name: names[i - 1] }));
-  frame('/?packs' + i + '#join', 200, 200);
+  localStorage.setItem('retrivia.game.seat?packs' + i, JSON.stringify({ seat: { code: '4821', channel: '4821', seat: 's' + i, player: 'p' + i }, name: names[i - 1], at: Date.now() }));
+  frame('/?packs' + i + '#join', n[4] || 200, n[4] ? n[1] : 200);
 }
