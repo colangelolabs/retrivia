@@ -84,7 +84,8 @@ function Playing({ saved, onLeave }: { saved: Saved; onLeave: (why: string) => v
 
   const view = state?.view;
   const ended = !!state?.ended;
-  useEffect(() => { if (ended) write({ ...saved, over: true }); }, [ended, saved]);
+  // Another tab may have joined a newer game since, and its seat stays.
+  useEffect(() => { if (ended && read()?.seat.seat === seat.seat) write({ ...saved, over: true }); }, [ended, saved, seat]);
   // The question is never in the way of a buzz.
   useEffect(() => { setLeaving(false); }, [view?.phase, view?.up, view?.turn, ended]);
 
