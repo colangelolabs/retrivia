@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { Question } from '../lib/game';
 import { allowed, cardQuestion, CLOSEST, deal, DEFAULT_SETTINGS, EMOJIS, EMOJIS_TITLE, GENERAL_TITLE, MAX_SOURCES, REGULAR, splitClosest, type GameSettings } from '../lib/gameSetup';
 import { cleanCode, games, keepCode, ownCode, type QuestionSource } from '../lib/gameServer';
@@ -20,6 +20,7 @@ const ANSWER_SECONDS = [5, 10, 15, 0];
 function savedSettings(): GameSettings | null {
   try { const raw = localStorage.getItem(SETTINGS_KEY); return raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : null; } catch { return null; }
 }
+const keepSettings = (s: GameSettings) => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch { /* the choices just are not remembered */ } };
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
 /** Questions from the shared bank, a batch for each level so that none is missing. Emoji puzzles come only from a source of their own. */
@@ -85,7 +86,7 @@ export default function GameSetup({ again, used, onReady, onBack, onHome, report
   const [problem, setProblem] = useState('');
   const [filling, setFilling] = useState('');
   const [own, setOwn] = useState<OwnSong[]>(loadOwnSongs);
-  const set = (change: Partial<GameSettings>) => setSettings((s) => ({ ...s, ...change }));
+  const set = (change: Partial<GameSettings>) => { changed.current = true; setSettings((s) => ({ ...s, ...change })); };
 
   useEffect(() => {
     Promise.all([games.sources().then(withEmojis), store.bankCounts()]).then(([found, bank]) => {
@@ -102,7 +103,8 @@ export default function GameSetup({ again, used, onReady, onBack, onHome, report
   }, [report]);
 
   // Kept as they are made, because the way home is on every screen.
-  useEffect(() => { if (sources) try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* the choices just are not remembered */ } }, [sources, settings]);
+  const changed = useRef(false);
+  useEffect(() => { if (changed.current) keepSettings(settings); }, [settings]);
 
   // A chosen source is loaded at once, so the number of questions shown is the real one, and every pack is, to find the closest-guess questions.
   const chosen = Object.keys(settings.mix);
@@ -151,6 +153,7 @@ export default function GameSetup({ again, used, onReady, onBack, onHome, report
     e.preventDefault();
     if (busy || !total) return;
     setBusy(true); setProblem('');
+    keepSettings(settings);
     try {
       const board = deal(await Promise.all(chosen.map(async (id) => ({
         title: id === REGULAR ? 'Mixed bag' : titleOf(id), count: take(id),

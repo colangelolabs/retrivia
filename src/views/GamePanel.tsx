@@ -116,7 +116,7 @@ export function Scores({ view, me, extra = 0 }: { view: View; me: string | null;
   const rows = view.board.filter((r) => r.left.some(Boolean)).length;
   const choosing = view.phase === 'pick' && view.asked < view.total;
   // What the rest of the screen takes at least.
-  const rest = view.phase === 'ask' ? (view.question?.picture ? 580 : 490) + extra : view.phase === 'judge' ? 9999 : choosing ? 250 + rows * 46 + extra : 0;
+  const rest = view.phase === 'ask' ? (view.question?.picture ? 580 : 490) + extra : view.phase === 'judge' ? 9999 : choosing ? Math.max(250 + rows * 46, 440) + extra : 0;
   if (!n || keys) return null;
   if (!wide && height >= rest + list) return <PlayerList view={view} me={me} />;
   // A closest guess has no buzzers, and its form needs the room.
@@ -130,9 +130,9 @@ function together(ids: string[], me: string | null, nameOf: (id: string) => stri
 
 /**
  * How the question ended, on every phone at once, before the board comes back. Drawn in the color of
- * whoever got it. The host's phone gets `onSkip`, which a tap anywhere here calls, and a button under it.
+ * whoever got it. The host's phone has a button under it to go on sooner.
  */
-function Outcome({ view, me, nameOf, onSkip }: { view: View; me: string | null; nameOf: (id: string) => string; onSkip?: () => void }) {
+function Outcome({ view, me, nameOf }: { view: View; me: string | null; nameOf: (id: string) => string }) {
   const got = view.players.filter((p) => earned(view.marks[p.id], 1)).map((p) => p.id);
   const mine = me !== null && got.includes(me);
   const points = earned(view.marks[got[0]], view.question?.level ?? 0);
@@ -141,12 +141,13 @@ function Outcome({ view, me, nameOf, onSkip }: { view: View; me: string | null; 
   const line = !got.length ? 'Nobody got it' : !view.question?.unit ? `${names} got ${half ? 'half' : 'it'}` : got.length > 1 ? `${names} tied` : `${names} ${mine ? 'were' : 'was'} closest`;
   const only = view.players.find((p) => p.id === got[0]);
   return (
-    <div className={`outcome${got.length ? ' won' : ''}`} style={inColor(view, mine ? me : got[0] ?? null)} role="status" onClick={onSkip}>
+    <div className={`outcome${got.length ? ' won' : ''}`} style={inColor(view, mine ? me : got[0] ?? null)} role="status">
       <span className="badge"><i /><i /><svg viewBox="0 0 48 48" aria-hidden="true"><path d={got.length ? 'M13 25.5l7.5 7.5L35 17' : 'M15 24h18'} /></svg></span>
       <p className="who">{line}{got.length > 0 && '!'}</p>
       {got.length > 0 && <p className="points">+{points}{got.length > 1 && <small> each</small>}</p>}
       {got.length === 1 && only && <p className="total">{mine ? 'You have' : 'Now on'} {only.score}</p>}
       {view.answer && <p className="a">{view.answer.answer}</p>}
+      {view.answer?.note && <p className="hook">{view.answer.note}</p>}
     </div>
   );
 }
@@ -156,10 +157,11 @@ function Outcome({ view, me, nameOf, onSkip }: { view: View; me: string | null; 
  * host who is not playing. Only the player whose turn it is can choose, unless the host has said that they
  * will do it for them (`choosing`). `guess` is for the question that is up.
  */
-export default function GamePanel({ view, me, seat, offset, tapped, guess, host, choosing, onTap, onGuess, onPick, onSkip }: {
-  view: View; me: string | null; seat: Seat; offset: number; tapped: boolean; guess: Sent | null; host: boolean; choosing: boolean; onTap: (at: number) => void; onGuess: (value: number) => void; onPick: (row: string, level: number) => void; onSkip?: () => void;
+export default function GamePanel({ view, me, seat, offset, tapped, guess, host, choosing, onTap, onGuess, onPick }: {
+  view: View; me: string | null; seat: Seat; offset: number; tapped: boolean; guess: Sent | null; host: boolean; choosing: boolean; onTap: (at: number) => void; onGuess: (value: number) => void; onPick: (row: string, level: number) => void;
 }) {
-  const mayPick = choosing || view.picker === me;
+  const myTurn = me !== null && view.picker === me;
+  const mayPick = choosing || myTurn;
   const closing = (view.phase === 'pick' || view.phase === 'judge') && Date.now() + offset < view.boardAt;
   const now = useHostNow(offset, view.phase === 'ask' || closing);
   /** Every screen shows how the question ended, and the board waits. */
@@ -219,7 +221,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, host,
       <i className="spill" />
       {view.phase === 'lobby' && <p className="question">{me ? `You are in, ${view.players.find((p) => p.id === me)?.name}. The game starts soon.` : 'Waiting for everyone to join.'}</p>}
 
-      {ending && <Outcome key={view.boardAt} view={view} me={me} nameOf={nameOf} onSkip={onSkip} />}
+      {ending && <Outcome key={view.boardAt} view={view} me={me} nameOf={nameOf} />}
       {!ending && q && (view.phase === 'ask' || view.phase === 'judge') && (
         <div key={view.asked} className="ask">
           <div className="chiprow"><span className="chip">{q.row}</span><span className="chip plain">{pointsFor(q.level)}</span><span className="count">{view.asked} / {view.total}</span></div>
@@ -243,7 +245,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, host,
 
       {!ending && view.phase === 'pick' && view.asked < view.total && (
         <>
-          <p className="verdict">{view.picker === me ? 'Your turn to choose' : choosing ? `Choose for ${nameOf(view.picker)}` : `${nameOf(view.picker)} chooses`}</p>
+          <p className="verdict">{!view.picker ? 'Waiting for someone to join' : myTurn ? 'Your turn to choose' : choosing ? `Choose for ${nameOf(view.picker)}` : `${nameOf(view.picker)} chooses`}</p>
           {/* The others see the board too, but only the one who chooses can press. */}
           <div className={`pickrows${mayPick ? '' : ' watch'}`} style={{ '--n': rows.length } as CSSProperties}>
             {rows.map((r) => (
