@@ -14,7 +14,7 @@ import GameSetup from './GameSetup';
 const HOST_KEY = 'retrivia.game.hosting';
 const USED_KEY = 'retrivia.game.used';
 /** The game lives here, answers included, so a reload carries on where it was. `at` is when it last changed. */
-interface Saved { seat: Seat; playing: boolean; game: Game; at: number }
+interface Saved { seat: Seat; playing: boolean; game: Game; at: number; locked?: boolean }
 /** A game left open for longer than this is over, so that a new evening does not start in the last one. */
 export const OLD_MS = 6 * 60 * 60 * 1000;
 export const lastGame = () => { const s = load<Saved | null>(HOST_KEY, null); return s && Date.now() - s.at < OLD_MS ? s : null; };
@@ -164,7 +164,8 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   const [chosen, setChosen] = useState<string | null>(null);
   /** The turn after which the host has taken over the choice, and from whom. */
   const [choosingFor, setChoosingFor] = useState<{ turn: number; id: string } | null>(null);
-  const [locked, setLocked] = useState(false);
+  const [locked, setLocked] = useState(!!first.locked);
+  const shut = useRef(locked);
   const [ending, setEnding] = useState(false);
   const [playing, setPlaying] = useState(first.playing);
   const [name, setName] = useState('');
@@ -181,7 +182,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   useEffect(() => {
     const r = hostRoom(games.open, seat.current.channel, load<Saved>(HOST_KEY, first).game, first.seat.player, (s) => {
       setState(s);
-      keep(HOST_KEY, { seat: seat.current, playing: plays.current, game: s.game, at: Date.now() });
+      keep(HOST_KEY, { seat: seat.current, playing: plays.current, game: s.game, at: Date.now(), locked: shut.current });
     });
     room.current = r;
     let hiddenAt = 0;
@@ -229,7 +230,15 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
       room.current?.moveWithout(id, channel);
     } catch (e) { report(e); }
   }
-  function lock(on: boolean) { games.lock(on).then(() => setLocked(on)).catch(report); }
+  /** Kept with the game, so that the menu still shows it after a reload or a look at the home screen. */
+  async function lock(on: boolean) {
+    try {
+      await games.lock(on);
+      shut.current = on; setLocked(on);
+      const now = load<Saved | null>(HOST_KEY, null);
+      if (now) keep(HOST_KEY, { ...now, locked: on });
+    } catch (e) { report(e); }
+  }
 
   if (menu === 'home') {
     return (
@@ -308,7 +317,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
                 <button className="btn" type="submit" disabled={!name.trim()}>Play too</button>
               </form>
             )}
-            <label className="check"><input type="checkbox" checked={locked} onChange={(e) => lock(e.target.checked)} />Lock the game to new players</label>
+            <label className="check"><input type="checkbox" checked={locked} onChange={(e) => void lock(e.target.checked)} />Lock the game to new players</label>
             <label className="check"><input type="checkbox" checked={!view.quiet} onChange={(e) => act((g) => hush(g, !e.target.checked))} />Sounds on the TV</label>
             <div className="row">
               {view.phase === 'pick' && !done && !ending && <button className="btn quiet" type="button" onClick={() => press(finish)}>Final scores now</button>}
