@@ -321,6 +321,25 @@ describe('dealing a board', () => {
   it('has every level in a round with a question in each row', () => {
     expect(deal([source('Bank', pack('bank', 90, 10), 5)]).map((x) => x.level).sort()).toEqual([1, 1, 2, 2, 3]);
   });
+  it('gives one row to a source with one subject, however large its share', () => {
+    const board = deal([source('General', pack('general', 90, 1), 20), source('Xmas', pack('xmas', 90, 3), 10)]);
+    expect(board.filter((x) => x.id.startsWith('general'))).toHaveLength(20);
+    expect(new Set(board.map((x) => x.row)).size).toBe(4);
+  });
+  it('mixes the subjects within a row at every level', () => {
+    const many = Array.from({ length: 150 }, (_, i) => ({ ...q(`m${i}`, 'General', (i % 3) + 1), subject: i < 90 ? 'big' : `s${i % 10}` }));
+    const board = deal([source('General', many, 10)]);
+    expect(new Set(board.map((x) => x.subject)).size).toBeGreaterThanOrEqual(9);
+    expect([1, 2, 3].map((n) => board.filter((x) => x.level === n).length)).toEqual([4, 3, 3]);
+  });
+  it('never deals a question twice, also when two sources hold it', () => {
+    const movies = pack('movie', 20, 1), mix = pack('mix', 20, 1);
+    for (let i = 0; i < 50; i++) {
+      const board = deal([source('Emojis', [...movies, ...mix], 20), source('Movies', movies, 15), source('Copies', movies.map((x) => ({ ...x, id: `copy-${x.id}` })), 5)]);
+      expect(board).toHaveLength(40);
+      expect(new Set(board.map((x) => x.text)).size).toBe(40);
+    }
+  });
   it('gives what there is when a source is short', () => {
     expect(deal([source('Tiny', pack('tiny', 4), 10)])).toHaveLength(4);
     expect(deal([])).toEqual([]);

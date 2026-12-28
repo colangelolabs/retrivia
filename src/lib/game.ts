@@ -9,6 +9,8 @@ export interface Question {
   id: string;
   /** The board row this question sits in. */
   row: string;
+  /** Known for a question from the shared bank, so that a row of many subjects gets a mix of them. */
+  subject?: string;
   /** 1 easy, 2 medium, 3 hard */
   level: number;
   text: string;
