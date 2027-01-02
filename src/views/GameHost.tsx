@@ -429,7 +429,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
               <p>On your phone, go to <b>{host}</b> and tap <b>Join a game</b>. The code is</p>
               <p className="gamecode">{seat.current.code}</p>
               <Copies code={seat.current.code} />
-              <p>{state.tvs ? 'The TV is connected.' : 'For a TV or laptop, go to the same address there and choose Open the TV screen.'}</p>
+              <p>{state.tvs ? 'The TV is connected.' : `On the TV or a laptop, go to ${host}/tv and type the code.`}</p>
             </section>
             <div className="fill">{view.players.length ? <PlayerList view={view} me={me} onName={showPlayers} /> : <p>Nobody has joined yet.</p>}</div>
           </>

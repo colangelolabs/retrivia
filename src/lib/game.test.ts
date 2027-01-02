@@ -304,6 +304,18 @@ describe('what players are sent', () => {
   });
 });
 
+describe('a practice press before the game', () => {
+  const lobby = join(join(newGame('G', [], { losePoints: false, answerMs: 0 }), 'ann', 'Ann'), 'ben', 'Ben');
+  it('shows that the buzzer works, and nothing else', () => {
+    const g = tap(lobby, 'ann', 0, 5, 10);
+    expect(viewOf(g).buzzers).toEqual({ ann: 'buzzed', ben: 'ready' });
+    expect(viewOf(g).heard).toEqual(['ann']);
+    expect(tap(g, 'ann', 0, 6, 11)).toBe(g);
+    expect(tap(g, 'nobody', 0, 6, 11)).toBe(g);
+    expect(start(g, () => 0)).toMatchObject({ phase: 'pick', taps: [] });
+  });
+});
+
 describe('the quick mix', () => {
   const source = (id: string, kind: 'pack' | 'deck', title: string, size = 10) => ({ id, kind, title, size });
   const all = [source('r', 'pack', 'Rebus puzzles'), source('e', 'deck', 'Emojis'), source('l', 'pack', 'Guess the logo'), source('w', 'deck', 'Word scramble'), source('x', 'pack', 'Christmas'), source('m', 'deck', 'Emoji movies')];

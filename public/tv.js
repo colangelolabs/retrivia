@@ -74,6 +74,9 @@
     var x = new XMLHttpRequest();
     x.open(method, path, true);
     if (type) x.responseType = type;
+    // A request that never comes back would otherwise stop the TV from ever asking again.
+    x.timeout = 15000;
+    x.ontimeout = function () { done('No answer from the server.'); };
     if (body) { x.setRequestHeader('apikey', KEY); x.setRequestHeader('Content-Type', 'application/json'); }
     x.onload = function () { if (x.status >= 200 && x.status < 300) done(null, x.response); else done('The server said ' + x.status + '.'); };
     x.onerror = function () { done('No connection to the server.'); };
@@ -172,6 +175,8 @@
       if (err || seat !== asked) return;
       if (channel === null) { var old = seat.code; forget(); stopSound(); joinScreen('That game is over, or this TV was removed from it.', old); return; }
       seat.channel = channel; save();
+      // The game master's clock may have stepped back, or be another phone's, and its views still count.
+      newest = 0;
       if (line) line.close();
       line = connect(channel);
     });
@@ -280,7 +285,7 @@
       });
     }
     input.onkeydown = function (e) { if (e.keyCode === 13) go(); };
-    show(head('TV screen', true), add(el('div', 'main'), el('p', 'big', 'Type the game’s code'), input, add(el('div'), button('Show the game', 'go', go), button('Check this TV', '', checkScreen)), msg));
+    show(head('TV screen', true), add(el('div', 'main'), el('p', 'big', 'Type the game’s code'), el('p', 'muted', 'The game master’s phone shows it after they open a game.'), input, add(el('div'), button('Show the game', 'go', go), button('Check this TV', '', checkScreen)), msg));
     input.focus();
   }
   function begin(s) {
@@ -556,7 +561,7 @@
     if (!before) before = was;
     var quiet = v.quiet || ((playing || (v.question && v.question.tune)) && !v.up);
     v.players.forEach(function (p, i) {
-      var pressed = v.phase === 'ask' && !v.question.unit && (v.buzzers[p.id] === 'buzzed' || v.buzzers[p.id] === 'first'), done = before === was || before.buzzed[p.id] === v.turn;
+      var pressed = (v.phase === 'lobby' || (v.phase === 'ask' && !v.question.unit)) && (v.buzzers[p.id] === 'buzzed' || v.buzzers[p.id] === 'first'), done = before === was || before.buzzed[p.id] === v.turn;
       if (pressed && !done && !quiet) sfx('buzz', i % COLORS);
       // One that waits for a question's tune to stop is made then.
       if (done ? pressed || before.buzzed[p.id] : pressed && !quiet) buzzed[p.id] = v.turn;
@@ -584,7 +589,7 @@
       drawn = state;
       var main = el('div', 'main ' + v.phase);
       if (v.phase === 'lobby') {
-        add(main, el('p', 'big', 'On your phone, go to ' + location.host), el('p', 'big', 'and tap Join a game'), el('p', 'huge', seat.code), el('p', 'muted', v.players.length ? 'In so far:' : 'Nobody is in yet.'));
+        add(main, el('p', 'big', 'On your phone, go to ' + location.host), el('p', 'big', 'and tap Join a game'), el('p', 'huge', seat.code), el('p', 'muted', v.players.length ? 'In so far. Try your buzzer:' : 'Nobody is in yet.'));
       } else if (ending()) {
         outcome(main);
       } else if (v.phase === 'pick') {
@@ -690,6 +695,10 @@
     list.forEach(function (x, i) { setTimeout(function () { var r = document.querySelector('.head .muted'); if (!r || !document.querySelector('.checks')) return; if (x[0]) r.textContent = x[0]; sfx(x[1], x[2]); }, i * 1200); });
   }
 
+  // A TV that has slept or lost its network asks again at once.
+  function wake() { if (seat && !document.hidden) { heardAt = now(); check(); } }
+  window.addEventListener('online', wake);
+  document.addEventListener('visibilitychange', wake);
   // Any press on the remote will do for the sound, wherever it lands.
   document.addEventListener('keydown', unlock);
   document.addEventListener('click', unlock);

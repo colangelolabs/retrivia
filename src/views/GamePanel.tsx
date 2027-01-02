@@ -195,6 +195,21 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, host,
 
   useEffect(() => { if (ending && mine) navigator.vibrate?.([40, 70, 140]); }, [ending, mine]);
 
+  /** Before the game, a press that only shows the buzzer gets through. */
+  const practice = () => {
+    const works = view.heard.includes(me!);
+    const done = works || tapped;
+    return (
+      <div className="buzzer">
+        <p className="line" role="status">{works ? 'Your buzzer works' : tapped ? (weak ? 'Reconnecting…' : 'Sending it…') : 'Try your buzzer'}<small>{works ? 'You are ready to play.' : done ? '' : 'Press it once before the game starts.'}</small></p>
+        <button type="button" className={`push ${done ? 'in' : 'open'}`} aria-label="Buzz" aria-disabled={done}
+          onPointerDown={() => { handled.current = true; if (!done) press(); }} onClick={() => { if (!handled.current && !done) press(); handled.current = false; }}>
+          <i className="halo" /><i className="rim" /><i className="led" /><i className="well" /><i className="side" /><i className="cap" /><i className="flash" /><span className="say">{works ? 'Works' : tapped ? 'Buzzed' : 'Buzz'}</span>
+        </button>
+      </div>
+    );
+  };
+
   const buzzer = () => {
     if (!me) {
       const says = view.up ? `${nameOf(view.up)} buzzed first${seconds !== null ? (seconds ? `: ${seconds}` : '. Time’s up') : ''}` : stealLine;
@@ -234,6 +249,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, host,
     <section className={`game in-${view.phase}${ending ? ' ending' : ''}${(view.phase === 'ask' && me && view.up === me) || (ending && mine) ? ' mine' : ''}`} style={inColor(view, me)} aria-live="polite">
       <i className="spill" />
       {view.phase === 'lobby' && <p className="question">{me ? `You are in, ${view.players.find((p) => p.id === me)?.name}. The game starts soon.` : 'Waiting for everyone to join.'}</p>}
+      {view.phase === 'lobby' && me && !host && practice()}
 
       {ending && <Outcome key={view.boardAt} view={view} me={me} nameOf={nameOf} />}
       {!ending && q && (view.phase === 'ask' || view.phase === 'judge') && (
