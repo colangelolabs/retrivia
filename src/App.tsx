@@ -5,6 +5,7 @@ import { LEARNED_DAYS, buildQueue, streakOf } from './lib/srs';
 import { store } from './lib/store';
 import type { Card, Deck, Progress, User } from './lib/types';
 import Add from './views/Add';
+import Check from './views/Check';
 import Community from './views/Community';
 import Decks from './views/Decks';
 import GameDoor, { openGame } from './views/GameDoor';
@@ -15,12 +16,13 @@ import Packs from './views/Packs';
 import Play from './views/Play';
 import Privacy from './views/Privacy';
 import Review from './views/Review';
+import Send from './views/Send';
 import TvSetup from './views/TvSetup';
 import You, { Credits, SignIn } from './views/You';
 
 const TABS = ['review', 'play', 'add', 'decks', 'community', 'you'] as const;
-/** Packs is a second screen of the Decks tab: a seventh tab would wrap on a phone and push the question card down. */
-const VIEWS = [...TABS, 'packs'] as const;
+/** Packs is a second screen of the Decks tab, and sending and checking questions are second screens of Add: a seventh tab would wrap on a phone and push the question card down. */
+const VIEWS = [...TABS, 'packs', 'send', 'check'] as const;
 type View = (typeof VIEWS)[number];
 const LABELS: Record<(typeof TABS)[number], string> = { review: 'Review', play: 'Play', add: 'Add', decks: 'Decks', community: 'Community', you: 'You' };
 
@@ -115,7 +117,7 @@ export default function App() {
 
   const { queue, waitingNew } = useMemo(() => buildQueue(cards, progress, now), [cards, progress, now]);
   const longTerm = cards.filter((c) => (progress[c.id]?.interval ?? 0) >= LEARNED_DAYS).length;
-  const tab = view === 'packs' ? 'decks' : view;
+  const tab = view === 'packs' ? 'decks' : view === 'send' || view === 'check' ? 'add' : view;
   const signedOut = store.mode === 'cloud' && loaded && !user;
 
   const { zoom } = useFit();
@@ -169,6 +171,8 @@ export default function App() {
           {view === 'review' && !openGame(true) && <GameDoor mayStart />}
           {view === 'play' && <Play data={data} />}
           {view === 'add' && <Add data={data} />}
+          {view === 'send' && <Send data={data} />}
+          {view === 'check' && <Check data={data} />}
           {tab === 'decks' && (
             <nav aria-label="Decks">
               <a href="#decks" aria-current={view === 'decks' ? 'page' : undefined}>Your decks</a>

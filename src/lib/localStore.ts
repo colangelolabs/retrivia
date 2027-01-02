@@ -1,5 +1,5 @@
 import { normalize } from './match';
-import type { Card, Deck, NewRound, PlayStat, Progress, RoundAnswer, Store } from './types';
+import type { Card, Deck, NewRound, PlayStat, Progress, RoundAnswer, Store, Submission } from './types';
 
 interface LocalRound extends NewRound { id: string; created_at: string; answers: RoundAnswer[] }
 
@@ -7,21 +7,23 @@ const fill = (c: Card): Card => ({ ...c, alternatives: c.alternatives ?? [], sub
 
 // Device-only store: everything lives in this browser's localStorage. Used when no Supabase project is configured.
 const KEY = 'retrivia.v1';
-interface Data { decks: Deck[]; cards: Card[]; progress: Progress[]; days: Record<string, number>; rounds: LocalRound[] }
+interface Data { decks: Deck[]; cards: Card[]; progress: Progress[]; days: Record<string, number>; rounds: LocalRound[]; sent: Submission[] }
 
 function read(): Data {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return { decks: [], cards: [], progress: [], days: {}, rounds: [], ...JSON.parse(raw) };
+    if (raw) return { decks: [], cards: [], progress: [], days: {}, rounds: [], sent: [], ...JSON.parse(raw) };
   } catch {
     /* fall through to an empty deck */
   }
-  return { decks: [], cards: [], progress: [], days: {}, rounds: [] };
+  return { decks: [], cards: [], progress: [], days: {}, rounds: [], sent: [] };
 }
 function write(d: Data) {
   localStorage.setItem(KEY, JSON.stringify(d));
 }
 const id = () => crypto.randomUUID();
+/** The deck that approved questions join. */
+const SENT_DECK = 'Sent in by players';
 
 export function createLocalStore(): Store {
   return {
@@ -165,5 +167,31 @@ export function createLocalStore(): Store {
       write(d);
     },
     async leaderboard() { return []; },
+    // One person uses this copy, so they both send and check.
+    async sendQuestion(fields) {
+      const d = read();
+      d.sent.push({ ...fields, id: id(), status: 'waiting', created_at: new Date().toISOString(), from: null });
+      write(d);
+    },
+    async sentQuestions() { return read().sent.slice().reverse(); },
+    async canReview() { return true; },
+    async waitingQuestions() { return read().sent.filter((s) => s.status === 'waiting'); },
+    async reviewQuestion(sentId, approve, fields) {
+      const d = read();
+      const one = d.sent.find((s) => s.id === sentId && s.status === 'waiting');
+      if (!one) throw new Error('That question has already been checked');
+      if (approve) {
+        if (d.cards.some((c) => normalize(c.question) === normalize(fields.question))) throw new Error('That question is already in the bank');
+        let deck = d.decks.find((k) => k.title === SENT_DECK);
+        if (!deck) {
+          deck = { id: id(), owner_id: 'local', title: SENT_DECK, description: '', is_public: false, owned: true, subscribed: false, card_count: 0, owner_name: null };
+          d.decks.push(deck);
+        }
+        const { question, answer, alternatives, subject, difficulty } = fields;
+        d.cards.push({ id: id(), deck_id: deck.id, question, answer, alternatives, subject, difficulty, note: '', image: null, source: 'sent-in', license: '', distractors: [], created_at: new Date().toISOString() });
+      }
+      one.status = approve ? 'approved' : 'declined';
+      write(d);
+    },
   };
 }

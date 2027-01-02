@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import type { BankCount, Card, Deck, Pack, PlayStat, Progress, RoundAnswer, RoundSummary, SimilarCard, Store, User } from './types';
+import type { BankCount, Card, Deck, Pack, PlayStat, Progress, RoundAnswer, RoundSummary, SentFields, SimilarCard, Store, Submission, User } from './types';
 
 type Row = Record<string, any>;
 
@@ -45,6 +45,13 @@ export function createSupabaseStore(url: string, anonKey: string): Store {
     id: r.id, deck_id: r.deck_id, question: r.question, answer: r.answer, note: r.note ?? '', alternatives: r.alternatives ?? [],
     subject: r.subject ?? 'general', difficulty: r.difficulty ?? 2, image: r.image ?? null, source: r.source ?? 'user', license: r.license ?? '', distractors: r.distractors ?? [], created_at: r.created_at,
   });
+
+  const toSubmission = (r: Row): Submission => ({
+    id: r.id, question: r.question, answer: r.answer, alternatives: r.alternatives ?? [], subject: r.subject, difficulty: r.difficulty,
+    status: r.status, created_at: r.created_at, from: r.sender?.username ?? null,
+  });
+  // Only these columns may be written, so nothing else a caller passes along is sent.
+  const sent = (f: SentFields) => ({ question: f.question, answer: f.answer, alternatives: f.alternatives, subject: f.subject, difficulty: f.difficulty });
 
   const DECK_FIELDS = '*, cards(count), owner:profiles!decks_owner_id_fkey(username)';
 
@@ -316,6 +323,34 @@ export function createSupabaseStore(url: string, anonKey: string): Store {
       const { data, error } = await sb.rpc('weekly_leaderboard');
       fail(error);
       return (data ?? []) as { username: string; reviews: number }[];
+    },
+
+    async sendQuestion(fields) {
+      fail((await sb.from('question_submissions').insert(sent(fields))).error);
+    },
+
+    async sentQuestions() {
+      const { data, error } = await sb.from('question_submissions').select('*').eq('submitter_id', await uid()).order('created_at', { ascending: false }).limit(50);
+      fail(error);
+      return (data ?? []).map(toSubmission);
+    },
+
+    async canReview() {
+      const { data, error } = await sb.from('reviewers').select('user_id').eq('user_id', await uid()).maybeSingle();
+      fail(error);
+      return !!data;
+    },
+
+    async waitingQuestions() {
+      if (!(await this.canReview())) return [];
+      const { data, error } = await sb.from('question_submissions').select('*, sender:profiles(username)').eq('status', 'waiting').order('created_at').limit(100);
+      fail(error);
+      return (data ?? []).map(toSubmission);
+    },
+
+    async reviewQuestion(id, approve, fields) {
+      const f = sent(fields);
+      fail((await sb.rpc('review_question', { p_id: id, p_approve: approve, p_question: f.question, p_answer: f.answer, p_alternatives: f.alternatives, p_subject: f.subject, p_difficulty: f.difficulty })).error);
     },
   };
 }

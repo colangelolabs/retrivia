@@ -134,6 +134,33 @@ create table public.deck_reports (
   primary key (deck_id, reporter_id)
 );
 
+-- Questions people send in for the bank. Nothing joins the bank until a reviewer approves it with
+-- review_question(), which copies it into a library deck.
+create table public.question_submissions (
+  id uuid primary key default gen_random_uuid(),
+  submitter_id uuid not null default auth.uid() references public.profiles on delete cascade,
+  question text not null check (char_length(question) between 1 and 500),
+  answer text not null check (char_length(answer) between 1 and 300),
+  alternatives text[] not null default '{}'
+    check (case when coalesce(array_ndims(alternatives), 1) = 1
+      then cardinality(alternatives) <= 10 and array_position(alternatives, null::text) is null and char_length(array_to_string(alternatives, '')) <= 600
+      else false end),
+  subject text not null default 'general' check (subject in ('general','geography','history','science','technology','math','literature','arts','music','film-tv','games','sports','pop-culture','society','mythology')),
+  difficulty smallint not null default 2 check (difficulty between 1 and 3),
+  status text not null default 'waiting' check (status in ('waiting', 'approved', 'declined')),
+  -- The card it became, if it was approved.
+  card_id uuid references public.cards on delete set null,
+  created_at timestamptz not null default now(),
+  reviewed_at timestamptz
+);
+create index question_submissions_status_idx on public.question_submissions (status, created_at);
+create index question_submissions_submitter_idx on public.question_submissions (submitter_id);
+
+-- Who may approve sent questions. The operator adds rows in the dashboard; nobody can add one through the app.
+create table public.reviewers (
+  user_id uuid primary key references public.profiles on delete cascade
+);
+
 -- Every new account gets a profile row.
 create function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -244,6 +271,51 @@ begin
   return new;
 end $$;
 create trigger rounds_quota before insert on public.play_rounds for each row execute function public.enforce_round_quota();
+
+-- At most 20 questions waiting and 50 sent in a day from one account.
+create function public.enforce_submission_quota() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  perform pg_advisory_xact_lock(hashtextextended('quota:user:' || new.submitter_id::text, 0));
+  if (select count(*) from public.question_submissions where submitter_id = new.submitter_id and status = 'waiting') >= 20 then
+    raise exception 'You have 20 questions waiting. Send more once some have been checked.';
+  end if;
+  if (select count(*) from public.question_submissions where submitter_id = new.submitter_id and created_at > now() - interval '1 day') >= 50 then
+    raise exception 'You can send at most 50 questions a day';
+  end if;
+  return new;
+end $$;
+create trigger submissions_quota before insert on public.question_submissions for each row execute function public.enforce_submission_quota();
+
+-- A reviewer approves or declines a sent question, worded as they give it. Approving adds it to the
+-- bank, in a library deck of its own. It is security definer because nobody signed in holds rights on
+-- library decks or may change a submission; it first checks that the caller is a reviewer.
+create function public.review_question(p_id uuid, p_approve boolean, p_question text, p_answer text, p_alternatives text[], p_subject text, p_difficulty smallint) returns void
+language plpgsql security definer set search_path = public as $$
+declare library constant uuid := '00000000-0000-4000-8000-000000000001'; deck uuid; card uuid;
+begin
+  if not exists (select 1 from public.reviewers where user_id = auth.uid()) then raise exception 'Only a reviewer can do that'; end if;
+  -- One review at a time, so two cannot add the same question or make the deck twice.
+  perform pg_advisory_xact_lock(hashtextextended('review', 0));
+  perform 1 from public.question_submissions where id = p_id and status = 'waiting';
+  if not found then raise exception 'That question has already been checked'; end if;
+  if p_approve then
+    if exists (select 1 from public.cards c join public.decks d on d.id = c.deck_id
+               where d.is_library and lower(btrim(c.question)) = lower(btrim(p_question))) then
+      raise exception 'That question is already in the bank';
+    end if;
+    select id into deck from public.decks where owner_id = library and title = 'Sent in by players';
+    if deck is null then
+      insert into public.decks (owner_id, title, description, is_public, is_library)
+      values (library, 'Sent in by players', 'Questions people sent in, checked before they were added.', true, true)
+      returning id into deck;
+    end if;
+    insert into public.cards (deck_id, question, answer, alternatives, subject, difficulty, source)
+    values (deck, btrim(p_question), btrim(p_answer), coalesce(p_alternatives, '{}'), p_subject, p_difficulty, 'sent-in')
+    returning id into card;
+  end if;
+  update public.question_submissions set status = case when p_approve then 'approved' else 'declined' end, card_id = card, reviewed_at = now() where id = p_id;
+end $$;
 
 -- Copies the card's subject and difficulty onto the answer. Runs as the caller, so a card the
 -- caller cannot read cannot be answered.
@@ -455,6 +527,13 @@ create policy "own pack media" on public.game_media for all to authenticated
   using (exists (select 1 from public.game_packs p where p.id = pack_id and p.host_id = auth.uid()))
   with check (exists (select 1 from public.game_packs p where p.id = pack_id and p.host_id = auth.uid()));
 
+alter table public.question_submissions enable row level security;
+alter table public.reviewers enable row level security;
+create policy "read own reviewer row" on public.reviewers for select to authenticated using (user_id = auth.uid());
+create policy "send questions" on public.question_submissions for insert to authenticated with check (submitter_id = auth.uid());
+create policy "read own submissions, or all as a reviewer" on public.question_submissions for select to authenticated
+  using (submitter_id = auth.uid() or exists (select 1 from public.reviewers r where r.user_id = auth.uid()));
+
 -- Row-level security: who may see or change which rows.
 create policy "own picks" on public.card_picks for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 alter table public.profiles enable row level security;
@@ -516,9 +595,12 @@ grant select, insert, update, delete on public.deck_subscriptions, public.card_p
 grant select, insert (deck_id, reason) on public.deck_reports to authenticated;
 grant select, delete, insert (card_ids, subjects, difficulties, timer, replay_of) on public.play_rounds to authenticated;
 grant select, insert (round_id, position, card_id, result, given, helped, timed_out) on public.play_answers to authenticated;
+grant select on public.reviewers to authenticated;
+grant select, insert (question, answer, alternatives, subject, difficulty) on public.question_submissions to authenticated;
 
 revoke execute on all functions in schema public from public, anon, authenticated;
 grant execute on function public.bank_counts(), public.delete_account(), public.play_history(integer), public.play_stats(), public.record_review(date), public.sample_cards(text[], smallint[], integer), public.similar_cards(text), public.weekly_leaderboard() to authenticated;
+grant execute on function public.review_question(uuid, boolean, text, text, text[], text, smallint) to authenticated;
 grant select (id, title, description, questions, host_id), update (questions) on public.game_packs to authenticated;
 grant select (id, pack_id), insert (id, pack_id, mime, data), delete on public.game_media to authenticated;
 grant execute on function public.start_game(text), public.remove_from_game(uuid), public.lock_game(boolean), public.end_game() to authenticated;

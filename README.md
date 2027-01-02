@@ -129,6 +129,25 @@ requires credit (given on the credits page, linked from every screen's footer) a
 questions, and any edited versions of them, stay available under the same license. Each card
 records its `source` and `license` so they can be exported or removed as a set.
 
+### Sending in questions
+
+A signed-in user can send a question in for the shared bank (Add tab, **Send one in**). It waits in
+`question_submissions`, read only by the sender and by reviewers, until a reviewer opens it under
+**Check what was sent**, fixes it if need be and approves or declines it. An approved question becomes a card in a
+library deck called "Sent in by players", with the source `sent-in` and without the sender's name, so it turns up in Play and
+in General trivia like any other. An account can have 20 questions waiting and send 50 a day.
+
+Nobody is a reviewer until the operator adds them, in the SQL editor:
+
+```sql
+insert into public.reviewers (user_id) select id from auth.users where email = 'reviewer@example.com';
+```
+
+Approving needs the library account, so load `supabase/seed/library.sql` first.
+`supabase/tests/submissions.sql` checks who can send, read and approve.
+
+Public decks also feed the bank, and nobody checks those before they do.
+
 ### Packs
 
 Packs, on the Decks tab, lists every public deck marked `is_library` with the player's progress in

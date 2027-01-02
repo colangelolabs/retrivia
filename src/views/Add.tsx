@@ -30,6 +30,30 @@ export function parseAlternatives(text: string): string[] {
   return [...new Set(text.split('\n').map((s) => s.trim().slice(0, 60)).filter(Boolean))].slice(0, 10);
 }
 
+/** The way into sending a question in for the shared bank, and for a reviewer into checking what was sent. */
+function ForEveryone() {
+  const [waiting, setWaiting] = useState<number | null>(null);
+  useEffect(() => {
+    let live = true;
+    store.canReview().then(async (may) => {
+      const n = may ? (await store.waitingQuestions()).length : null;
+      if (live) setWaiting(n);
+    // The link to check is extra: if the count cannot be read, the Add tab carries on without it.
+    }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  return (
+    <section className="panel">
+      <h2>Questions for everyone</h2>
+      <p>Send in a question for Retrivia’s shared questions. Each one is checked before it is added.</p>
+      <div className="row">
+        <a className="btn quiet" href="#send">Send one in</a>
+        {waiting !== null && <a className="btn quiet" href="#check">Check what was sent ({waiting})</a>}
+      </div>
+    </section>
+  );
+}
+
 export default function Add({ data }: { data: AppData }) {
   const owned = data.decks.filter((d) => d.owned);
   const [deckId, setDeckId] = useState(owned[0]?.id ?? NEW);
@@ -163,6 +187,7 @@ export default function Add({ data }: { data: AppData }) {
           {msg && <p className="msg" role="status">{msg}</p>}
         </div>
       </form>
+      <ForEveryone />
     </main>
   );
 }

@@ -28,7 +28,7 @@ export interface Card {
   difficulty: number;
   /** Picture key such as "flag:fr", or null. See lib/images.ts. */
   image: string | null;
-  /** Where the question came from: "user", "opentdb" or "retrivia". */
+  /** Where the question came from: "user", "opentdb", "retrivia" or "sent-in". */
   source: string;
   license: string;
   /** Wrong options, for questions that can also be shown as multiple choice. */
@@ -78,6 +78,18 @@ export interface NewRound { cardIds: string[]; subjects: string[]; difficulties:
 export interface PlayStat { subject: string; difficulty: number; answered: number; correct: number }
 
 export interface LeaderRow { username: string; reviews: number }
+
+/** What someone fills in to send a question in for the shared bank. */
+export type SentFields = Pick<Card, 'question' | 'answer' | 'alternatives' | 'subject' | 'difficulty'>;
+
+/** A question sent in for the bank, and what became of it. */
+export interface Submission extends SentFields {
+  id: string;
+  status: 'waiting' | 'approved' | 'declined';
+  created_at: string;
+  /** The sender's username, if they have one. */
+  from: string | null;
+}
 
 export interface Store {
   mode: 'local' | 'cloud';
@@ -130,4 +142,14 @@ export interface Store {
   /** Deletes every recorded round and answer. */
   clearPlayHistory(): Promise<void>;
   leaderboard(): Promise<LeaderRow[]>;
+  /** Sends a question in. Nothing joins the bank until a reviewer approves it. */
+  sendQuestion(fields: SentFields): Promise<void>;
+  /** This user's own sent questions, newest first. */
+  sentQuestions(): Promise<Submission[]>;
+  /** Whether this user may approve what people send in. */
+  canReview(): Promise<boolean>;
+  /** Everything still to be checked, oldest first. Empty for anyone who may not review. */
+  waitingQuestions(): Promise<Submission[]>;
+  /** Approves a question, worded as given, or declines it. */
+  reviewQuestion(id: string, approve: boolean, fields: SentFields): Promise<void>;
 }
