@@ -266,7 +266,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, host,
       : view.marks[me] === 'half' ? ['out', 'Got half', `You got the ${view.found ?? 'half'}!`, 'The others can go for the rest.']
       : view.marks[me] ? ['out missed', 'Missed', view.losePoints ? `You missed this one: −${pointsFor(q?.level ?? 0) * (view.late.includes(me) ? 0.5 : 1)}` : 'You missed this one', 'The others can still buzz.']
       : out ? ['out', 'Out', 'You looked at the answer', 'You can buzz on the next one.']
-      : !canPress ? ['in', 'Buzzed', heard ? 'Checking who was first' : 'Sending it…']
+      : !canPress ? ['in', 'Buzzed', heard ? 'Checking who was first' : weak ? 'Reconnecting…' : 'Sending it…']
       : early ? ['out', 'Too early', 'Press again when it lights up']
       : weak ? ['wait', 'Buzz', 'Reconnecting…', 'You can still press.']
       : stealLine ? [open ? 'open' : 'wait', open ? 'Buzz' : 'Wait', stealLine, open ? 'It’s worth half.' : 'Read this first.']
@@ -300,7 +300,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, host,
           {shown && <p className={`question${q.text.length > 90 ? ' long' : ''}`}><QuestionWords text={q.text} /></p>}
         </div>
       )}
-      {view.phase === 'ask' && (judging ? <JudgeCard view={view} judging={judging} nameOf={nameOf} seconds={seconds} /> : !q?.unit ? buzzer() : me && open && <GuessEntry key={view.turn} unit={q.unit} points={pointsFor(q.level)} sent={guess} onGuess={onGuess} />)}
+      {view.phase === 'ask' && (judging ? <JudgeCard view={view} judging={judging} nameOf={nameOf} seconds={seconds} /> : !q?.unit ? buzzer() : me && view.out.includes(me) ? <p className="line" role="status">You looked at the answer, so you sit this one out.</p> : me && open && <GuessEntry key={view.turn} unit={q.unit} points={pointsFor(q.level)} sent={guess} onGuess={onGuess} />)}
       {view.phase === 'judge' && judging && !q?.unit && <JudgeCard view={view} judging={judging} nameOf={nameOf} seconds={null} />}
       {!ending && view.answer && view.phase !== 'over' && (
         <div className="answer">
