@@ -131,15 +131,22 @@ export function supabaseGames(sb: SupabaseClient, socket: () => RealtimeClient):
 export function localGames(): GameServer {
   const seat = (code: string): Seat => ({ code, channel: code, seat: crypto.randomUUID(), player: crypto.randomUUID() });
   return {
-    async start(code) { return seat(code); },
+    async start(code) { localStorage.setItem('retrivia.trial.channel', code); return seat(code); },
     async join(code) { return seat(code); },
     async channel(s) { return s.channel; },
-    async remove() { throw new Error('Removing a player needs a Supabase project. See the README.'); },
+    // Test copy only: removing works without a server, on the same channel.
+    async remove() { return localStorage.getItem('retrivia.trial.channel') ?? ''; },
     async lock() {},
     async end() {},
     async sources() {
       const { SAMPLE_QUESTIONS } = await import('./samplePack');
-      return [{ id: 'sample', kind: 'pack', title: 'Sample pack', description: 'A few easy questions to try a game with.', size: SAMPLE_QUESTIONS.length, load: async () => SAMPLE_QUESTIONS }];
+      // Test copy only: on phones, the sample pack. On the wall, as many packs as a full New Year's setup has.
+      if (!window.location.search.startsWith('?packs')) return [{ id: 'sample', kind: 'pack', title: 'Sample pack', description: 'A few easy questions to try a game with.', size: SAMPLE_QUESTIONS.length, load: async () => SAMPLE_QUESTIONS }];
+      const stub = (id: string, kind: 'pack' | 'deck', title: string, size: number): QuestionSource => ({ id, kind, title, description: 'Made up, to look at the setup screen.', size, load: async () => SAMPLE_QUESTIONS });
+      return [stub('christmas', 'pack', 'Christmas', 115), stub('closest', 'pack', 'Closest guess', 70), stub('rebus', 'pack', 'Rebus puzzles', 82),
+        ...['Punch Drunks', 'Disorder in the Court', 'In the Sweet Pie and Pie', 'An Ache in Every Stake', 'A Plumbing We Will Go', 'Violent Is the Word for Curly', 'Healthy, Wealthy and Dumb', 'Calling All Curs', 'Half-Wits Holiday', 'Men in Black'].map((t, i) => stub(`s${i}`, 'pack', `Stooges: ${t}`, 12)),
+        ...(['Emoji mix', 'Emoji movies', 'Word scramble'] as const).map((title, k): QuestionSource => ({ id: `emoji${k}`, kind: 'deck', title, description: '', size: 85, load: async () => Array.from({ length: 85 }, (_, i) => ({ ...SAMPLE_QUESTIONS[0], closest: undefined, picture: null, sound: null, id: `e${k}-${i}`, row: title, level: (i % 3) + 1, text: `Name this made-up thing ${k}-${i}: 🌊🐴`, answer: `Thing ${k}-${i}`, also: [], note: i % 2 ? 'A made-up note about this puzzle that takes a little while to read, so that a long answer can be seen on every screen.' : '' })) })),
+        ...Array.from({ length: 62 }, (_, i) => stub(`d${i}`, 'deck', `Subject ${i + 1}`, 60))];
     },
     async media(_, ref) { return ref; },
     open(channel, onMessage, onUp) {
@@ -153,7 +160,12 @@ export function localGames(): GameServer {
 
 const socketTo = (p: { url: string; key: string }) => () => new RealtimeClient(`${p.url.replace(/^http/, 'ws')}/realtime/v1`, { params: { apikey: p.key }, heartbeatIntervalMs: 10_000 });
 
-/** Signed in, it acts as that user, which starting a game needs. Its own sign-in handling stays off. */
+/** Test copy only: phones talk over the live connection, with no server to check codes and nothing written to it. */
+function phoneGames(open: GameServer['open']): GameServer {
+  const seat = (code: string): Seat => ({ code, channel: `trial-${code}`, seat: crypto.randomUUID(), player: crypto.randomUUID() });
+  return { ...localGames(), open, async start(code) { localStorage.setItem('retrivia.trial.channel', `trial-${code}`); return seat(code); }, async join(code) { return seat(code); } };
+}
+
 export const games: GameServer = project
-  ? supabaseGames(createClient(project.url, project.key, { accessToken: () => store.accessToken() }), socketTo(project))
+  ? phoneGames(supabaseGames(createClient(project.url, project.key, { accessToken: () => store.accessToken() }), socketTo(project)).open)
   : localGames();

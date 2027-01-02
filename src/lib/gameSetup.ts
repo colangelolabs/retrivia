@@ -35,7 +35,7 @@ export const EMOJIS_TITLE = 'Emojis';
 export const CLOSEST = 'closest';
 /** The most sources one game can mix: each gets at least one row of the board. */
 export const MAX_SOURCES = MAX_ROWS;
-export const DEFAULT_SETTINGS: GameSettings = { mix: {}, general: true, subjects: [], songs: [], levels: [], pictures: true, sounds: true, losePoints: false, judging: false, answerSeconds: 5, hostName: '' };
+export const DEFAULT_SETTINGS: GameSettings = { mix: {}, general: true, subjects: [], songs: [], levels: [], pictures: true, sounds: true, losePoints: false, judging: true, answerSeconds: 5, hostName: '' };
 
 /** A question from the shared bank or a deck, as a game uses it. */
 export function cardQuestion(c: Pick<Card, 'id' | 'question' | 'answer' | 'note' | 'alternatives' | 'difficulty' | 'source'>, row: string, picture: string | null): Question {

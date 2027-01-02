@@ -7,7 +7,7 @@
   var URL_ = meta('supabase-url');
   var KEY = meta('supabase-key');
   // Without a Supabase project the page is a copy for one browser: the game is in another tab.
-  var LOCAL = URL_.indexOf('http') !== 0;
+  var LOCAL = URL_.indexOf('http') !== 0 || location.search.indexOf('?packs') === 0; // test copy only: the second half
   var SAVED = 'retrivia.tv';
   var STALE = 11000;
   var SLOW = 8000; // how long to wait for the game before saying what may be wrong
@@ -90,6 +90,8 @@
   var PROBLEMS = { code: 'No game is open with that code. Open the game on the game master’s phone first.', full: 'That game is full.', locked: 'The game master has locked this game.', wait: 'Too many wrong codes. Wait ten minutes.' };
   function enter(code, done) {
     if (LOCAL) return done(null, { code: code, channel: code, seat: 'tv', player: 'tv-' + now() });
+    // Test copy only: no server checks the code.
+    return done(null, { code: code, channel: 'trial-' + code, seat: 'tv', player: 'tv-' + now() });
     call('join_game', { p_code: code }, function (err, r) {
       if (err || r.problem) return done(err || PROBLEMS[r.problem] || 'Something went wrong. Try again.');
       done(null, { code: code, channel: r.channel, seat: r.seat, player: r.player });
@@ -160,7 +162,7 @@
     setTimeout(function () { if (!seat && root.contains(list)) next(old); }, 60000);
   }
   /** Without a server the seat is still good, so the next game with this code shows by itself. */
-  function next(old) { if (LOCAL) begin(old); else joinScreen('', old.code); }
+  function next(old) { if (LOCAL || old.channel.indexOf('trial-') === 0) begin(old); else joinScreen('', old.code); }
   /** Asks where the game is now, and connects there. */
   function check() {
     if (checking || !seat) return;
