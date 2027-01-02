@@ -200,7 +200,7 @@ every phone say so and offer the next one.
   decides whether an answer was right.
 - **Taking turns as judge** (chosen at setup as "Take turns"; "One all game" is the default) means nobody has to rule all night. For each
   question but a closest guess, one player is picked, whoever has waited longest and preferably not the
-  one choosing. Their phone alone is shown the answer, with buttons to mark whoever buzzed, and they sit
+  one choosing (two players simply alternate). Their phone alone is shown the answer, with buttons to mark whoever buzzed, and they sit
   that question out. The answer travels locked to a key that phone made (`src/lib/seal.ts`). The host can
   rule instead, and can leave a player out of judging from the Players menu.
 - **Checking an answer.** The host can type what the player said, and the phone says right, close or no

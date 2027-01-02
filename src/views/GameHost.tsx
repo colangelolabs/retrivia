@@ -466,7 +466,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
             <GamePanel view={view} me={me} seat={seat.current} offset={0} tapped={false} guess={me && state.game.guesses[me] ? { value: state.game.guesses[me].value, arrived: true } : null} host choosing={choosing}
               judging={mine && question ? {
                 brief: { asked: view.asked, answer: question.answer, also: question.also, artist: question.artist },
-                onRule: (mark, part) => act((g, now) => (part ? split(g, part, now, awayIds) : rule(g, mark, now, awayIds))),
+                onRule: (mark, part) => act((g, now) => (part && g.phase === 'ask' ? split(g, part, now, awayIds) : rule(g, mark, now, awayIds))),
                 onReveal: () => act(reveal),
                 onUndo: () => act(undo),
               } : undefined} onTap={(at) => me && act((g, now) => tap(g, me, g.turn, at, now))} onGuess={(value) => me && act((g, now) => guess(g, me, g.turn, value, now, now))} onPick={(row, level) => press((g, now) => pick(g, choosing ? g.picker : me, row, level, now, awayIds))} />

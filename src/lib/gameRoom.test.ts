@@ -319,10 +319,12 @@ describe('a player as judge', () => {
     await wait(() => Date.now() >= hostNow.game.openAt && other.state?.view?.turn === hostNow.game.turn);
     other.room.tap(Date.now());
     await wait(() => judge.state?.view?.up === other.id);
-    // Only the judge's word counts.
+    // Only the judge's word counts, and showing the answer cannot get in ahead of someone who has buzzed.
     other.room.rule('right');
+    judge.room.reveal();
     judge.room.rule('wrong');
     await wait(() => hostNow.game.marks[other.id] === 'wrong');
+    expect(hostNow.game.phase).toBe('ask');
     await wait(() => judge.state?.view?.undo === true);
     judge.room.undo();
     await wait(() => hostNow.game.up === other.id);

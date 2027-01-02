@@ -486,6 +486,18 @@ describe('players taking turns as judge', () => {
     expect(without.judge).toBe('cat');
     expect(pick(judged(), 'ann', 'History', 1, T, ['ben']).judge).toBe('cat');
   });
+  it('alternates two players, even when one of them keeps choosing', () => {
+    const two = newGame('', [q('a'), q('b', 'History', 2), q('c', 'History', 3)], { ...RULES, judging: true });
+    let g = start(join(join(two, 'ann', 'Ann'), 'ben', 'Ben'), () => 0);
+    const judges: (string | null)[] = [];
+    for (const level of [1, 2, 3]) {
+      g = pick({ ...g, phase: 'pick' }, g.picker, 'History', level, T);
+      judges.push(g.judge);
+      g = reveal(g, SETTLED);
+      g = { ...g, picker: 'ann' };
+    }
+    expect(judges).toEqual(['ann', 'ben', 'ann']);
+  });
   it('has no judge when the setting is off, when one plays alone, or for a closest guess', () => {
     expect(up(started()).judge).toBeNull();
     const alone = start(join(newGame('', [q('a')], { ...RULES, judging: true }), 'ann', 'Ann'));

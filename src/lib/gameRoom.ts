@@ -160,10 +160,12 @@ export function hostRoom(open: OpenLink, channel: string, first: Game, own: stri
       act((g, t) => {
         // Only the judge, and only about what is on the screens now, so that a repeat changes nothing.
         if (m.id !== g.judge || m.turn !== g.turn) return g;
-        if (m.t === 'reveal') return reveal(g, t);
+        // A buzz that got in first stands, even one still being settled.
+        if (m.t === 'reveal') return g.up || g.taps.length ? g : reveal(g, t);
         if (m.t === 'undo') return undo(g);
         if (g.up !== m.up) return g;
-        return m.part ? split(g, m.part, t, away()) : rule(g, m.mark, t, away());
+        // After an undo the answer has been shown, so one half is just scored, with nothing left to steal.
+        return m.part && g.phase === 'ask' ? split(g, m.part, t, away()) : rule(g, m.mark, t, away());
       });
     }
   }

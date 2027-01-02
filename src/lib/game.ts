@@ -223,14 +223,15 @@ export function start(g: Game, random: () => number = Math.random): Game {
 
 /**
  * Who judges the next question when players take turns: of those who can, whoever has waited longest. The one
- * choosing is only asked when there is no other. Nobody is, when fewer than two are playing.
+ * choosing is only asked when there is no other or when just two can. Nobody is, when fewer than two are playing.
  */
 function nextJudge(g: Game, away: string[]): string | null {
   if (!g.judging || g.players.length < 2) return null;
   const can = g.players.filter((p) => !g.noJudge.includes(p.id) && !away.includes(p.id));
   const others = can.filter((p) => p.id !== g.picker);
   const since = (id: string) => g.judgedAt[id] ?? 0;
-  return (others.length ? others : can).reduce<string | null>((best, p) => (best === null || since(p.id) < since(best) ? p.id : best), null);
+  // Two simply alternate, or the one who keeps answering, and so choosing, would never judge.
+  return (others.length && can.length > 2 ? others : can).reduce<string | null>((best, p) => (best === null || since(p.id) < since(best) ? p.id : best), null);
 }
 
 /**
