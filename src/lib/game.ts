@@ -218,7 +218,7 @@ export function remove(g: Game, id: string, now: number): Game {
 
 export function start(g: Game, random: () => number = Math.random): Game {
   if (g.phase !== 'lobby' || !g.players.length) return g;
-  return { ...g, phase: 'pick', picker: g.players[Math.floor(random() * g.players.length)].id };
+  return { ...g, phase: 'pick', taps: [], picker: g.players[Math.floor(random() * g.players.length)].id };
 }
 
 /**
@@ -251,6 +251,8 @@ export function pick(g: Game, by: string | null, row: string, level: number, now
 
 /** Records a press. `at` is the phone's own estimate on the host's clock, kept within what is possible. */
 export function tap(g: Game, id: string, turn: number, at: number, now: number): Game {
+  // A practice press before the game, which only shows that this buzzer gets through.
+  if (g.phase === 'lobby') return g.players.some((p) => p.id === id) && !g.taps.some((t) => t.id === id) ? { ...g, taps: [...g.taps, { id, at: now }] } : g;
   if (g.phase !== 'ask' || g.question?.closest || g.up === id || turn !== g.turn || now < g.openAt || !Number.isFinite(at)) return g;
   if (g.marks[id] || g.out.includes(id) || !g.players.some((p) => p.id === id) || g.taps.some((t) => t.id === id) || g.beaten.includes(id)) return g;
   if (g.up) return { ...g, beaten: [...g.beaten, id] };

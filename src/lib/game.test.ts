@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { adjust, correct, drop, endGo, guess, join, judge, LEAD_MS, mayJudge, MAX_PLAYERS, MOST_READ_MS, newGame, openNow, pick, READ_MS, readMs, remove, REOPEN_MS, reveal, rule, setMark, SETTLE_MS, sitOut, skip, split, start, STEAL_MS, takeOver, tap, tick, toBoard, undo, viewOf, wordFor, type Game, type Question } from './game';
-import { allowed, CLOSEST, deal, splitClosest } from './gameSetup';
+import { allowed, CLOSEST, deal, quickMix, REGULAR, splitClosest } from './gameSetup';
 
 const q = (id: string, row = 'History', level = 1, more: Partial<Question> = {}): Question => ({
   id, row, level, text: `Question ${id}`, answer: `SECRET-${id}`, also: [`ALSO-${id}`], note: `NOTE-${id}`, picture: null, pictureAlt: '', sound: null, credit: `CREDIT-${id}`, ...more,
@@ -301,6 +301,29 @@ describe('what players are sent', () => {
     const sent = JSON.stringify(viewOf(reveal(asked(), SETTLED)));
     expect(sent).toContain('SECRET-c');
     expect(sent).not.toMatch(/SECRET-[ab]/);
+  });
+});
+
+describe('a practice press before the game', () => {
+  const lobby = join(join(newGame('G', [], { losePoints: false, answerMs: 0 }), 'ann', 'Ann'), 'ben', 'Ben');
+  it('shows that the buzzer works, and nothing else', () => {
+    const g = tap(lobby, 'ann', 0, 5, 10);
+    expect(viewOf(g).buzzers).toEqual({ ann: 'buzzed', ben: 'ready' });
+    expect(viewOf(g).heard).toEqual(['ann']);
+    expect(tap(g, 'ann', 0, 6, 11)).toBe(g);
+    expect(tap(g, 'nobody', 0, 6, 11)).toBe(g);
+    expect(start(g, () => 0)).toMatchObject({ phase: 'pick', taps: [] });
+  });
+});
+
+describe('the quick mix', () => {
+  const source = (id: string, kind: 'pack' | 'deck', title: string, size = 10) => ({ id, kind, title, size });
+  const all = [source('r', 'pack', 'Rebus puzzles'), source('e', 'deck', 'Emojis'), source('l', 'pack', 'Guess the logo'), source('w', 'deck', 'Word scramble'), source('x', 'pack', 'Christmas'), source('m', 'deck', 'Emoji movies')];
+  it('takes the six categories for everyone, and no narrow one', () => {
+    expect(quickMix(all, 'tunes')).toEqual({ [REGULAR]: 5, r: 5, e: 5, l: 5, tunes: 5, w: 5 });
+  });
+  it('leaves out what is not there', () => {
+    expect(Object.keys(quickMix([source('r', 'pack', 'Rebus puzzles', 0)], 'tunes'))).toEqual([REGULAR, 'tunes']);
   });
 });
 

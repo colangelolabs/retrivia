@@ -37,6 +37,18 @@ export const CLOSEST = 'closest';
 export const MAX_SOURCES = MAX_ROWS;
 export const DEFAULT_SETTINGS: GameSettings = { mix: {}, general: true, subjects: [], songs: [], levels: [], pictures: true, sounds: true, losePoints: false, judging: false, answerSeconds: 5, hostName: '' };
 
+/** How many questions the quick mix takes from each of its sources. */
+export const QUICK_EACH = 5;
+/**
+ * A mix for a host who would rather not choose: the categories anyone can play, and none of the narrow ones.
+ * One that this device does not have, or has no questions in, is left out. `tunes` is the id of Name That Tune.
+ */
+export function quickMix(sources: { id: string; kind: 'pack' | 'deck'; title: string; size: number }[], tunes: string): Record<string, number> {
+  const find = (kind: 'pack' | 'deck', title: RegExp) => sources.find((s) => s.kind === kind && s.size > 0 && title.test(s.title))?.id;
+  const ids = [REGULAR, find('pack', /^rebus\b/i), find('deck', /^emojis$/i), find('pack', /\blogos?\b/i), tunes, find('deck', /^word scramble$/i)];
+  return Object.fromEntries(ids.filter((id): id is string => !!id).map((id) => [id, QUICK_EACH]));
+}
+
 /** A question from the shared bank or a deck, as a game uses it. */
 export function cardQuestion(c: Pick<Card, 'id' | 'question' | 'answer' | 'note' | 'alternatives' | 'difficulty' | 'source'>, row: string, picture: string | null): Question {
   return {

@@ -15,6 +15,7 @@ import Packs from './views/Packs';
 import Play from './views/Play';
 import Privacy from './views/Privacy';
 import Review from './views/Review';
+import TvSetup from './views/TvSetup';
 import You, { Credits, SignIn } from './views/You';
 
 const TABS = ['review', 'play', 'add', 'decks', 'community', 'you'] as const;
@@ -23,7 +24,7 @@ const VIEWS = [...TABS, 'packs'] as const;
 type View = (typeof VIEWS)[number];
 const LABELS: Record<(typeof TABS)[number], string> = { review: 'Review', play: 'Play', add: 'Add', decks: 'Decks', community: 'Community', you: 'You' };
 
-const PAGES = ['credits', 'privacy'] as const;
+const PAGES = ['credits', 'privacy', 'tv-setup'] as const;
 type Page = (typeof PAGES)[number];
 
 /** The page named by the hash (a screen with no tab), or null when the hash names a tab. */
@@ -144,7 +145,7 @@ export default function App() {
       {error && <p className="notice warn" role="alert">{error}</p>}
 
       {page ? (
-        <main className="stack">{page === 'credits' ? <Credits /> : <Privacy />}<a className="btn quiet" href="#review">Back</a></main>
+        <main className="stack">{page === 'credits' ? <Credits /> : page === 'privacy' ? <Privacy /> : <TvSetup />}<a className="btn quiet" href="#review">Back</a></main>
       ) : !loaded ? (
         <p className="empty">Loading your cards…</p>
       ) : signedOut ? (
@@ -180,7 +181,7 @@ export default function App() {
           {view === 'you' && <You data={data} now={now} />}
         </>
       )}
-      <footer className="foot"><a href="#credits">Question and image credits</a> · <a href="#privacy">Privacy</a> · <a href="/quizzes">Quizzes</a></footer>
+      <footer className="foot"><a href="#tv-setup">TV setup</a> · <a href="#credits">Question and image credits</a> · <a href="#privacy">Privacy</a> · <a href="/quizzes">Quizzes</a></footer>
     </div>
   );
 }
