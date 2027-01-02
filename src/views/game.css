@@ -350,5 +350,8 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .playing .board li.tappable { cursor: pointer; }
 .playing .offline { flex: none; align-self: center; }
 .playing .fixes { flex-wrap: wrap; }
+.playing .fixes .steps { flex: 1 0 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.playing .dock .steps .btn { padding: 12px 0; }
+.playing.wide .fixes .steps { grid-template-columns: repeat(6, 1fr); }
 .playing .fixes .btn.judging { flex-basis: 100%; }
 .toast { position: fixed; z-index: 20; left: 12px; right: 12px; top: 12px; margin: 0; padding: 12px 16px; border-radius: 16px; background: #f2f0ea; color: #140d0b; font-weight: 700; text-align: center; pointer-events: none; }
