@@ -446,7 +446,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
         {canPeek && !mine && <button className="barbtn" type="button" aria-pressed={!!peeking} onClick={() => once(look)}>{peeking ? 'Hide' : 'Peek'}</button>}
         <button className="barbtn" type="button" onClick={() => once(() => setMenu('menu'))}>Menu</button>
       </Bar>
-      <main className="screen">
+      <main className="screen hosting">
         {!state.up && <p className="notice warn" role="status">Connecting…</p>}
         {view.phase === 'lobby' ? (
           <>
