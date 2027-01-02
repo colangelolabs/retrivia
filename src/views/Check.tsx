@@ -21,7 +21,7 @@ function Opened({ sent, busy, onReview }: { sent: Submission; busy: boolean; onR
   }
 
   return (
-    <form className="item nested" onSubmit={approve} autoComplete="off">
+    <form className="item nested opened" onSubmit={approve} autoComplete="off">
       {sent.from && <div className="meta"><span>From {sent.from}</span></div>}
       <label htmlFor="cQ">Question
         <textarea id="cQ" required maxLength={500} value={question} onChange={(e) => setQuestion(e.target.value)} />
