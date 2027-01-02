@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { adjust, correct, drop, finish, GAME_NAME, guess, hush, join, mayJudge, newGame, openNow, pick, playOn, playSound, remove, reveal, rule, sitOut, skip, split, start, takeOver, tap, toBoard, undo, type Clip, type Game, type Mark, type Part, type Question, type View } from '../lib/game';
+import { adjust, correct, drop, finish, GAME_NAME, guess, hush, join, keepHistory, mayJudge, newGame, openNow, pick, playOn, playSound, remove, reveal, rule, sitOut, skip, split, start, takeOver, tap, toBoard, undo, type Clip, type Entry, type Game, type Mark, type Part, type Question, type View } from '../lib/game';
 import { hostRoom, type HostRoom, type HostState } from '../lib/gameRoom';
 import { games, type Seat } from '../lib/gameServer';
 import type { GameSettings } from '../lib/gameSetup';
@@ -7,7 +7,8 @@ import { soundPlayer } from '../lib/gameSound';
 import { hear, hearTune, type Heard } from '../lib/heard';
 import { copyText, oneTap, stay } from '../lib/phone';
 import { playerAddress } from '../lib/tunes';
-import { Bar, HomeCheck } from './GameFrame';
+import { Bar, FrontBar, HomeCheck } from './GameFrame';
+import GameLog from './GameLog';
 import GamePanel, { inColor, MyScore, PlayerList, Scores, useScreenOn } from './GamePanel';
 import GameSetup from './GameSetup';
 import { MathText } from '../components/MathText';
@@ -15,6 +16,8 @@ import { plainMath } from '../lib/math';
 
 const HOST_KEY = 'retrivia.game.hosting';
 const USED_KEY = 'retrivia.game.used';
+/** The history of the last game, for a look back once it has ended. */
+const HISTORY_KEY = 'retrivia.game.history';
 /** The game lives here, answers included, so a reload carries on where it was. `at` is when it last changed. */
 interface Saved { seat: Seat; playing: boolean; game: Game; at: number; locked?: boolean }
 /** A game left open for longer than this is over, so that a new evening does not start in the last one. */
@@ -28,6 +31,13 @@ export default function GameHost({ report }: { report: (e: unknown) => void }) {
   const [saved, setSaved] = useState<Saved | null>(lastGame);
   const [used, setUsed] = useState<string[]>(() => load<string[]>(USED_KEY, []));
   const usedSet = useMemo(() => new Set(used), [used]);
+  const [past, setPast] = useState(() => load<Entry[]>(HISTORY_KEY, []));
+  const [looking, setLooking] = useState(false);
+  /** Puts the history of the game on this phone aside, before it is ended or another takes its place. */
+  const shelve = useCallback(() => {
+    const log = load<Saved | null>(HOST_KEY, null)?.game.log;
+    if (log?.length) { keep(HISTORY_KEY, log); setPast(log); }
+  }, []);
 
   const open = useCallback(async (code: string, settings: GameSettings, questions: Question[]) => {
     const seat = await games.start(code);
@@ -36,13 +46,26 @@ export default function GameHost({ report }: { report: (e: unknown) => void }) {
     const game = newGame(GAME_NAME, questions, rulesOf(settings), [], at);
     const playing = settings.hostName.trim() !== '';
     const next = { seat, playing, game: playing ? join(game, seat.player, settings.hostName) : game, at };
+    shelve();
     keep(HOST_KEY, next);
     setSaved(next);
-  }, []);
+  }, [shelve]);
   const asked = useCallback((id: string) => setUsed((u) => { if (u.includes(id)) return u; const next = [...u, id].slice(-2000); keep(USED_KEY, next); return next; }), []);
-  const end = useCallback(() => { keep(HOST_KEY, null); setSaved(null); games.end().catch(report); }, [report]);
+  const end = useCallback(() => { shelve(); keep(HOST_KEY, null); setSaved(null); games.end().catch(report); }, [report, shelve]);
 
-  if (!saved) return <GameSetup again={false} used={usedSet} onReady={open} report={report} />;
+  if (!saved && looking) {
+    return (
+      <>
+        <FrontBar />
+        <main className="screen">
+          <h2>Last game</h2>
+          <div className="fill"><GameLog log={past} /></div>
+          <div className="dock"><button className="btn primary" type="button" onClick={() => setLooking(false)}>Back</button></div>
+        </main>
+      </>
+    );
+  }
+  if (!saved) return <GameSetup again={false} used={usedSet} onReady={open} report={report} onHistory={past.length ? () => setLooking(true) : undefined} />;
   return <Running key={saved.seat.seat} first={saved} used={usedSet} onAsked={asked} onEnd={end} report={report} />;
 }
 
@@ -210,7 +233,7 @@ const rulesOf = (s: GameSettings) => ({ losePoints: s.losePoints, answerMs: s.an
 function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: ReadonlySet<string>; onAsked: (id: string) => void; onEnd: () => void; report: (e: unknown) => void }) {
   const [state, setState] = useState<HostState | null>(null);
   const [setup, setSetup] = useState(false);
-  const [menu, setMenu] = useState<'menu' | 'players' | 'home' | null>(null);
+  const [menu, setMenu] = useState<'menu' | 'players' | 'history' | 'home' | null>(null);
   /** The player whose result or place is being changed on the menu. */
   const [chosen, setChosen] = useState<string | null>(null);
   /** The turn after which the host has taken over the choice, and from whom. */
@@ -314,7 +337,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   }
 
   if (setup) {
-    return <GameSetup again editing={view.phase === 'lobby'} used={used} report={report} onHome={goHome} onBack={() => setSetup(false)} onReady={async (_, settings, questions) => { act((g) => { const next = hush(newGame(GAME_NAME, questions, { ...rulesOf(settings), noJudge: g.noJudge }, g.players, g.turn + 1), g.quiet); return g.phase === 'lobby' ? { ...next, players: g.players } : next; }); setChoosingFor(null); setPeek(null); setSetup(false); }} />;
+    return <GameSetup again editing={view.phase === 'lobby'} used={used} report={report} onHome={goHome} onBack={() => setSetup(false)} onReady={async (_, settings, questions) => { act((g) => { const next = keepHistory(g, hush(newGame(GAME_NAME, questions, { ...rulesOf(settings), noJudge: g.noJudge }, g.players, g.turn + 1), g.quiet)); return g.phase === 'lobby' ? { ...next, players: g.players } : next; }); setChoosingFor(null); setPeek(null); setSetup(false); }} />;
   }
 
   const guessing = !!view.question?.unit;
@@ -370,6 +393,19 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   const heardSong = song.turn === view.turn ? song.times : 0;
   const { host } = window.location;
 
+  if (menu === 'history') {
+    return (
+      <>
+        <Bar onHome={goHome} />
+        <main className="screen">
+          <h2>History</h2>
+          <div className="fill"><GameLog log={state.game.log ?? []} nameOf={(id, then) => nameOf(id) || then} /></div>
+          <div className="dock"><button className="btn primary" type="button" onClick={() => once(() => setMenu(view.phase === 'over' ? null : 'menu'))}>{view.phase === 'over' ? 'Back to the scores' : 'Back to the menu'}</button></div>
+        </main>
+      </>
+    );
+  }
+
   if (menu === 'players') {
     const who = view.players.find((p) => p.id === chosen);
     const right = !!who && view.marks[who.id] === 'right';
@@ -417,6 +453,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
           <Copies code={seat.current.code} />
           <div className="fill">
             <button type="button" className="choice" onClick={() => { setChosen(null); setMenu('players'); }}><span><b>Players</b><small>{view.players.length} in the game: fix points or remove</small></span></button>
+            <button type="button" className="choice" onClick={() => setMenu('history')}><span><b>History</b><small>Who got what, and points changed by hand</small></span></button>
             {!me && view.phase !== 'over' && (
               <form className="row" onSubmit={playToo}>
                 <label className="grow" htmlFor="host-name">To play too, type your name<input type="text" id="host-name" autoComplete="nickname" maxLength={16} value={name} onChange={(e) => setName(e.target.value)} /></label>
@@ -506,8 +543,9 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
         {showing && <div className="dock"><button className="btn primary" type="button" onClick={() => press(skip)}>Go on</button>{undoButton}</div>}
         {done && !showing && <div className="dock"><button className="btn primary" type="button" onClick={() => press(finish)}>Final scores</button>{undoButton}</div>}
         {view.phase === 'over' && (
-          <div className="dock">
+          <div className="dock ends">
             <button className="btn primary" type="button" onClick={() => once(() => setSetup(true))}>Another round</button>
+            <button className="btn quiet" type="button" onClick={() => once(() => setMenu('history'))}>History</button>
             {view.asked < view.total && <button className="btn quiet" type="button" onClick={() => press(playOn)}>Back to the board</button>}
           </div>
         )}

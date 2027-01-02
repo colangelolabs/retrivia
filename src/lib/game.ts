@@ -97,7 +97,36 @@ interface Shared {
 /** How things stood before the host's last ruling, so that it can be taken back. */
 export interface Ruling { id: string; marks: Record<string, Mark>; found: Part | null; late: string[] }
 
+/**
+ * One line of a game's history. `question` is its id. What a question asks and answers is only written once the answer
+ * has been shown, because the game master may be playing and reads the history on their own phone.
+ */
+export type Entry =
+  | { kind: 'shown'; question: string; row: string; level: number; text: string; answer: string }
+  | { kind: 'mark'; question: string; row: string; level: number; id: string; name: string; mark: Mark; points: number }
+  | { kind: 'undo'; question: string; row: string; level: number; id: string; name: string; points: number }
+  | { kind: 'adjust'; id: string; name: string; points: number }
+  | { kind: 'removed'; id: string; name: string; score: number }
+  | { kind: 'dropped'; question: string; row: string; level: number }
+  | { kind: 'round' };
+/** Enough for many rounds, and small enough to keep on the phone. */
+export const MOST_HISTORY = 600;
+const noted = (g: Game, entry: Entry): Entry[] => [...(g.log ?? []), entry].slice(-MOST_HISTORY);
+
+function answerOf(q: Question): string {
+  if (q.closest) return q.closest.unit === 'year' ? String(q.closest.number) : `${q.closest.number.toLocaleString('en-US')} ${q.closest.unit}`;
+  return q.artist ? `${q.answer} by ${q.artist}` : q.answer;
+}
+
+/** Carries the history into the game dealt next, with a line between rounds that were played. */
+export function keepHistory(from: Game, to: Game): Game {
+  const log = from.log ?? [];
+  return { ...to, log: from.phase === 'lobby' || !log.length ? log : noted(from, { kind: 'round' }) };
+}
+
 export interface Game extends Shared {
+  /** What has happened, oldest first. A game saved before there was a history has none. */
+  log?: Entry[];
   /** The ruling that can still be taken back: the last one on the question that is up or just ended. */
   ruled: Ruling | null;
   /** The question, by its number, that each player last judged. */
@@ -175,7 +204,7 @@ export function newGame(title: string, questions: Question[], rules: Pick<Game, 
   return {
     title, judging: false, noJudge: [], ...rules, judge: null, judgedAt: {}, phase: 'lobby', players: players.map((p) => ({ ...p, score: 0 })), picker: null, chooser: null,
     board: questions, rows: [...new Set(questions.map((q) => q.row))], asked: 0, question: null,
-    turn, showAt: 0, openAt: 0, boardAt: 0, up: null, dueAt: null, marks: {}, found: null, late: [], out: [], ruled: null, beaten: [], plays: 0, quiet: false, taps: [], settleAt: null, guesses: {},
+    turn, showAt: 0, openAt: 0, boardAt: 0, up: null, dueAt: null, marks: {}, found: null, late: [], out: [], ruled: null, beaten: [], plays: 0, quiet: false, taps: [], settleAt: null, guesses: {}, log: [],
   };
 }
 
@@ -200,6 +229,8 @@ function playerAfter(g: Game, id: string | null): string | null {
 export function remove(g: Game, id: string, now: number): Game {
   const next = playerAfter(g, id);
   const base = g.up === id ? endGo(g, now) : g;
+  const gone = base.players.find((p) => p.id === id);
+  const log = gone ? noted(base, { kind: 'removed', id, name: gone.name, score: gone.score }) : base.log;
   const { [id]: _, ...marks } = base.marks;
   const { [id]: __, ...guesses } = base.guesses;
   const taps = base.taps.filter((t) => t.id !== id);
@@ -210,7 +241,7 @@ export function remove(g: Game, id: string, now: number): Game {
     ruled = ruled.id === id ? null : { ...ruled, marks: before, late: others(ruled.late) };
   }
   return goOn({
-    ...base, marks, guesses, taps, ruled, late: others(base.late), out: others(base.out), beaten: others(base.beaten), settleAt: taps.length ? base.settleAt : null, players: g.players.filter((p) => p.id !== id),
+    ...base, log, marks, guesses, taps, ruled, late: others(base.late), out: others(base.out), beaten: others(base.beaten), settleAt: taps.length ? base.settleAt : null, players: g.players.filter((p) => p.id !== id),
     judge: base.judge === id ? null : base.judge, noJudge: others(base.noJudge),
     picker: base.picker !== id ? base.picker : next === id ? null : next,
   }, now);
@@ -301,11 +332,13 @@ export function endGo(g: Game, now: number, away: string[] = []): Game {
 /** Shows the answer. With nobody up there is nothing to mark, so the board comes back once it has been read. The closest guess is marked right, and so is one just as close. */
 export function reveal(g: Game, now: number): Game {
   if (g.phase !== 'ask') return g;
-  if (g.question?.closest) {
+  const q = g.question;
+  const log = q ? noted(g, { kind: 'shown', question: q.id, row: q.row, level: q.level, text: q.text, answer: answerOf(q) }) : g.log;
+  if (q?.closest) {
     const results = resultsOf(g);
-    return results.reduce<Game>((x, r) => setMark(x, r.id, r.off === results[0].off ? 'right' : 'wrong'), { ...g, phase: 'judge', picker: playerAfter(g, g.chooser), boardAt: results.length ? now + readMs(g.question) : 0 });
+    return results.reduce<Game>((x, r) => setMark(x, r.id, r.off === results[0].off ? 'right' : 'wrong'), { ...g, log, phase: 'judge', picker: playerAfter(g, g.chooser), boardAt: results.length ? now + readMs(g.question) : 0 });
   }
-  const done: Game = { ...g, taps: [], settleAt: null, dueAt: null, picker: nextPicker(g) };
+  const done: Game = { ...g, log, taps: [], settleAt: null, dueAt: null, picker: nextPicker(g) };
   return g.up ? { ...done, phase: 'judge' } : { ...done, phase: 'pick', boardAt: now + readMs(g.question) };
 }
 
@@ -344,11 +377,16 @@ function nextPicker(g: Game): string | null {
  * who went for the second half of a tune can only win that half.
  */
 export function setMark(g: Game, id: string, mark: Mark): Game {
-  if (!g.players.some((p) => p.id === id) || !g.question) return g;
+  const player = g.players.find((p) => p.id === id);
+  if (!player || !g.question) return g;
   const next: Game = { ...g, late: g.found && !g.marks[id] ? [...g.late, id] : g.late };
   const given: Mark = mark === 'right' && next.late.includes(id) ? 'half' : mark;
   const by = worth(next, id, given) - worth(next, id, g.marks[id]);
-  const marked: Game = { ...next, marks: { ...g.marks, [id]: given }, players: g.players.map((p) => (p.id === id ? { ...p, score: p.score + by } : p)) };
+  const { id: question, row, level, closest } = g.question;
+  // A closest guess marks everyone else wrong, which is not worth a line each.
+  const news = given !== g.marks[id] && !(closest && given === 'wrong' && g.marks[id] !== 'right');
+  const log = news ? noted(g, { kind: 'mark', question, row, level, id, name: player.name, mark: given, points: by }) : g.log;
+  const marked: Game = { ...next, log, marks: { ...g.marks, [id]: given }, players: g.players.map((p) => (p.id === id ? { ...p, score: p.score + by } : p)) };
   return { ...marked, picker: nextPicker(marked) };
 }
 
@@ -378,14 +416,20 @@ export function undo(g: Game): Game {
   const r = g.ruled;
   if (!r || g.up || !g.question || (g.phase !== 'ask' && g.phase !== 'pick') || !g.players.some((p) => p.id === r.id)) return g;
   const was: Game = { ...g, late: r.late };
+  const { id: question, row, level } = g.question;
+  const name = g.players.find((p) => p.id === r.id)!.name;
+  const log = noted(g, { kind: 'undo', question, row, level, id: r.id, name, points: worth(was, r.id, r.marks[r.id]) - worth(g, r.id, g.marks[r.id]) });
   return {
-    ...was, phase: g.phase === 'ask' ? 'ask' : 'judge', marks: r.marks, found: r.found, ruled: null, up: r.id, dueAt: null, beaten: [], taps: [], settleAt: null, boardAt: 0, turn: g.turn + 1,
+    ...was, log, phase: g.phase === 'ask' ? 'ask' : 'judge', marks: r.marks, found: r.found, ruled: null, up: r.id, dueAt: null, beaten: [], taps: [], settleAt: null, boardAt: 0, turn: g.turn + 1,
     players: g.players.map((p) => ({ ...p, score: p.score - worth(g, p.id, g.marks[p.id]) + worth(was, p.id, r.marks[p.id]) })), picker: playerAfter(g, g.chooser),
   };
 }
 
 /** Gives or takes points by hand, for anything the buttons cannot put right. */
-export const adjust = (g: Game, id: string, by: number): Game => ({ ...g, players: g.players.map((p) => (p.id === id ? { ...p, score: p.score + by } : p)) });
+export function adjust(g: Game, id: string, by: number): Game {
+  const player = g.players.find((p) => p.id === id);
+  return player ? { ...g, log: noted(g, { kind: 'adjust', id, name: player.name, points: by }), players: g.players.map((p) => (p === player ? { ...p, score: p.score + by } : p)) } : g;
+}
 
 /** Takes a player out of the question that is up, such as a game master about to look at the answer. Someone who has had their go stays as they are. */
 export function sitOut(g: Game, id: string, now: number): Game {
@@ -402,7 +446,9 @@ export const mayJudge = (g: Game, id: string, may: boolean): Game => ({ ...g, no
 /** Takes a question that cannot be played off the board, as if it had never been chosen. Whoever chose it chooses again. */
 export function drop(g: Game): Game {
   if (g.phase !== 'ask' || g.up || g.found) return g;
-  return { ...g, phase: 'pick', question: null, asked: g.asked - 1, picker: g.players.some((p) => p.id === g.chooser) ? g.chooser : playerAfter(g, g.chooser), players: g.players.map((p) => ({ ...p, score: p.score - worth(g, p.id, g.marks[p.id]) })), marks: {}, late: [], out: [], ruled: null, beaten: [], taps: [], settleAt: null, guesses: {}, boardAt: 0, judge: null };
+  // Only worth a line when points went back.
+  const log = g.question && Object.keys(g.marks).length ? noted(g, { kind: 'dropped', question: g.question.id, row: g.question.row, level: g.question.level }) : g.log;
+  return { ...g, log, phase: 'pick', question: null, asked: g.asked - 1, picker: g.players.some((p) => p.id === g.chooser) ? g.chooser : playerAfter(g, g.chooser), players: g.players.map((p) => ({ ...p, score: p.score - worth(g, p.id, g.marks[p.id]) })), marks: {}, late: [], out: [], ruled: null, beaten: [], taps: [], settleAt: null, guesses: {}, boardAt: 0, judge: null };
 }
 
 export const playSound = (g: Game): Game => (g.question?.sound ? { ...g, plays: g.plays + 1 } : g);
@@ -428,7 +474,7 @@ function buzzerOf(g: Game, id: string, away: boolean): BuzzerState {
 
 /** What everyone else may see now. The answer is in it only once it has been shown. `away` are the players not connected. */
 export function viewOf(g: Game, away: string[] = []): View {
-  const { chooser: _, board, rows, question: q, taps, settleAt: __, guesses, ruled, judgedAt: ___, noJudge: ____, ...shared } = g;
+  const { chooser: _, board, rows, question: q, taps, settleAt: __, guesses, ruled, judgedAt: ___, noJudge: ____, log: _____, ...shared } = g;
   return {
     ...shared,
     board: rows.map((row) => ({ row, left: [1, 2, 3].map((l) => board.filter((x) => x.row === row && x.level === l).length) })),

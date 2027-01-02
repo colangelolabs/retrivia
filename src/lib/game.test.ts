@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { adjust, correct, drop, endGo, guess, join, judge, LEAD_MS, mayJudge, MAX_PLAYERS, MOST_READ_MS, newGame, openNow, pick, READ_MS, readMs, remove, REOPEN_MS, reveal, rule, setMark, SETTLE_MS, sitOut, skip, split, start, STEAL_MS, takeOver, tap, tick, toBoard, undo, viewOf, wordFor, type Game, type Question } from './game';
+import { adjust, correct, drop, endGo, guess, join, judge, keepHistory, LEAD_MS, mayJudge, MAX_PLAYERS, MOST_READ_MS, newGame, openNow, pick, READ_MS, readMs, remove, REOPEN_MS, reveal, rule, setMark, SETTLE_MS, sitOut, skip, split, start, STEAL_MS, takeOver, tap, tick, toBoard, undo, viewOf, wordFor, type Game, type Question } from './game';
+import { historyLines } from './history';
 import { allowed, CLOSEST, deal, quickMix, REGULAR, splitClosest } from './gameSetup';
 
 const q = (id: string, row = 'History', level = 1, more: Partial<Question> = {}): Question => ({
@@ -145,7 +146,10 @@ describe('marking', () => {
     const changed = setMark(g, 'ann', 'wrong');
     expect(scores(changed).Ann).toBe(-300);
     expect(changed.picker).toBe('ben');
-    expect(setMark(changed, 'ann', 'right')).toEqual(g);
+    // Everything is as it was, and the history tells of both changes.
+    const back = setMark(changed, 'ann', 'right');
+    expect({ ...back, log: g.log }).toEqual(g);
+    expect(back.log).toHaveLength(g.log!.length + 2);
   });
   it('gives half the points for half an answer, and the next choice', () => {
     const g = judge(shown({ ...RULES, losePoints: true }), 'half', SETTLED);
@@ -526,5 +530,41 @@ describe('a game master who was playing', () => {
     const out = remove(lobby, 'host', 0);
     expect(out.players.map((p) => p.id)).toEqual(['ann']);
     expect(join(out, 'host', 'Hal').players.map((p) => p.id)).toEqual(['ann', 'host']);
+  });
+});
+
+describe('the history of a game', () => {
+  const titles = (g: Game) => historyLines(g.log ?? []).map((l) => [l.title, l.points, l.answer ?? null]);
+  it('gives a right answer with its points', () => {
+    const g = rule(buzzed(['ben']), 'right', SETTLED);
+    expect(titles(g)).toEqual([['Ben got it', 300, 'SECRET-c']]);
+  });
+  it('says nothing of an answer while the question is still open', () => {
+    const g = rule(buzzed(['ben']), 'wrong', SETTLED);
+    expect(titles(g)).toEqual([['Ben missed', 0, null]]);
+    expect(JSON.stringify(g.log)).not.toContain('SECRET');
+    expect(JSON.stringify(viewOf(g))).not.toContain('"log"');
+  });
+  it('tells when nobody got it', () => {
+    expect(titles(reveal(asked(), OPEN))).toEqual([['Nobody got it', 0, 'SECRET-c']]);
+  });
+  it('lists what the game master changes, newest first', () => {
+    let g = rule(buzzed(['ben']), 'right', SETTLED);
+    g = adjust(g, 'ann', 50);
+    g = correct(g, 'ben', 'wrong', SETTLED);
+    g = remove(g, 'dan', SETTLED);
+    expect(titles(g).slice(0, 3)).toEqual([['Dan was removed', 0, null], ['Ben: changed to missed', -300, null], ['Changed by hand: Ann', 50, null]]);
+  });
+  it('shows a ruling that was taken back, and keeps rounds apart', () => {
+    let g = rule(buzzed(['ben']), 'wrong', SETTLED);
+    g = undo(g);
+    expect(titles(g)[0]).toEqual(['Ruling on Ben taken back', 0, null]);
+    const next = keepHistory(g, newGame('', [q('c')], RULES, g.players));
+    expect(titles(next)[0]).toEqual(['Round 2', 0, null]);
+    expect(next.players.map((p) => p.score)).toEqual([0, 0, 0, 0]);
+  });
+  it('adds nothing for someone who is not in the game', () => {
+    const g = started();
+    expect(adjust(g, 'nobody', 10)).toBe(g);
   });
 });
