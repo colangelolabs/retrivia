@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { AppData } from '../App';
+import BotCheck from '../components/BotCheck';
 import { streakOf } from '../lib/srs';
 import { store } from '../lib/store';
+import { TURNSTILE_SITE_KEY } from '../lib/turnstile';
 import PlayStats from './PlayStats';
 
 export function SignIn({ report }: { report: (e: unknown) => void }) {
@@ -9,19 +11,26 @@ export function SignIn({ report }: { report: (e: unknown) => void }) {
   const [password, setPassword] = useState('');
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [botToken, setBotToken] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const waiting = !!TURNSTILE_SITE_KEY && !botToken;
 
   // With a password filled in, sign in with it. With the field empty, email a one-time link.
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (waiting || busy) return;
     setBusy(true);
     setSent(false);
     try {
-      if (password) await store.signInWithPassword(email.trim(), password);
-      else { await store.signIn(email.trim()); setSent(true); }
+      if (password) await store.signInWithPassword(email.trim(), password, botToken || undefined);
+      else { await store.signIn(email.trim(), botToken || undefined); setSent(true); }
     } catch (err) {
       report(err);
     } finally {
       setBusy(false);
+      // A token works once, so the next attempt needs a new check.
+      setBotToken('');
+      setAttempt((n) => n + 1);
     }
   }
 
@@ -31,8 +40,9 @@ export function SignIn({ report }: { report: (e: unknown) => void }) {
       <p>Remember the trivia you learn. Sign in with your password, or leave it empty and we will email you a sign-in link.</p>
       <label htmlFor="email">Email<input type="email" id="email" required value={email} autoComplete="username" onChange={(e) => setEmail(e.target.value)} /></label>
       <label htmlFor="password">Password <em>(optional)</em><input type="password" id="password" value={password} autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} /></label>
+      {TURNSTILE_SITE_KEY && <BotCheck key={attempt} siteKey={TURNSTILE_SITE_KEY} onToken={setBotToken} />}
       <div className="row">
-        <button className="btn primary" type="submit" disabled={busy}>{password ? 'Sign in' : 'Send sign-in link'}</button>
+        <button className="btn primary" type="submit" disabled={busy || waiting}>{password ? 'Sign in' : 'Send sign-in link'}</button>
         {sent && <p className="msg" role="status">Link sent. Open it on this device.</p>}
       </div>
     </form>
@@ -108,7 +118,7 @@ export default function You({ data, now }: { data: AppData; now: number }) {
         <>
           <form className="panel" onSubmit={save}>
             <h2>Username</h2>
-            <p>Shown on decks you publish and on the leaderboard. 3 to 20 letters, digits or underscores.</p>
+            <p>Shown on decks you publish. 3 to 20 letters, digits or underscores.</p>
             <label htmlFor="uname">Username<input type="text" id="uname" required pattern="[A-Za-z0-9_]{3,20}" value={name} onChange={(e) => setName(e.target.value)} /></label>
             <div className="row"><button className="btn primary" type="submit">Save username</button>{msg && <p className="msg" role="status">{msg}</p>}</div>
           </form>

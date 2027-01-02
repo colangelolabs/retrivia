@@ -14,6 +14,7 @@ begin
   insert into public.cards (deck_id, question, answer) values (d, 'q', 'a') returning id into c;
   insert into public.card_progress (card_id, due) values (c, now());
   insert into public.decks (title, is_public) values ('public deck', true) returning id into pub;
+  insert into public.cards (deck_id, question, answer) values (pub, 'q', 'a');
   perform public.record_review(current_date);
   perform public.record_review(current_date); -- within a second: must not count
   select reviews into n from public.review_days where user_id = a;
@@ -85,7 +86,12 @@ begin
   insert into public.deck_reports (deck_id, reason) values (pub, 'test');
   insert into public.decks (title) values ('b deck') returning id into bd;
   insert into public.cards (deck_id, question, answer) values (bd, 'q', 'a') returning id into bc;
-  select count(*) into n from public.weekly_leaderboard();          if n < 1 then raise exception 'FAIL: leaderboard is empty'; end if;
+  begin perform public.weekly_leaderboard(); ok := false; exception when insufficient_privilege then ok := true; end;
+  if not ok then raise exception 'FAIL: B read the leaderboard, which is switched off'; end if;
+
+  -- Play counts and deals library questions only, so A's public card is not among them.
+  if (select coalesce(sum(questions), 0) from public.bank_counts()) <> (select count(*) from public.cards x join public.decks y on y.id = x.deck_id where y.is_library and not y.hidden_by_admin)
+    then raise exception 'FAIL: Play draws on more than the library'; end if;
 
   -- A signed-out visitor gets nothing.
   reset role;

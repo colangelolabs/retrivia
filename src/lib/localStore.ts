@@ -164,6 +164,5 @@ export function createLocalStore(): Store {
       d.rounds = [];
       write(d);
     },
-    async leaderboard() { return []; },
   };
 }

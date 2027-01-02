@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { AppData } from '../App';
 import { store } from '../lib/store';
-import type { Deck, LeaderRow } from '../lib/types';
+import type { Deck } from '../lib/types';
 
 export default function Community({ data }: { data: AppData }) {
   const [search, setSearch] = useState('');
   const [decks, setDecks] = useState<Deck[] | null>(null);
-  const [board, setBoard] = useState<LeaderRow[] | null>(null);
   const [reporting, setReporting] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [reported, setReported] = useState<string[]>([]);
@@ -22,15 +21,11 @@ export default function Community({ data }: { data: AppData }) {
     return () => { live = false; window.clearTimeout(t); };
   }, [search, cloud, report]);
 
-  useEffect(() => {
-    if (cloud) store.leaderboard().then(setBoard).catch(report);
-  }, [cloud, report]);
-
   if (!cloud) {
     return (
       <main className="panel">
         <h2>Community needs accounts</h2>
-        <p>This copy is running on this device only. Connect a Supabase project (see the README) to publish decks, study other people's decks and join the leaderboard.</p>
+        <p>This copy is running on this device only. Connect a Supabase project (see the README) to publish decks and study other people's decks.</p>
       </main>
     );
   }
@@ -65,19 +60,6 @@ export default function Community({ data }: { data: AppData }) {
             )}
           </div>
         ))}
-      </section>
-      <section className="panel" aria-label="Leaderboard">
-        <h2>Most reviews this week</h2>
-        {!data.user?.username && <p>Pick a username on the You tab to appear here.</p>}
-        {board === null && <p>Loading…</p>}
-        {board?.length === 0 && <p>No reviews from named players in the last 7 days.</p>}
-        {board && board.length > 0 && (
-          <ol className="board">
-            {board.map((r, i) => (
-              <li key={r.username}><span className="rank">{i + 1}</span><span className="name">{r.username}{r.username === data.user?.username ? ' (you)' : ''}</span><span className="n">{r.reviews}</span></li>
-            ))}
-          </ol>
-        )}
       </section>
     </main>
   );
