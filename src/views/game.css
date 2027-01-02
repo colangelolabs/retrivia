@@ -153,6 +153,14 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .lamps .judge { background: #2a2830; box-shadow: inset 0 0 0 1.5px var(--c); color: var(--c); }
 .lamps .away { background: #0b0a0d; box-shadow: none; border: 1.5px dashed #6f6b7a; color: #a9a5b3; }
 
+/* The game's history, newest first. */
+.history { margin: 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+.history li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--fill); }
+.playing .history p { display: flex; justify-content: space-between; gap: 12px; margin: 0; color: var(--ink); }
+.history small { color: var(--muted); font-size: 14px; }
+.history .up { color: var(--good); }
+.history .down { color: var(--again); }
+
 /* The buzzer: a lit push button in a metal rim. wait, open, in and out are what it can look like. */
 .game > .buzzer { margin-top: auto; padding-bottom: 6px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .line { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.3; text-align: center; }
