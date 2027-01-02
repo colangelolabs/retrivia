@@ -519,3 +519,12 @@ describe('players taking turns as judge', () => {
     expect(remove(g, 'ben', T).judge).toBeNull();
   });
 });
+
+describe('a game master who was playing', () => {
+  it('can leave the game before it starts, and come back', () => {
+    const lobby = join(join(newGame('G', [], { losePoints: false, answerMs: 5000 }), 'host', 'Hal'), 'ann', 'Ann');
+    const out = remove(lobby, 'host', 0);
+    expect(out.players.map((p) => p.id)).toEqual(['ann']);
+    expect(join(out, 'host', 'Hal').players.map((p) => p.id)).toEqual(['ann', 'host']);
+  });
+});

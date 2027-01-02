@@ -75,7 +75,7 @@ function OwnSongs({ songs, onChange }: { songs: OwnSong[]; onChange: (songs: Own
  * Everything the host chooses before a game. `again` is set for another round with the same players,
  * who keep the code they joined with, and `onHome` then asks before leaving them. `used` holds the questions already asked on this device.
  */
-export default function GameSetup({ again, used, onReady, onBack, onHome, report }: { again: boolean; onBack?: () => void; onHome?: () => void; used: ReadonlySet<string>; onReady: (code: string, settings: GameSettings, questions: Question[]) => Promise<void>; report: (e: unknown) => void }) {
+export default function GameSetup({ again, editing = false, used, onReady, onBack, onHome, report }: { again: boolean; /** With `again`, before the first question: the same game dealt afresh. */ editing?: boolean; onBack?: () => void; onHome?: () => void; used: ReadonlySet<string>; onReady: (code: string, settings: GameSettings, questions: Question[]) => Promise<void>; report: (e: unknown) => void }) {
   const [settings, setSettings] = useState<GameSettings>(() => savedSettings() ?? DEFAULT_SETTINGS);
   const [sources, setSources] = useState<QuestionSource[] | null>(null);
   const [loaded, setLoaded] = useState<Record<string, Question[]>>({});
@@ -273,10 +273,10 @@ export default function GameSetup({ again, used, onReady, onBack, onHome, report
 
   return (
     <>
-      {again ? <Bar onHome={onHome}><button className="barbtn" type="button" onClick={onBack}>Back to the scores</button></Bar> : <FrontBar />}
+      {again ? <Bar onHome={onHome}><button className="barbtn" type="button" onClick={onBack}>{editing ? 'Back to the game' : 'Back to the scores'}</button></Bar> : <FrontBar />}
       <form className="screen" onSubmit={submit}>
         <div className="fill">
-          <h2>{again ? 'Another round' : 'Start a game'}</h2>
+          <h2>{editing ? 'Change the game' : again ? 'Another round' : 'Start a game'}</h2>
           {!again && (
             <div className="pair">
               <label htmlFor="game-code">Code to join <input type="text" id="game-code" required minLength={4} maxLength={12} autoComplete="off" autoCapitalize="characters" value={code} onChange={(e) => setCode(e.target.value)} /></label>
@@ -297,7 +297,7 @@ export default function GameSetup({ again, used, onReady, onBack, onHome, report
           {problem && <p className="msg err" role="alert">{problem}</p>}
         </div>
         <div className="dock">
-          <button className="btn primary" type="submit" disabled={busy || !total || loading || sources === null}>{again ? 'Deal the next round' : 'Open the game'}</button>
+          <button className="btn primary" type="submit" disabled={busy || !total || loading || sources === null}>{editing ? 'Save changes' : again ? 'Deal the next round' : 'Open the game'}</button>
           <p role="status">{count}</p>
         </div>
       </form>
