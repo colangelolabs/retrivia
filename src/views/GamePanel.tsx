@@ -302,7 +302,6 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, host,
       )}
       {view.phase === 'ask' && (judging ? <JudgeCard view={view} judging={judging} nameOf={nameOf} seconds={seconds} /> : !q?.unit ? buzzer() : me && open && <GuessEntry key={view.turn} unit={q.unit} points={pointsFor(q.level)} sent={guess} onGuess={onGuess} />)}
       {view.phase === 'judge' && judging && !q?.unit && <JudgeCard view={view} judging={judging} nameOf={nameOf} seconds={null} />}
-      {view.phase === 'pick' && judging && view.undo && <button className="btn quiet judge-undo" type="button" onClick={judging.onUndo}>Undo my ruling</button>}
       {!ending && view.answer && view.phase !== 'over' && (
         <div className="answer">
           {view.phase === 'pick' && Object.keys(view.marks).length > 0 && <p className="result" role="status">{!got.length ? 'Nobody got it' : q?.unit ? `Closest: ${gotNames}, ${pointsFor(q.level)} points${got.length > 1 ? ' each' : ''}` : `${gotNames} got ${view.marks[got[0].id] === 'half' ? 'half' : 'it'}: ${earned(view.marks[got[0].id], q?.level ?? 0)} points${got.length > 1 ? ' each' : ''}`}</p>}
@@ -313,6 +312,8 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, host,
           {view.phase === 'judge' && <Guesses view={view} nameOf={nameOf} />}
         </div>
       )}
+
+      {view.phase === 'pick' && judging && view.undo && <button className="btn quiet judge-undo" type="button" onClick={judging.onUndo}>Undo my ruling</button>}
 
       {!ending && view.phase === 'pick' && view.asked < view.total && (
         <>
