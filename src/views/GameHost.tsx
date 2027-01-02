@@ -544,7 +544,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
         {showing && <div className="dock"><button className="btn primary" type="button" onClick={() => press(skip)}>Go on</button>{undoButton}</div>}
         {done && !showing && <div className="dock"><button className="btn primary" type="button" onClick={() => press(finish)}>Final scores</button>{undoButton}</div>}
         {view.phase === 'over' && (
-          <div className="dock">
+          <div className="dock ends">
             <button className="btn primary" type="button" onClick={() => once(() => setSetup(true))}>Another round</button>
             <button className="btn quiet" type="button" onClick={() => once(() => setMenu('history'))}>History</button>
             {view.asked < view.total && <button className="btn quiet" type="button" onClick={() => press(playOn)}>Back to the board</button>}
