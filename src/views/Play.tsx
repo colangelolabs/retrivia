@@ -3,6 +3,7 @@ import type { AppData } from '../App';
 import { QuestionText, SubjectChips, snapCardToTop } from '../components/Question';
 import { resolveImage } from '../lib/images';
 import { checkAnswer } from '../lib/match';
+import { plainMath } from '../lib/math';
 import { compareAttempts, previousAttempt, rootOf } from '../lib/playStats';
 import { store } from '../lib/store';
 import { DIFFICULTIES, SUBJECTS, subjectName } from '../lib/subjects';
@@ -316,7 +317,7 @@ export default function Play({ data }: { data: AppData }) {
       {phase.step === 'ask' && (
         <>
           {firstTry !== null && <p className="typed"><b>Not quite, try once more.</b> You answered <s>{firstTry}</s>.</p>}
-          {hinted && <p className="hintline" aria-label="Hint: the first letter of each word">{hintFor(card.answer)}</p>}
+          {hinted && <p className="hintline" aria-label="Hint: the first letter of each word">{hintFor(plainMath(card.answer))}</p>}
           <form className="answerform" onSubmit={submit} autoComplete="off">
             <input type="text" aria-label="Your answer" placeholder="Type your answer" value={typed} autoFocus autoCapitalize="off" autoCorrect="off" spellCheck={false} onFocus={snapCardToTop} onChange={(e) => setTyped(e.target.value)} />
             <div className="row">
@@ -328,7 +329,7 @@ export default function Play({ data }: { data: AppData }) {
           </form>
           {showChoices && (
             <div className="choices">
-              {choices.map((c) => <button key={c} className="btn quiet" type="button" onClick={() => settle(c === card.answer ? 'right' : 'wrong', c)}>{c}</button>)}
+              {choices.map((c) => <button key={c} className="btn quiet" type="button" onClick={() => settle(c === card.answer ? 'right' : 'wrong', c)}><MathText text={c} /></button>)}
             </div>
           )}
         </>

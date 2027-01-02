@@ -306,7 +306,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   }
 
   if (setup) {
-    return <GameSetup again used={used} report={report} onHome={goHome} onBack={() => setSetup(false)} onReady={async (_, settings, questions) => { act((g) => hush(newGame(GAME_NAME, questions, rulesOf(settings), g.players, g.turn), g.quiet)); setChoosingFor(null); setPeek(null); setSetup(false); }} />;
+    return <GameSetup again used={used} report={report} onHome={goHome} onBack={() => setSetup(false)} onReady={async (_, settings, questions) => { act((g) => hush(newGame(GAME_NAME, questions, rulesOf(settings), g.players, g.turn + 1), g.quiet)); setChoosingFor(null); setPeek(null); setSetup(false); }} />;
   }
 
   const guessing = !!view.question?.unit;

@@ -189,7 +189,7 @@ input.onpage, select.onpage { background: var(--surface); }
 .packbar .started { background: var(--accent); }
 
 /* Math in a question or an answer. */
-.math { font-family: "Cambria Math", "STIX Two Math", Georgia, serif; white-space: nowrap; letter-spacing: 0; }
+.math { font-family: "Cambria Math", "STIX Two Math", Georgia, serif; display: inline-block; max-width: 100%; overflow-wrap: anywhere; letter-spacing: 0; }
 .math sup, .math sub { line-height: 0; }
 .math .frac { display: inline-block; vertical-align: middle; text-align: center; font-size: 0.8em; line-height: 1.15; margin: 0 0.1em; }
 .math .frac > span { display: block; padding: 0 0.15em; }

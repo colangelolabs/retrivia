@@ -79,6 +79,7 @@ export default function GameSetup({ again, used, onReady, onBack, onHome, report
   const [settings, setSettings] = useState<GameSettings>(() => savedSettings() ?? DEFAULT_SETTINGS);
   const [sources, setSources] = useState<QuestionSource[] | null>(null);
   const [loaded, setLoaded] = useState<Record<string, Question[]>>({});
+  const [failed, setFailed] = useState<string[]>([]);
   const [counts, setCounts] = useState<BankCount[]>([]);
   const [code, setCode] = useState(ownCode);
   const [busy, setBusy] = useState(false);
@@ -113,7 +114,11 @@ export default function GameSetup({ again, used, onReady, onBack, onHome, report
   const chosen = Object.keys(settings.mix);
   useEffect(() => {
     for (const s of sources ?? []) {
-      if ((s.kind === 'pack' || s.id in settings.mix) && !(s.id in loaded)) s.load().then((qs) => setLoaded((l) => ({ ...l, [s.id]: qs }))).catch(report);
+      if ((s.kind === 'pack' || s.id in settings.mix) && !(s.id in loaded)) s.load().then((qs) => setLoaded((l) => ({ ...l, [s.id]: qs }))).catch((err) => {
+        // Given up on until the choices change, so that one pack which won't load doesn't hold up the game.
+        setFailed((f) => (f.includes(s.id) ? f : [...f, s.id]));
+        report(err);
+      });
     }
   }, [sources, settings.mix, loaded, report]);
 
@@ -153,9 +158,9 @@ export default function GameSetup({ again, used, onReady, onBack, onHome, report
   const more = (sources ?? []).filter((s) => !rows.includes(s.id));
 
   const quick = quickMix(sources ?? [], TUNES);
-  const isQuick = settings.general && chosen.length === Object.keys(quick).length && chosen.every((id) => settings.mix[id] === quick[id]);
+  const isQuick = settings.general && settings.pictures && chosen.length === Object.keys(quick).length && chosen.every((id) => settings.mix[id] === quick[id]);
   /** A chosen source that is still on its way would be dealt as empty. */
-  const loading = chosen.some((id) => sources?.some((s) => s.id === id) && !(id in loaded));
+  const loading = chosen.some((id) => sources?.some((s) => s.id === id) && !(id in loaded) && !failed.includes(id));
 
   async function submit(e: FormEvent) {
     e.preventDefault();

@@ -29,7 +29,7 @@ function read(s: string, from: number, one: boolean): [MathNode[], number] {
       i += name.length;
       if (name === 'frac') out.push({ over: [group(), group()] });
       else if (name === 'sqrt') out.push({ root: group() });
-      else out.push(SIGNS[name] ?? name);
+      else out.push(Object.prototype.hasOwnProperty.call(SIGNS, name) ? SIGNS[name] : name);
     } else if (/[A-Za-z]/.test(c)) out.push({ letter: c });
     else out.push(c === '-' ? '−' : c);
     if (one) break;
@@ -39,7 +39,7 @@ function read(s: string, from: number, one: boolean): [MathNode[], number] {
 
 /** The text in order: plain words as they are, and each stretch of math as its parts. */
 export function mathParts(text: string): (string | { math: MathNode[] })[] {
-  return text.split(/\\\((.*?)\\\)/g).map((part, i) => (i % 2 ? { math: read(part, 0, false)[0] } : part)).filter((p) => p !== '');
+  return text.split(/\\\(([\s\S]*?)\\\)/g).map((part, i) => (i % 2 ? { math: read(part, 0, false)[0] } : part)).filter((p) => p !== '');
 }
 
 const wrap = (s: string) => (/^[\w.π]+$/.test(s) ? s : `(${s})`);

@@ -64,7 +64,7 @@
     return i;
   }
   function write(e, text) {
-    var parts = text.split(/\\\((.*?)\\\)/g);
+    var parts = text.split(/\\\(([\s\S]*?)\\\)/g);
     for (var i = 0; i < parts.length; i++) {
       if (i % 2) { var m = document.createElement('span'); m.className = 'math'; math(m, parts[i], 0, false); e.appendChild(m); }
       else if (parts[i]) e.appendChild(document.createTextNode(parts[i]));
