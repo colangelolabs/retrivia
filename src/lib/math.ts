@@ -42,7 +42,6 @@ export function mathParts(text: string): (string | { math: MathNode[] })[] {
   return text.split(/\\\((.*?)\\\)/g).map((part, i) => (i % 2 ? { math: read(part, 0, false)[0] } : part)).filter((p) => p !== '');
 }
 
-const RAISED: Record<string, string> = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' };
 const wrap = (s: string) => (/^[\w.π]+$/.test(s) ? s : `(${s})`);
 function flat(nodes: MathNode[]): string {
   return nodes.map((n) => {
@@ -52,7 +51,8 @@ function flat(nodes: MathNode[]): string {
     if ('root' in n) return `√${wrap(flat(n.root))}`;
     if ('sub' in n) return flat(n.sub);
     const up = flat(n.sup);
-    return up === '°' ? up : /^\d+$/.test(up) ? [...up].map((d) => RAISED[d]).join('') : `^${wrap(up)}`;
+    // With the caret, as it is typed, so that a power is never matched by the number under it.
+    return up === '°' ? up : `^${wrap(up)}`;
   }).join('');
 }
 
