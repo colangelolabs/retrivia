@@ -46,6 +46,9 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .playing input { user-select: text; -webkit-user-select: text; }
 .playing input[type="checkbox"] { flex: none; width: 24px; height: 24px; }
 .playing label.check { min-height: 32px; }
+.master { display: grid; gap: 6px; }
+.master b { font-size: 18px; letter-spacing: -0.02em; }
+.playing .master p { color: var(--muted); font-size: 15px; }
 .playing .pick { border-color: transparent; background: #2a2830; padding: 9px 15px; }
 .playing .pick[aria-pressed="true"] { background: var(--mark); font-weight: 700; }
 .playing .link { padding: 6px 0; font-size: 15px; }
@@ -151,6 +154,7 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .lamps :is(.buzzed, .first) { background: #fff; box-shadow: inset 0 0 0 4px var(--c); }
 .lamps :is(.beaten, .wrong, .idle) { background: #2a2830; color: #a9a5b3; }
 .lamps .wrong::after { content: ""; position: absolute; left: 15%; right: 15%; top: 50%; height: 2px; background: #ff8d80; transform: rotate(-24deg); }
+.lamps .judge { background: #2a2830; box-shadow: inset 0 0 0 1.5px var(--c); color: var(--c); }
 .lamps .away { background: #0b0a0d; box-shadow: none; border: 1.5px dashed #6f6b7a; color: #a9a5b3; }
 
 /* The buzzer: a lit push button in a metal rim. wait, open, in and out are what it can look like. */
@@ -330,9 +334,21 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .playing.snug .ruling ~ .game > .buzzer .left, .playing.snug .peek ~ .game > .buzzer .left { display: inline; margin-left: 8px; }
 .peek { text-align: center; }
 .secret { text-align: center; overflow-wrap: anywhere; color: var(--muted); }
+/* The judge's phone, where the buzzer would be. Big buttons, and nothing to type. */
+.game > .judgecard { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; justify-content: center; gap: 12px; }
+.judgecard .secret { padding: 12px; border-radius: 18px; background: var(--surface); }
+.judgecard .secret p { margin: 4px 0; }
+.verdicts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.playing .verdicts .btn { padding: 22px 8px; font-size: 22px; font-weight: 700; text-align: center; }
+.playing .verdicts.four .btn { padding: 14px 8px; font-size: 18px; }
+.playing .verdicts .yes { background: var(--good); color: #0b0a0d; }
+.playing .verdicts .no { background: var(--again); color: #0b0a0d; }
+.playing .judgecard [aria-disabled="true"] { opacity: 0.45; }
+.judge-undo { align-self: center; }
 .playing .secret p { color: var(--ink); font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
 .wide .ruling, .wide .peek { flex-direction: column; align-items: stretch; }
 .playing .board li.tappable { cursor: pointer; }
 .playing .offline { flex: none; align-self: center; }
 .playing .fixes { flex-wrap: wrap; }
+.playing .fixes .btn.judging { flex-basis: 100%; }
 .toast { position: fixed; z-index: 20; left: 12px; right: 12px; top: 12px; margin: 0; padding: 12px 16px; border-radius: 16px; background: #f2f0ea; color: #140d0b; font-weight: 700; text-align: center; pointer-events: none; }

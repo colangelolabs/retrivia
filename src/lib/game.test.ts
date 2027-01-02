@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adjust, correct, drop, endGo, guess, join, judge, LEAD_MS, MAX_PLAYERS, MOST_READ_MS, newGame, openNow, pick, READ_MS, readMs, remove, REOPEN_MS, reveal, rule, setMark, SETTLE_MS, sitOut, skip, split, start, STEAL_MS, tap, tick, toBoard, undo, viewOf, wordFor, type Game, type Question } from './game';
+import { adjust, correct, drop, endGo, guess, join, judge, LEAD_MS, mayJudge, MAX_PLAYERS, MOST_READ_MS, newGame, openNow, pick, READ_MS, readMs, remove, REOPEN_MS, reveal, rule, setMark, SETTLE_MS, sitOut, skip, split, start, STEAL_MS, takeOver, tap, tick, toBoard, undo, viewOf, wordFor, type Game, type Question } from './game';
 import { allowed, CLOSEST, deal, quickMix, REGULAR, splitClosest } from './gameSetup';
 
 const q = (id: string, row = 'History', level = 1, more: Partial<Question> = {}): Question => ({
@@ -463,5 +463,59 @@ describe('sitting a question out', () => {
     let g = sitOut(asked(), 'ann', OPEN);
     for (const id of ['ben', 'cat', 'dan']) g = rule(tick(tap(g, id, g.turn, g.openAt, g.openAt), g.openAt + SETTLE_MS), 'wrong', g.openAt + SETTLE_MS);
     expect(g.phase).toBe('pick');
+  });
+});
+
+describe('players taking turns as judge', () => {
+  const judged = () => started({ ...RULES, judging: true } as typeof RULES);
+  const up = (g: Game) => pick(g, g.picker, 'History', 1, T);
+
+  it('picks someone other than the one choosing, who then cannot buzz and is not shown the answer by the screens', () => {
+    const g = up(judged());
+    expect(g).toMatchObject({ judge: 'ben', out: ['ben'] });
+    expect(tap(g, 'ben', 1, OPEN, OPEN)).toBe(g);
+    expect(viewOf(g).buzzers.ben).toBe('judge');
+    expect(JSON.stringify(viewOf(g))).not.toContain('SECRET');
+  });
+  it('takes turns, and leaves out who was left out or is not connected', () => {
+    let g = up(judged());
+    g = reveal(g, SETTLED);
+    g = pick(g, g.picker, 'History', 2, T);
+    expect(g.judge).toBe('ann');
+    const without = up(mayJudge(judged(), 'ben', false));
+    expect(without.judge).toBe('cat');
+    expect(pick(judged(), 'ann', 'History', 1, T, ['ben']).judge).toBe('cat');
+  });
+  it('alternates two players, even when one of them keeps choosing', () => {
+    const two = newGame('', [q('a'), q('b', 'History', 2), q('c', 'History', 3)], { ...RULES, judging: true });
+    let g = start(join(join(two, 'ann', 'Ann'), 'ben', 'Ben'), () => 0);
+    const judges: (string | null)[] = [];
+    for (const level of [1, 2, 3]) {
+      g = pick({ ...g, phase: 'pick' }, g.picker, 'History', level, T);
+      judges.push(g.judge);
+      g = reveal(g, SETTLED);
+      g = { ...g, picker: 'ann' };
+    }
+    expect(judges).toEqual(['ann', 'ben', 'ann']);
+  });
+  it('has no judge when the setting is off, when one plays alone, or for a closest guess', () => {
+    expect(up(started()).judge).toBeNull();
+    const alone = start(join(newGame('', [q('a')], { ...RULES, judging: true }), 'ann', 'Ann'));
+    expect(up(alone).judge).toBeNull();
+    const closest = newGame('', [q('n', 'History', 1, { closest: { number: 5, unit: 'x' } })], { ...RULES, judging: true });
+    expect(up(start(join(join(closest, 'ann', 'Ann'), 'ben', 'Ben'), () => 0)).judge).toBeNull();
+  });
+  it('gives the others a second chance after a miss', () => {
+    let g = tick(tap(up(judged()), 'ann', 1, OPEN, OPEN), SETTLED);
+    g = rule(g, 'wrong', SETTLED);
+    expect(g).toMatchObject({ phase: 'ask', up: null, judge: 'ben' });
+    expect(viewOf(g)).toMatchObject({ undo: true, answer: null });
+    g = tap(g, 'cat', g.turn, SETTLED + REOPEN_MS, SETTLED + REOPEN_MS);
+    expect(tick(g, SETTLED + REOPEN_MS + SETTLE_MS).up).toBe('cat');
+  });
+  it('lets the host rule instead, and loses the judge who is removed', () => {
+    const g = up(judged());
+    expect(takeOver(g)).toMatchObject({ judge: null, out: ['ben'] });
+    expect(remove(g, 'ben', T).judge).toBeNull();
   });
 });

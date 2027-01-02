@@ -286,6 +286,14 @@ export default function GameSetup({ again, used, onReady, onBack, onHome, report
           <button type="button" className="choice" aria-pressed={isQuick} disabled={sources === null} onClick={() => set({ mix: quick, general: true, pictures: true })}><span><b>Quick mix{isQuick ? ' ✓' : ''}</b><small>{sources === null ? 'Loading the packs…' : <>No choosing: {Object.keys(quick).map((id) => (id === REGULAR ? GENERAL_TITLE : titleOf(id))).join(', ')}</>}</small></span></button>
           <button type="button" className="choice" onClick={() => { setTouched([]); setPage('questions'); }}><span><b>Questions</b><small>{sources === null ? 'Loading the packs…' : names(chosen.filter(take).map((id) => `${take(id)} ${titleOf(id)}`), 'None yet')}</small></span></button>
           <button type="button" className="choice" onClick={() => setPage('rules')}><span><b>Rules</b><small>{rules}</small></span></button>
+          <div className="master">
+            <b id="master-label">Game master</b>
+            <div className="picks" role="group" aria-labelledby="master-label">
+              <button type="button" className="pick" aria-pressed={!settings.judging} onClick={() => set({ judging: false })}>One all game</button>
+              <button type="button" className="pick" aria-pressed={settings.judging} onClick={() => set({ judging: true })}>Take turns</button>
+            </div>
+            <p>{settings.judging ? 'On each question, another player decides who is right.' : 'This phone decides who is right, all game.'}</p>
+          </div>
           {problem && <p className="msg err" role="alert">{problem}</p>}
         </div>
         <div className="dock">

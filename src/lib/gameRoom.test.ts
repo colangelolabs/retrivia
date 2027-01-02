@@ -293,3 +293,44 @@ describe('messages from outside', () => {
     }
   });
 });
+
+describe('a player as judge', () => {
+  // Real time: the browser's key functions do not run on a pretend clock.
+  const wait = async (ok: () => boolean) => { for (let i = 0; i < 400 && !ok(); i++) await new Promise((r) => setTimeout(r, 20)); expect(ok()).toBe(true); };
+
+  it('is sent the answer on their phone alone, and rules from there', async () => {
+    vi.useRealTimers();
+    const heard: string[] = [];
+    const quick = { delay: () => 1 };
+    openHost(newGame('Test', [q('a', 1), q('b', 1)], { ...RULES, judging: true }));
+    network(quick)('c1', (m) => heard.push(JSON.stringify(m)), () => {});
+    for (let i = 0; i < 3; i++) addPhone(i, 0, quick);
+    await wait(() => hostNow.game.players.length === 3);
+    host.act((g) => start(g, () => 0));
+    await wait(() => phones[0].state?.view?.phase === 'pick');
+    choose();
+    await wait(() => hostNow.game.judge !== null);
+    const judge = phones.find((p) => p.id === hostNow.game.judge)!;
+    const other = phones.find((p) => p !== judge && p.id !== hostNow.game.picker)!;
+    await wait(() => judge.state?.brief?.answer.startsWith('SECRET') === true);
+    expect(phones.filter((p) => p !== judge).map((p) => p.state?.brief)).toEqual([null, null]);
+    expect(heard.join()).not.toContain('SECRET');
+
+    await wait(() => Date.now() >= hostNow.game.openAt && other.state?.view?.turn === hostNow.game.turn);
+    other.room.tap(Date.now());
+    await wait(() => judge.state?.view?.up === other.id);
+    // Only the judge's word counts, and showing the answer cannot get in ahead of someone who has buzzed.
+    other.room.rule('right');
+    judge.room.reveal();
+    judge.room.rule('wrong');
+    await wait(() => hostNow.game.marks[other.id] === 'wrong');
+    expect(hostNow.game.phase).toBe('ask');
+    await wait(() => judge.state?.view?.undo === true);
+    judge.room.undo();
+    await wait(() => hostNow.game.up === other.id);
+    await wait(() => judge.state?.view?.up === other.id);
+    judge.room.rule('right');
+    await wait(() => hostNow.game.marks[other.id] === 'right');
+    expect(hostNow.game.players.find((p) => p.id === other.id)?.score).toBe(100);
+  }, 30_000);
+});
