@@ -275,6 +275,7 @@ export default function GameSetup({ again, used, onReady, onBack, onHome, report
           )}
           <button type="button" className="choice" onClick={() => { setTouched([]); setPage('questions'); }}><span><b>Questions</b><small>{sources === null ? 'Loading the packs…' : names(chosen.filter(take).map((id) => `${take(id)} ${titleOf(id)}`), 'None yet')}</small></span></button>
           <button type="button" className="choice" onClick={() => setPage('rules')}><span><b>Rules</b><small>{rules}</small></span></button>
+          <label className="check"><input type="checkbox" checked={settings.judging} onChange={(e) => set({ judging: e.target.checked })} />Players take turns as judge</label>
           {problem && <p className="msg err" role="alert">{problem}</p>}
         </div>
         <div className="dock">

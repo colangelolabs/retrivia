@@ -372,7 +372,7 @@
   function placeOf(list, i) { while (i && list[i - 1].score === list[i].score) i--; return i + 1; }
   function ranked() { return view.players.slice().sort(function (a, b) { return b.score - a.score; }); }
   // The same words as BUZZER_WORDS in src/lib/game.ts. Each state is also a class on the player's card.
-  var STATES = { ready: 'Ready', buzzed: 'Buzzed', first: 'Buzzed first', beaten: 'Too late', right: 'Right', half: 'Half right', wrong: 'Missed', sat: 'Sitting out', away: 'Offline', idle: '' };
+  var STATES = { ready: 'Ready', buzzed: 'Buzzed', first: 'Buzzed first', beaten: 'Too late', right: 'Right', half: 'Half right', wrong: 'Missed', sat: 'Sitting out', judge: 'Judge', away: 'Offline', idle: '' };
   // The same as GUESS_WORDS there, for a closest guess.
   var GUESS_STATES = { ready: 'Guessing', buzzed: 'Guess is in', right: 'Closest', wrong: '' };
   var COLORS = 12; // k0 to k11 in tv.css, in the order of PLAYER_COLORS in src/views/GamePanel.tsx
@@ -579,7 +579,7 @@
     // One half of a tune is taken, and the buzzers open again for the other after a moment to read.
     var shut = v.phase === 'ask' && !v.up && hostNow() < v.openAt, rest = v.found === 'song' ? 'artist' : 'song';
     if (!stage) setStage();
-    var state = JSON.stringify([v.phase, v.players, v.picker, v.board, v.asked, v.up, v.marks, waiting, ending(), v.answer && 1, live, v.found, v.found && shut, v.question && v.question.unit && [Object.keys(v.guessed).length, online()]]);
+    var state = JSON.stringify([v.phase, v.players, v.picker, v.board, v.asked, v.up, v.marks, waiting, ending(), v.answer && 1, live, v.found, v.found && shut, v.judge, v.question && v.question.unit && [Object.keys(v.guessed).length, online()]]);
     if (state !== drawn) {
       drawn = state;
       var main = el('div', 'main ' + v.phase);
@@ -606,6 +606,7 @@
           var first = v.players.filter(function (p) { return v.marks[p.id] === 'half' && (v.late || []).indexOf(p.id) < 0; })[0];
           add(main, el('p', 'big', (first ? first.name + ' got' : 'Someone got') + ' the ' + v.found + '!'), el('p', 'rule', 'Who knows the ' + rest + '?'), el('p', 'muted', shut ? 'Get ready to buzz' : 'Buzz now. It’s worth half.'));
         } else add(main, v.question.sound ? el('p', 'tune', soundReady() ? '' : 'The sound is off on this TV') : null, missed ? el('p', 'rule', nameOf(missed) + ' missed') : null, v.question.both ? el('p', 'rule', 'Buzz, then say both out loud') : null, el('p', 'muted', v.question.both ? 'Know just one? It’s half the points.' : missed ? 'Everyone else can buzz' : 'Buzz when you know it'));
+        if (v.judge) add(main, el('p', 'muted', nameOf(v.judge) + ' is the judge'));
       } else if (v.phase === 'judge' && v.question.unit) {
         add(main, questionBlock(true), answerBlock(), guesses());
       } else if (v.phase === 'judge') {
