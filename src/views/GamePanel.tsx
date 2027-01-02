@@ -4,6 +4,8 @@ import { earned, pointsFor, wordFor, type View } from '../lib/game';
 import { games, type Seat } from '../lib/gameServer';
 import { useRoom } from './GameFrame';
 import { Guesses, GuessEntry, type Sent } from './GameGuess';
+import { MathText } from '../components/MathText';
+import { plainMath } from '../lib/math';
 
 const EARLY_MS = 250;
 /** In the order people join. public/tv.css has the same ones as k0 to k11. */
@@ -146,8 +148,8 @@ function Outcome({ view, me, nameOf }: { view: View; me: string | null; nameOf: 
       <p className="who">{line}{got.length > 0 && '!'}</p>
       {got.length > 0 && <p className="points">+{points}{got.length > 1 && <small> each</small>}</p>}
       {got.length === 1 && only && <p className="total">{mine ? 'You have' : 'Now on'} {only.score}</p>}
-      {view.answer && <p className="a">{view.answer.answer}</p>}
-      {view.answer?.note && <p className="hook">{view.answer.note}</p>}
+      {view.answer && <p className="a"><MathText text={view.answer.answer} /></p>}
+      {view.answer?.note && <p className="hook"><MathText text={view.answer.note} /></p>}
     </div>
   );
 }
@@ -265,9 +267,9 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, host,
       {!ending && view.answer && view.phase !== 'over' && (
         <div className="answer">
           {view.phase === 'pick' && Object.keys(view.marks).length > 0 && <p className="result" role="status">{!got.length ? 'Nobody got it' : q?.unit ? `Closest: ${gotNames}, ${pointsFor(q.level)} points${got.length > 1 ? ' each' : ''}` : `${gotNames} got ${view.marks[got[0].id] === 'half' ? 'half' : 'it'}: ${earned(view.marks[got[0].id], q?.level ?? 0)} points${got.length > 1 ? ' each' : ''}`}</p>}
-          <p className="a">{view.answer.answer}</p>
-          {view.answer.also.length > 0 && <p className="hook">Also right: {view.answer.also.join(', ')}</p>}
-          {view.answer.note && <p className="hook">{view.answer.note}</p>}
+          <p className="a"><MathText text={view.answer.answer} /></p>
+          {view.answer.also.length > 0 && <p className="hook">Also right: {view.answer.also.map(plainMath).join(', ')}</p>}
+          {view.answer.note && <p className="hook"><MathText text={view.answer.note} /></p>}
           {view.answer.credit && <p className="credit">{view.answer.credit}</p>}
           {view.phase === 'judge' && <Guesses view={view} nameOf={nameOf} />}
         </div>

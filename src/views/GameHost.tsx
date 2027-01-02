@@ -10,6 +10,8 @@ import { playerAddress } from '../lib/tunes';
 import { Bar, HomeCheck } from './GameFrame';
 import GamePanel, { inColor, MyScore, PlayerList, Scores, useScreenOn } from './GamePanel';
 import GameSetup from './GameSetup';
+import { MathText } from '../components/MathText';
+import { plainMath } from '../lib/math';
 
 const HOST_KEY = 'retrivia.game.hosting';
 const USED_KEY = 'retrivia.game.used';
@@ -323,8 +325,8 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   const secret = peeking?.sure && question ? (
     <div className="secret">
       <small>Only on this phone</small>
-      <p>{question.closest ? question.closest.number.toLocaleString('en-US') : question.answer}{question.artist ? ` by ${question.artist}` : ''}</p>
-      {question.also.length > 0 && <small>Also right: {question.also.join(', ')}</small>}
+      <p>{question.closest ? question.closest.number.toLocaleString('en-US') : <MathText text={question.answer} />}{question.artist ? ` by ${question.artist}` : ''}</p>
+      {question.also.length > 0 && <small>Also right: {question.also.map(plainMath).join(', ')}</small>}
     </div>
   ) : null;
   function look() {
