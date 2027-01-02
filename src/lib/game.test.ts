@@ -146,7 +146,10 @@ describe('marking', () => {
     const changed = setMark(g, 'ann', 'wrong');
     expect(scores(changed).Ann).toBe(-300);
     expect(changed.picker).toBe('ben');
-    expect(setMark(changed, 'ann', 'right')).toEqual(g);
+    // Everything is as it was, and the history tells of both changes.
+    const back = setMark(changed, 'ann', 'right');
+    expect({ ...back, log: g.log }).toEqual(g);
+    expect(back.log).toHaveLength(g.log!.length + 2);
   });
   it('gives half the points for half an answer, and the next choice', () => {
     const g = judge(shown({ ...RULES, losePoints: true }), 'half', SETTLED);
