@@ -54,6 +54,9 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .playing .link { padding: 6px 0; font-size: 15px; }
 .dock { display: flex; align-items: center; gap: 14px; }
 .playing .dock .btn { flex: 1; padding: 16px 20px; text-align: center; font-size: 18px; }
+/* Three buttons do not fit one row on a phone. */
+.dock.ends { flex-wrap: wrap; gap: 10px; }
+.playing .dock.ends .btn.primary { flex-basis: 100%; }
 /* A part of the setup that opens on a screen of its own. */
 .choice { position: relative; display: block; width: 100%; padding: 14px 40px 14px 16px; border: 0; border-radius: 18px; background: #1f1d24; color: var(--ink); text-align: left; }
 /* A choice that is made where it stands, not on a screen of its own. */
