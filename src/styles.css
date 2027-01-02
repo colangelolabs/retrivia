@@ -111,6 +111,8 @@ input.onpage, select.onpage { background: var(--surface); }
 .answerform input { font-size: 19px; padding: 14px 16px; }
 .grow { flex: 1; min-width: 180px; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+/* A question opened for checking is narrower, so its two lists go one under the other. */
+.item.opened .pair { grid-template-columns: 1fr; }
 
 .item { background: var(--surface); border-radius: 18px; padding: 15px 17px; display: flex; flex-direction: column; gap: 6px; }
 .panel .item, .item.nested { background: var(--bg); }
