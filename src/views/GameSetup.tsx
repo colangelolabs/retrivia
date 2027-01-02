@@ -275,7 +275,14 @@ export default function GameSetup({ again, used, onReady, onBack, onHome, report
           )}
           <button type="button" className="choice" onClick={() => { setTouched([]); setPage('questions'); }}><span><b>Questions</b><small>{sources === null ? 'Loading the packs…' : names(chosen.filter(take).map((id) => `${take(id)} ${titleOf(id)}`), 'None yet')}</small></span></button>
           <button type="button" className="choice" onClick={() => setPage('rules')}><span><b>Rules</b><small>{rules}</small></span></button>
-          <label className="check"><input type="checkbox" checked={settings.judging} onChange={(e) => set({ judging: e.target.checked })} />Players take turns as judge</label>
+          <div className="master">
+            <b id="master-label">Game master</b>
+            <div className="picks" role="group" aria-labelledby="master-label">
+              <button type="button" className="pick" aria-pressed={!settings.judging} onClick={() => set({ judging: false })}>One all game</button>
+              <button type="button" className="pick" aria-pressed={settings.judging} onClick={() => set({ judging: true })}>Take turns</button>
+            </div>
+            <p>{settings.judging ? 'On each question, another player decides who is right.' : 'This phone decides who is right, all game.'}</p>
+          </div>
           {problem && <p className="msg err" role="alert">{problem}</p>}
         </div>
         <div className="dock">

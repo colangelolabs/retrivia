@@ -46,6 +46,9 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .playing input { user-select: text; -webkit-user-select: text; }
 .playing input[type="checkbox"] { flex: none; width: 24px; height: 24px; }
 .playing label.check { min-height: 32px; }
+.master { display: grid; gap: 6px; }
+.master b { font-size: 18px; letter-spacing: -0.02em; }
+.playing .master p { color: var(--muted); font-size: 15px; }
 .playing .pick { border-color: transparent; background: #2a2830; padding: 9px 15px; }
 .playing .pick[aria-pressed="true"] { background: var(--mark); font-weight: 700; }
 .playing .link { padding: 6px 0; font-size: 15px; }
