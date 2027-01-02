@@ -314,7 +314,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   }
 
   if (setup) {
-    return <GameSetup again editing={view.phase === 'lobby'} used={used} report={report} onHome={goHome} onBack={() => setSetup(false)} onReady={async (_, settings, questions) => { act((g) => hush(newGame(GAME_NAME, questions, { ...rulesOf(settings), noJudge: g.noJudge }, g.players, g.turn + 1), g.quiet)); setChoosingFor(null); setPeek(null); setSetup(false); }} />;
+    return <GameSetup again editing={view.phase === 'lobby'} used={used} report={report} onHome={goHome} onBack={() => setSetup(false)} onReady={async (_, settings, questions) => { act((g) => { const next = hush(newGame(GAME_NAME, questions, { ...rulesOf(settings), noJudge: g.noJudge }, g.players, g.turn + 1), g.quiet); return g.phase === 'lobby' ? { ...next, players: g.players } : next; }); setChoosingFor(null); setPeek(null); setSetup(false); }} />;
   }
 
   const guessing = !!view.question?.unit;
