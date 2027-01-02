@@ -567,13 +567,11 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
                 </div>
               </>
             ) : view.question?.own && !view.judge && Date.now() < view.openAt ? (
-              <>
-                <h2>Make one up, say it out loud</h2>
-                <div className="row tight">
-                  <button className="btn primary" type="button" {...stay} onClick={() => press(openNow)}>Open the buzzers</button>
-                  <button className="btn quiet" type="button" onClick={() => press(drop)}>Skip</button>
-                </div>
-              </>
+              // The buzzer's own line says what to do.
+              <div className="row tight">
+                <button className="btn primary" type="button" {...stay} onClick={() => press(openNow)}>Open the buzzers</button>
+                <button className="btn quiet" type="button" onClick={() => press(drop)}>Skip</button>
+              </div>
             ) : view.found && Date.now() < view.openAt ? (
               // The first button's place is taken by one that does no harm once the wait is over.
               <div className="row tight">
