@@ -382,7 +382,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
               {markable(who.id) && guessing && <button className="btn" type="button" onClick={() => press((g, now) => correct(g, who.id, right ? 'wrong' : 'right', now))}>{right ? 'Take the points' : 'Give the points'}</button>}
               <button className="btn quiet" type="button" aria-label={`Take 100 points from ${who.name}`} onClick={() => press((g) => adjust(g, who.id, -100))}>−100</button>
               <button className="btn quiet" type="button" aria-label={`Give ${who.name} 100 points`} onClick={() => press((g) => adjust(g, who.id, 100))}>+100</button>
-              {view.judging && <button className="btn quiet" type="button" onClick={() => press((g) => mayJudge(g, who.id, g.noJudge.includes(who.id)))}>{state.game.noJudge.includes(who.id) ? 'Let them judge' : 'Never ask to judge'}</button>}
+              {view.judging && <button className="btn quiet judging" type="button" onClick={() => press((g) => mayJudge(g, who.id, g.noJudge.includes(who.id)))}>{state.game.noJudge.includes(who.id) ? 'Let them judge' : 'Never ask to judge'}</button>}
               {who.id !== me && <button className="btn danger" type="button" onClick={() => once(() => { setChosen(null); void removePlayer(who.id); })}>Remove {who.name}</button>}
             </div>
           )}
