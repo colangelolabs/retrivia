@@ -166,8 +166,8 @@ function JudgeCard({ view, judging, nameOf, seconds }: { view: View; judging: Ju
       <p className="line" role="status">{asks}{view.up && seconds ? <span className="left">{seconds}</span> : null}{!view.up && <small>Don’t say it out loud!</small>}</p>
       <div className="secret">
         <small>Only you can see this</small>
-        {answer ? <p>{answer.answer}{artist ? ` by ${artist}` : ''}</p> : <p>Getting the answer…</p>}
-        {answer && answer.also.length > 0 && <small>Also right: {answer.also.join(', ')}</small>}
+        {answer ? <p><MathText text={answer.answer} />{artist ? ` by ${artist}` : ''}</p> : <p>Getting the answer…</p>}
+        {answer && answer.also.length > 0 && <small>Also right: {answer.also.map(plainMath).join(', ')}</small>}
       </div>
       {view.up && (
         <div className={`verdicts${q?.both && !view.found ? ' four' : ''}`}>
