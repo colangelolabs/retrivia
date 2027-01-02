@@ -5,7 +5,7 @@ import { games, type Seat } from '../lib/gameServer';
 import { useRoom } from './GameFrame';
 import { Guesses, GuessEntry, type Sent } from './GameGuess';
 
-const EARLY_MS = 500;
+const EARLY_MS = 250;
 /** In the order people join. public/tv.css has the same ones as k0 to k11. */
 const PLAYER_COLORS = ['#ff7a5c', '#4fc3ff', '#c3ea5c', '#c99bff', '#ffc93d', '#3fe0ac', '#ff8fc4', '#8fa8ff', '#ff9f3f', '#6fe6ea', '#f2f0ea', '#e0b58a'];
 /** Sets --c to a player's color, for what is drawn in it. */
@@ -79,13 +79,13 @@ export function MyScore({ view, me }: { view: View; me: string | null }) {
 }
 
 /** Everyone, best first, in two columns when there are many. `children` adds a button or two for each. */
-export function PlayerList({ view, me }: { view: View; me: string | null }) {
+export function PlayerList({ view, me, onName }: { view: View; me: string | null; onName?: (id: string) => void }) {
   const ranked = [...view.players].sort((a, b) => b.score - a.score);
   const two = ranked.length > 3;
   return (
     <ol className={`board${two ? ' two' : ''}${view.phase === 'ask' ? ' asking' : ''}${view.phase === 'lobby' && ranked.length > 6 ? ' names' : ''}`} aria-label="Scores">
       {ranked.map((p) => (
-        <li key={p.id}>
+        <li key={p.id} className={onName ? 'tappable' : undefined} onClick={onName && (() => onName(p.id))}>
           <span className="rank">{ranked.findIndex((o) => o.score === p.score) + 1}</span>
           <i className="dot" style={inColor(view, p.id)} />
           <span className="name">{p.id !== me ? p.name : two ? 'You' : `${p.name} (you)`}</span>
@@ -109,7 +109,7 @@ function Lamps({ view, me }: { view: View; me: string | null }) {
 }
 
 /** The players under a game's screen. Where there is no room for the list, a question still shows their buzzers, and other screens leave them out. */
-export function Scores({ view, me, extra = 0 }: { view: View; me: string | null; extra?: number }) {
+export function Scores({ view, me, extra = 0, onName }: { view: View; me: string | null; extra?: number; onName?: (id: string) => void }) {
   const { height, keys, wide } = useRoom();
   const n = view.players.length;
   const list = (n > 3 ? Math.ceil(n / 2) : n) * 34;
@@ -118,7 +118,7 @@ export function Scores({ view, me, extra = 0 }: { view: View; me: string | null;
   // What the rest of the screen takes at least.
   const rest = view.phase === 'ask' ? (view.question?.picture ? 580 : 490) + extra : view.phase === 'judge' ? 9999 : choosing ? Math.max(250 + rows * 46, 440) + extra : 0;
   if (!n || keys) return null;
-  if (!wide && height >= rest + list) return <PlayerList view={view} me={me} />;
+  if (!wide && height >= rest + list) return <PlayerList view={view} me={me} onName={onName} />;
   // A closest guess has no buzzers, and its form needs the room.
   return view.phase === 'ask' && !view.question?.unit ? <Lamps view={view} me={me} /> : null;
 }
@@ -138,7 +138,7 @@ function Outcome({ view, me, nameOf }: { view: View; me: string | null; nameOf: 
   const points = earned(view.marks[got[0]], view.question?.level ?? 0);
   const half = view.marks[got[0]] === 'half';
   const names = together(got, me, nameOf);
-  const line = !got.length ? 'Nobody got it' : !view.question?.unit ? `${names} got ${half ? 'half' : 'it'}` : got.length > 1 ? `${names} tied` : `${names} ${mine ? 'were' : 'was'} closest`;
+  const line = !got.length ? 'Nobody got it' : !view.question?.unit ? `${names} got ${half ? (got.length > 1 ? 'half each' : 'half') : 'it'}` : got.length > 1 ? `${names} tied` : `${names} ${mine ? 'were' : 'was'} closest`;
   const only = view.players.find((p) => p.id === got[0]);
   return (
     <div className={`outcome${got.length ? ' won' : ''}`} style={inColor(view, mine ? me : got[0] ?? null)} role="status">
@@ -157,8 +157,8 @@ function Outcome({ view, me, nameOf }: { view: View; me: string | null; nameOf: 
  * host who is not playing. Only the player whose turn it is can choose, unless the host has said that they
  * will do it for them (`choosing`). `guess` is for the question that is up.
  */
-export default function GamePanel({ view, me, seat, offset, tapped, guess, host, choosing, onTap, onGuess, onPick }: {
-  view: View; me: string | null; seat: Seat; offset: number; tapped: boolean; guess: Sent | null; host: boolean; choosing: boolean; onTap: (at: number) => void; onGuess: (value: number) => void; onPick: (row: string, level: number) => void;
+export default function GamePanel({ view, me, seat, offset, tapped, guess, host, choosing, weak = false, onTap, onGuess, onPick }: {
+  view: View; me: string | null; seat: Seat; offset: number; tapped: boolean; guess: Sent | null; host: boolean; choosing: boolean; /** Nothing has come from the host's phone for a while. */ weak?: boolean; onTap: (at: number) => void; onGuess: (value: number) => void; onPick: (row: string, level: number) => void;
 }) {
   const myTurn = me !== null && view.picker === me;
   const mayPick = choosing || myTurn;
@@ -176,7 +176,11 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, host,
   const got = view.players.filter((p) => earned(view.marks[p.id], 1));
   const mine = got.some((p) => p.id === me);
   /** While the question is open, whoever missed it last. */
-  const missed = view.phase === 'ask' ? Object.keys(view.marks).at(-1) ?? null : null;
+  const missed = view.phase === 'ask' ? Object.keys(view.marks).filter((id) => view.marks[id] === 'wrong').at(-1) ?? null : null;
+  /** For a tune with one half given: who gave it, and which half is left. */
+  const halved = view.phase === 'ask' && view.found ? view.players.find((p) => view.marks[p.id] === 'half' && !view.late.includes(p.id)) : undefined;
+  const rest = view.found === 'song' ? 'artist' : 'song';
+  const stealLine = view.phase === 'ask' && view.found ? `${halved ? `${nameOf(halved.id)} got the ${view.found}` : `The ${view.found} is taken`}. Who knows the ${rest}?` : '';
   const rows = view.board.filter((r) => r.left.some(Boolean));
   const gotNames = together(got.map((p) => p.id), me, nameOf);
   const seconds = view.dueAt === null ? null : Math.max(0, Math.ceil((view.dueAt - now) / 1000));
@@ -192,15 +196,25 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, host,
   useEffect(() => { if (ending && mine) navigator.vibrate?.([40, 70, 140]); }, [ending, mine]);
 
   const buzzer = () => {
-    if (!me) return view.up && <p className="line" role="status">{nameOf(view.up)} buzzed first{seconds !== null && (seconds ? `: ${seconds}` : '. Time’s up')}</p>;
+    if (!me) {
+      const says = view.up ? `${nameOf(view.up)} buzzed first${seconds !== null ? (seconds ? `: ${seconds}` : '. Time’s up') : ''}` : stealLine;
+      return says ? <p className="line" role="status">{says}</p> : null;
+    }
     const heard = view.heard.includes(me);
-    const canPress = !view.up && !view.marks[me] && !tapped && !heard;
+    const out = view.out.includes(me);
+    const canPress = !view.up && !view.marks[me] && !out && !tapped && !heard;
+    /** What the others still have to say, for a tune. */
+    const say = view.found ? `Say the ${rest}!` : 'Say the song and the artist!';
     const [look, word, line, more] =
-      view.up === me ? seconds === 0 ? ['in', 'Time’s up', 'Did you get it?', host ? 'Mark it below to go on.' : 'The game master decides.'] : ['in', seconds ?? 'Go', q?.both ? 'Say the song and the artist!' : 'You’re first. Say your answer!', q?.both ? 'Out loud. Just one is half the points.' : '']
-      : view.up ? [view.beaten.includes(me) ? 'out' : 'wait', view.beaten.includes(me) ? 'Too late' : 'Wait', seconds === 0 ? `Time’s up for ${nameOf(view.up)}` : `${nameOf(view.up)} buzzed first`, view.beaten.includes(me) ? 'You buzzed too, just after.' : q?.both ? 'They say the song and the artist.' : '']
-      : view.marks[me] ? ['out missed', 'Missed', view.losePoints ? `You missed this one: −${pointsFor(q?.level ?? 0)}` : 'You missed this one', 'The others can still buzz.']
+      view.up === me ? seconds === 0 ? ['in', 'Time’s up', 'Did you get it?', host ? 'Mark it above to go on.' : 'The game master decides.'] : ['in', seconds ?? 'Go', q?.both ? say : 'You’re first. Say your answer!', q?.both && !view.found ? 'Out loud. Just one is half the points.' : '']
+      : view.up ? [view.beaten.includes(me) ? 'out' : 'wait', view.beaten.includes(me) ? 'Too late' : 'Wait', seconds === 0 ? `Time’s up for ${nameOf(view.up)}` : `${nameOf(view.up)} buzzed first`, view.beaten.includes(me) ? 'You buzzed too, just after.' : q?.both ? `They say the ${view.found ? rest : 'song and the artist'}.` : '']
+      : view.marks[me] === 'half' ? ['out', 'Got half', `You got the ${view.found ?? 'half'}!`, 'The others can go for the rest.']
+      : view.marks[me] ? ['out missed', 'Missed', view.losePoints ? `You missed this one: −${pointsFor(q?.level ?? 0) * (view.late.includes(me) ? 0.5 : 1)}` : 'You missed this one', 'The others can still buzz.']
+      : out ? ['out', 'Out', 'You looked at the answer', 'You can buzz on the next one.']
       : !canPress ? ['in', 'Buzzed', heard ? 'Checking who was first' : 'Sending it…']
       : early ? ['out', 'Too early', 'Press again when it lights up']
+      : weak ? ['wait', 'Buzz', 'Reconnecting…', 'You can still press.']
+      : stealLine ? [open ? 'open' : 'wait', open ? 'Buzz' : 'Wait', stealLine, open ? 'It’s worth half.' : 'Read this first.']
       : missed ? [open ? 'open' : 'wait', open ? 'Buzz' : 'Wait', `${nameOf(missed)} missed`, 'Press if you know it.']
       : open ? ['open', 'Buzz', q?.both ? 'Press, then say the song and the artist' : 'Press when you know it', q?.both ? 'Know just one? It’s half the points.' : '']
       : ['wait', 'Wait', 'It lights up when you can buzz'];
@@ -234,7 +248,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, host,
       {view.phase === 'ask' && (!q?.unit ? buzzer() : me && open && <GuessEntry key={view.turn} unit={q.unit} points={pointsFor(q.level)} sent={guess} onGuess={onGuess} />)}
       {!ending && view.answer && view.phase !== 'over' && (
         <div className="answer">
-          {view.phase === 'pick' && Object.keys(view.marks).length > 0 && <p className="result" role="status">{!got.length ? 'Nobody got it' : q?.unit ? `Closest: ${gotNames}, ${pointsFor(q.level)} points${got.length > 1 ? ' each' : ''}` : `${gotNames} got ${view.marks[got[0].id] === 'half' ? 'half' : 'it'}: ${earned(view.marks[got[0].id], q?.level ?? 0)} points`}</p>}
+          {view.phase === 'pick' && Object.keys(view.marks).length > 0 && <p className="result" role="status">{!got.length ? 'Nobody got it' : q?.unit ? `Closest: ${gotNames}, ${pointsFor(q.level)} points${got.length > 1 ? ' each' : ''}` : `${gotNames} got ${view.marks[got[0].id] === 'half' ? 'half' : 'it'}: ${earned(view.marks[got[0].id], q?.level ?? 0)} points${got.length > 1 ? ' each' : ''}`}</p>}
           <p className="a">{view.answer.answer}</p>
           {view.answer.also.length > 0 && <p className="hook">Also right: {view.answer.also.join(', ')}</p>}
           {view.answer.note && <p className="hook">{view.answer.note}</p>}

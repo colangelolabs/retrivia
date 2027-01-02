@@ -108,8 +108,10 @@ export function deal(sources: Source[], random: () => number = Math.random): Que
   const wanted = sources.filter((s) => s.count > 0 && s.questions.length > 0).slice(0, MAX_ROWS);
   const rows = wanted.map(() => 1);
   const most = wanted.map((s) => new Set(s.questions.map((q) => q.row)).size);
-  for (let spare = MAX_ROWS - wanted.length; spare > 0 && rows.some((n, i) => n < most[i]); spare--) {
-    const each = wanted.map((s, i) => (rows[i] < most[i] ? s.count / rows[i] : 0));
+  // A row is only added while each row of that source still gets three questions, so that it can have every level.
+  const room = (i: number) => rows[i] < most[i] && wanted[i].count >= 3 * (rows[i] + 1);
+  for (let spare = MAX_ROWS - wanted.length; spare > 0 && rows.some((_, i) => room(i)); spare--) {
+    const each = wanted.map((s, i) => (room(i) ? s.count / rows[i] : 0));
     rows[each.indexOf(Math.max(...each))]++;
   }
   // The smallest source takes first, because it has the fewest to fall back on.

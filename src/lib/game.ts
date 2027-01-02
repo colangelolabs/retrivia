@@ -39,10 +39,12 @@ export interface Guess { value: number; n: number }
 export interface Result { id: string; value: number; off: number }
 /** How a player's go at a question ended. Only the host decides that. */
 export type Mark = 'right' | 'half' | 'wrong';
-/** What a player's buzzer is doing. `beaten` pressed after someone else, `idle` has nothing to press for. */
-export type BuzzerState = 'ready' | 'buzzed' | 'first' | 'beaten' | Mark | 'away' | 'idle';
+/** The two things a tune can be worth half for. */
+export type Part = 'song' | 'artist';
+/** What a player's buzzer is doing. `beaten` pressed after someone else, `sat` sits this question out, `idle` has nothing to press for. */
+export type BuzzerState = 'ready' | 'buzzed' | 'first' | 'beaten' | Mark | 'sat' | 'away' | 'idle';
 /** public/tv.js has the same words. */
-export const BUZZER_WORDS: Record<BuzzerState, string> = { ready: 'Ready', buzzed: 'Buzzed', first: 'Buzzed first', beaten: 'Too late', right: 'Right', half: 'Half right', wrong: 'Missed', away: 'Offline', idle: '' };
+export const BUZZER_WORDS: Record<BuzzerState, string> = { ready: 'Ready', buzzed: 'Buzzed', first: 'Buzzed first', beaten: 'Too late', right: 'Right', half: 'Half right', wrong: 'Missed', sat: 'Sitting out', away: 'Offline', idle: '' };
 /** The same for a closest guess, where they differ. public/tv.js has these too. */
 const GUESS_WORDS: Partial<Record<BuzzerState, string>> = { ready: 'Guessing', buzzed: 'Guess is in', right: 'Closest', wrong: '' };
 export type Phase = 'lobby' | 'pick' | 'ask' | 'judge' | 'over';
@@ -74,6 +76,12 @@ interface Shared {
   boardAt: number;
   /** Everyone who has had a go at this question. They cannot buzz for it again. */
   marks: Record<string, Mark>;
+  /** The half of a tune that someone has already given. The buzzers open again for the other half. */
+  found: Part | null;
+  /** Who had their go after that, when only half the points were left to win or lose. */
+  late: string[];
+  /** Who sits this question out, such as a game master who has looked at the answer. */
+  out: string[];
   /** Everyone who pressed for this turn too, but not first. */
   beaten: string[];
   /** How many times the sound has been asked for. */
@@ -82,7 +90,12 @@ interface Shared {
   quiet: boolean;
 }
 
+/** How things stood before the host's last ruling, so that it can be taken back. */
+export interface Ruling { id: string; marks: Record<string, Mark>; found: Part | null; late: string[] }
+
 export interface Game extends Shared {
+  /** The ruling that can still be taken back: the last one on the question that is up or just ended. */
+  ruled: Ruling | null;
   /** Who chose the question that is up. */
   chooser: string | null;
   /** Questions still on the board. */
@@ -118,7 +131,9 @@ export const GAME_NAME = 'Fast Hands';
 export const MAX_PLAYERS = 16;
 export const MAX_ROWS = 6;
 /** How long taps are collected after the first one arrives, so a slower connection is not beaten by a faster one. */
-export const SETTLE_MS = 500;
+export const SETTLE_MS = 800;
+/** Time to read who got half of a tune before the buzzers open for the rest. The host can open them sooner. */
+export const STEAL_MS = 5000;
 /** The most a tap can be dated back from when it arrived. */
 export const MAX_CREDIT_MS = 2000;
 /** The wait between a question being chosen and it opening, so every screen has it (and its picture or sound) in time. */
@@ -150,7 +165,7 @@ export function newGame(title: string, questions: Question[], rules: Pick<Game, 
   return {
     title, ...rules, phase: 'lobby', players: players.map((p) => ({ ...p, score: 0 })), picker: null, chooser: null,
     board: questions, rows: [...new Set(questions.map((q) => q.row))], asked: 0, question: null,
-    turn, showAt: 0, openAt: 0, boardAt: 0, up: null, dueAt: null, marks: {}, beaten: [], plays: 0, quiet: false, taps: [], settleAt: null, guesses: {},
+    turn, showAt: 0, openAt: 0, boardAt: 0, up: null, dueAt: null, marks: {}, found: null, late: [], out: [], ruled: null, beaten: [], plays: 0, quiet: false, taps: [], settleAt: null, guesses: {},
   };
 }
 
@@ -178,8 +193,14 @@ export function remove(g: Game, id: string, now: number): Game {
   const { [id]: _, ...marks } = base.marks;
   const { [id]: __, ...guesses } = base.guesses;
   const taps = base.taps.filter((t) => t.id !== id);
+  const others = (ids: string[]) => ids.filter((p) => p !== id);
+  let ruled = base.ruled;
+  if (ruled) {
+    const { [id]: ___, ...before } = ruled.marks;
+    ruled = ruled.id === id ? null : { ...ruled, marks: before, late: others(ruled.late) };
+  }
   return goOn({
-    ...base, marks, guesses, taps, beaten: base.beaten.filter((p) => p !== id), settleAt: taps.length ? base.settleAt : null, players: g.players.filter((p) => p.id !== id),
+    ...base, marks, guesses, taps, ruled, late: others(base.late), out: others(base.out), beaten: others(base.beaten), settleAt: taps.length ? base.settleAt : null, players: g.players.filter((p) => p.id !== id),
     picker: base.picker !== id ? base.picker : next === id ? null : next,
   }, now);
 }
@@ -196,14 +217,14 @@ export function pick(g: Game, by: string | null, row: string, level: number, now
   const showAt = now + (question.picture || question.sound ? MEDIA_LEAD_MS : LEAD_MS);
   return {
     ...g, phase: 'ask', question, board: g.board.filter((q) => q !== question), asked: g.asked + 1, chooser: g.picker,
-    turn: g.turn + 1, showAt, openAt: showAt, boardAt: 0, up: null, dueAt: null, marks: {}, beaten: [], plays: 0, taps: [], settleAt: null, guesses: {},
+    turn: g.turn + 1, showAt, openAt: showAt, boardAt: 0, up: null, dueAt: null, marks: {}, found: null, late: [], out: [], ruled: null, beaten: [], plays: 0, taps: [], settleAt: null, guesses: {},
   };
 }
 
 /** Records a press. `at` is the phone's own estimate on the host's clock, kept within what is possible. */
 export function tap(g: Game, id: string, turn: number, at: number, now: number): Game {
   if (g.phase !== 'ask' || g.question?.closest || g.up === id || turn !== g.turn || now < g.openAt || !Number.isFinite(at)) return g;
-  if (g.marks[id] || !g.players.some((p) => p.id === id) || g.taps.some((t) => t.id === id) || g.beaten.includes(id)) return g;
+  if (g.marks[id] || g.out.includes(id) || !g.players.some((p) => p.id === id) || g.taps.some((t) => t.id === id) || g.beaten.includes(id)) return g;
   if (g.up) return { ...g, beaten: [...g.beaten, id] };
   const when = Math.min(now, Math.max(at, g.openAt, now - MAX_CREDIT_MS));
   return { ...g, taps: [...g.taps, { id, at: when }], settleAt: g.settleAt ?? now + SETTLE_MS };
@@ -211,7 +232,7 @@ export function tap(g: Game, id: string, turn: number, at: number, now: number):
 
 /** Records a closest guess, or replaces the player's earlier one. */
 export function guess(g: Game, id: string, turn: number, value: number, n: number, now: number): Game {
-  if (g.phase !== 'ask' || !g.question?.closest || turn !== g.turn || now < g.openAt || !g.players.some((p) => p.id === id)) return g;
+  if (g.phase !== 'ask' || !g.question?.closest || turn !== g.turn || now < g.openAt || g.out.includes(id) || !g.players.some((p) => p.id === id)) return g;
   if (!Number.isInteger(value) || value < 0 || value >= 10 ** MAX_DIGITS || !(n > (g.guesses[id]?.n ?? 0))) return g;
   return { ...g, guesses: { ...g.guesses, [id]: { value, n } } };
 }
@@ -234,7 +255,8 @@ export const deadline = (g: Game) => (g.phase === 'ask' ? g.settleAt : null);
 
 /** Shows the answer once everyone here has missed, so that the game never waits for a press that cannot come. */
 function goOn(g: Game, now: number, away: string[] = []): Game {
-  const stuck = g.phase === 'ask' && !g.up && !g.taps.length && Object.keys(g.marks).length > 0 && g.players.every((p) => g.marks[p.id] || away.includes(p.id));
+  const tried = Object.keys(g.marks).length > 0 || g.found !== null;
+  const stuck = g.phase === 'ask' && !g.up && !g.taps.length && tried && g.players.every((p) => g.marks[p.id] || g.out.includes(p.id) || away.includes(p.id));
   return stuck ? reveal(g, now) : g;
 }
 
@@ -252,7 +274,7 @@ export function reveal(g: Game, now: number): Game {
     const results = resultsOf(g);
     return results.reduce<Game>((x, r) => setMark(x, r.id, r.off === results[0].off ? 'right' : 'wrong'), { ...g, phase: 'judge', picker: playerAfter(g, g.chooser), boardAt: results.length ? now + readMs(g.question) : 0 });
   }
-  const done: Game = { ...g, taps: [], settleAt: null, dueAt: null, picker: playerAfter(g, g.chooser) };
+  const done: Game = { ...g, taps: [], settleAt: null, dueAt: null, picker: nextPicker(g) };
   return g.up ? { ...done, phase: 'judge' } : { ...done, phase: 'pick', boardAt: now + readMs(g.question) };
 }
 
@@ -272,29 +294,78 @@ export const skip = (g: Game): Game => (g.boardAt ? { ...g, boardAt: 0 } : g);
 /** Goes back to the board once everyone has seen the guesses. */
 export const toBoard = (g: Game): Game => (g.phase === 'judge' && !g.up ? { ...g, phase: 'pick', boardAt: 0 } : g);
 
-/** A guess that was not the closest costs nothing. */
-const worth = (g: Game, mark: Mark | undefined) => {
+/** What a mark has done to a player's score. A guess that was not the closest costs nothing. */
+const worth = (g: Game, id: string, mark: Mark | undefined) => {
   const level = g.question?.level ?? 0;
-  return mark === 'wrong' && g.losePoints && !g.question?.closest ? -pointsFor(level) : earned(mark, level);
+  return mark === 'wrong' && g.losePoints && !g.question?.closest ? -pointsFor(level) * (g.late.includes(id) ? 0.5 : 1) : earned(mark, level);
 };
+
+/** Whoever was right, or first half right, chooses next; with nobody right it is the player after the one who chose. */
+function nextPicker(g: Game): string | null {
+  const by = (mark: Mark) => Object.keys(g.marks).find((k) => g.marks[k] === mark);
+  return by('right') ?? by('half') ?? playerAfter(g, g.chooser);
+}
 
 /**
  * Sets or changes how a player's go ended, and their score with it. Works until the next question is
- * chosen, so a wrong tap can be put right, or an answer that came at the last moment accepted. Whoever
- * was right, or half right, chooses next; with nobody right it is the player after the one who chose.
+ * chosen, so a wrong tap can be put right, or an answer that came at the last moment accepted. Someone
+ * who went for the second half of a tune can only win that half.
  */
 export function setMark(g: Game, id: string, mark: Mark): Game {
   if (!g.players.some((p) => p.id === id) || !g.question) return g;
-  const marks = { ...g.marks, [id]: mark };
-  const by = worth(g, mark) - worth(g, g.marks[id]);
-  const right = Object.keys(marks).find((k) => marks[k] === 'right') ?? Object.keys(marks).find((k) => marks[k] === 'half');
-  return { ...g, marks, players: g.players.map((p) => (p.id === id ? { ...p, score: p.score + by } : p)), picker: right ?? playerAfter(g, g.chooser) };
+  const next: Game = { ...g, late: g.found && !g.marks[id] ? [...g.late, id] : g.late };
+  const given: Mark = mark === 'right' && next.late.includes(id) ? 'half' : mark;
+  const by = worth(next, id, given) - worth(next, id, g.marks[id]);
+  const marked: Game = { ...next, marks: { ...g.marks, [id]: given }, players: g.players.map((p) => (p.id === id ? { ...p, score: p.score + by } : p)) };
+  return { ...marked, picker: nextPicker(marked) };
+}
+
+const before = (g: Game, id: string): Ruling => ({ id, marks: g.marks, found: g.found, late: g.late });
+
+/** The host's ruling on whoever is up. A miss opens the buzzers again; anything else shows the answer. */
+export function rule(g: Game, mark: Mark, now: number, away: string[] = []): Game {
+  if (!g.up || (g.phase !== 'ask' && g.phase !== 'judge')) return g;
+  const next = g.phase === 'judge' ? judge(g, mark, now) : mark === 'wrong' ? endGo(g, now, away) : judge(reveal(g, now), mark, now);
+  return next === g ? g : { ...next, ruled: before(g, g.up) };
+}
+
+/** The player who is up gave one half of a tune. They get its points, and the others can buzz for the other half. */
+export function split(g: Game, part: Part, now: number, away: string[] = []): Game {
+  if (g.phase !== 'ask' || !g.up || !g.question?.artist || g.found) return g;
+  return goOn({ ...setMark(g, g.up, 'half'), found: part, up: null, dueAt: null, beaten: [], turn: g.turn + 1, openAt: now + STEAL_MS, ruled: before(g, g.up) }, now, away);
+}
+
+/** Opens the buzzers before the time to read is over. */
+export const openNow = (g: Game, now: number): Game => (g.phase === 'ask' && !g.up && now >= g.showAt && now < g.openAt ? { ...g, openAt: now } : g);
+
+/**
+ * Takes back the last ruling: the player is up again with their points as they were. Once the answer has
+ * been shown it stays shown, and they are only marked again.
+ */
+export function undo(g: Game): Game {
+  const r = g.ruled;
+  if (!r || g.up || !g.question || (g.phase !== 'ask' && g.phase !== 'pick') || !g.players.some((p) => p.id === r.id)) return g;
+  const was: Game = { ...g, late: r.late };
+  return {
+    ...was, phase: g.phase === 'ask' ? 'ask' : 'judge', marks: r.marks, found: r.found, ruled: null, up: r.id, dueAt: null, beaten: [], taps: [], settleAt: null, boardAt: 0, turn: g.turn + 1,
+    players: g.players.map((p) => ({ ...p, score: p.score - worth(g, p.id, g.marks[p.id]) + worth(was, p.id, r.marks[p.id]) })), picker: playerAfter(g, g.chooser),
+  };
+}
+
+/** Gives or takes points by hand, for anything the buttons cannot put right. */
+export const adjust = (g: Game, id: string, by: number): Game => ({ ...g, players: g.players.map((p) => (p.id === id ? { ...p, score: p.score + by } : p)) });
+
+/** Takes a player out of the question that is up, such as a game master about to look at the answer. Someone who has had their go stays as they are. */
+export function sitOut(g: Game, id: string, now: number): Game {
+  if (g.phase !== 'ask' || g.up === id || g.marks[id] || g.guesses[id] || g.out.includes(id) || !g.players.some((p) => p.id === id)) return g;
+  const taps = g.taps.filter((t) => t.id !== id);
+  return goOn({ ...g, out: [...g.out, id], taps, beaten: g.beaten.filter((p) => p !== id), settleAt: taps.length ? g.settleAt : null }, now);
 }
 
 /** Takes a question that cannot be played off the board, as if it had never been chosen. Whoever chose it chooses again. */
 export function drop(g: Game): Game {
-  if (g.phase !== 'ask' || g.up) return g;
-  return { ...g, phase: 'pick', question: null, asked: g.asked - 1, picker: g.players.some((p) => p.id === g.chooser) ? g.chooser : playerAfter(g, g.chooser), players: g.players.map((p) => ({ ...p, score: p.score - worth(g, g.marks[p.id]) })), marks: {}, beaten: [], taps: [], settleAt: null, guesses: {}, boardAt: 0 };
+  if (g.phase !== 'ask' || g.up || g.found) return g;
+  return { ...g, phase: 'pick', question: null, asked: g.asked - 1, picker: g.players.some((p) => p.id === g.chooser) ? g.chooser : playerAfter(g, g.chooser), players: g.players.map((p) => ({ ...p, score: p.score - worth(g, p.id, g.marks[p.id]) })), marks: {}, late: [], out: [], ruled: null, beaten: [], taps: [], settleAt: null, guesses: {}, boardAt: 0 };
 }
 
 export const playSound = (g: Game): Game => (g.question?.sound ? { ...g, plays: g.plays + 1 } : g);
@@ -309,6 +380,7 @@ function buzzerOf(g: Game, id: string, away: boolean): BuzzerState {
   if (g.phase === 'over') return 'idle';
   if (g.up === id) return 'first';
   if (g.marks[id]) return g.marks[id];
+  if (g.out.includes(id)) return 'sat';
   if (g.guesses[id] && g.phase === 'ask') return 'buzzed';
   if (g.beaten.includes(id)) return 'beaten';
   if (g.taps.some((t) => t.id === id)) return 'buzzed';
@@ -318,7 +390,7 @@ function buzzerOf(g: Game, id: string, away: boolean): BuzzerState {
 
 /** What everyone else may see now. The answer is in it only once it has been shown. `away` are the players not connected. */
 export function viewOf(g: Game, away: string[] = []): View {
-  const { chooser: _, board, rows, question: q, taps, settleAt: __, guesses, ...shared } = g;
+  const { chooser: _, board, rows, question: q, taps, settleAt: __, guesses, ruled: ___, ...shared } = g;
   return {
     ...shared,
     board: rows.map((row) => ({ row, left: [1, 2, 3].map((l) => board.filter((x) => x.row === row && x.level === l).length) })),

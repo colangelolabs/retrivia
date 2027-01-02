@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { join, judge, LEAD_MS, newGame, reveal, SETTLE_MS, start, type Game, type Question } from './game';
-import { AWAY_MS, BEAT_MS, guestRoom, hostRoom, readGuestMessage, STALE_MS, type GuestRoom, type GuestState, type HostRoom, type HostState, type OpenLink } from './gameRoom';
+import { endGo, join, judge, LEAD_MS, newGame, reveal, SETTLE_MS, start, type Game, type Question } from './game';
+import { AWAY_MS, BEAT_MS, guestRoom, hostRoom, QUIET_MS, readGuestMessage, STALE_MS, type GuestRoom, type GuestState, type HostRoom, type HostState, type OpenLink } from './gameRoom';
 
 // A pretend network: every message takes time, some are lost, and any device can be cut off.
 interface Wire { channel: string; get(m: unknown): void; delay: () => number; loss: number; cut: boolean }
@@ -101,6 +101,22 @@ describe('twelve phones with different clocks and connections', () => {
     expect(hostNow.view.up).toBe('p2');
   });
 
+  it('owns up to a press that never reached the host', async () => {
+    host.act((g) => start(g, () => 0));
+    await run(5000);
+    choose();
+    await run(LEAD_MS + 3000);
+    phones[2].wire.cut = true;
+    phones[2].room.tap(phones[2].clock());
+    phones[1].room.tap(phones[1].clock());
+    await run(SETTLE_MS + 500);
+    host.act((g, t) => endGo(g, t));
+    phones[2].wire.cut = false;
+    await run(BEAT_MS + 1000);
+    expect(phones[2].state!.lost).toBe(1);
+    expect(phones[1].state!.lost).toBe(0);
+  });
+
   it('carries on after the host reloads', async () => {
     host.act((g) => start(g, () => 0));
     await run(5000);
@@ -117,7 +133,9 @@ describe('twelve phones with different clocks and connections', () => {
 
   it('says so when the host is gone, and recovers', async () => {
     hostWire.cut = true;
-    await run(STALE_MS + 3000);
+    await run(QUIET_MS + 1500);
+    expect(phones.every((p) => p.state!.live === false)).toBe(true);
+    await run(STALE_MS);
     expect(phones.every((p) => p.state!.live === false)).toBe(true);
     hostWire.cut = false;
     await run(STALE_MS + 3000);

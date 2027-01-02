@@ -21,13 +21,20 @@ export const GENRES = [...new Set(SONG_LIST.map((s) => s.genre))].sort();
 /** `own` is offered once the host has added a song. */
 export const kindsOf = (own: OwnSong[]) => [...(own.length ? [OWN] : []), ...DECADES, ...GENRES];
 
-/** The songs of any of the chosen kinds, or all of them when none is chosen. The host's own come first, over the same video in the list. */
+/**
+ * The songs from any chosen decade that are also of any chosen genre: "1980s" and "Rock" is rock of the
+ * eighties. With no decade chosen any will do, and the same for genres. The host's own songs have neither,
+ * so they come when chosen or when nothing is. They come first, over the same video in the list.
+ */
 export function songQuestions(kinds: string[], own: OwnSong[]): Question[] {
   const ask = (s: OwnSong, row: string, level: number, note: string): Question => ({
     id: `tune-${s.video}`, row, level, text: s.artist ? 'Name the song and the artist' : 'Name that tune', answer: s.title, also: [], note, picture: null, pictureAlt: '', sound: null, credit: '', clip: { video: s.video, start: s.start }, ...(s.artist && { artist: s.artist }),
   });
   const mine = !kinds.length || kinds.includes(OWN) ? own : [];
-  const listed = SONG_LIST.filter((s) => (!kinds.length || kinds.includes(decadeOf(s.year)) || kinds.includes(s.genre)) && !mine.some((o) => o.video === s.video));
+  const decades = kinds.filter((k) => DECADES.includes(k));
+  const genres = kinds.filter((k) => GENRES.includes(k));
+  const anyListed = !kinds.length || decades.length > 0 || genres.length > 0;
+  const listed = SONG_LIST.filter((s) => anyListed && (!decades.length || decades.includes(decadeOf(s.year))) && (!genres.length || genres.includes(s.genre)) && !mine.some((o) => o.video === s.video));
   return [
     ...mine.map((s) => ask(s, OWN, 2, s.artist)),
     ...listed.map((s) => ask(s, `${decadeOf(s.year)} songs`, s.level, `${s.artist}, ${s.year}`)),
