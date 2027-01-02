@@ -203,6 +203,9 @@ every phone say so and offer the next one.
   one choosing (two players simply alternate). Their phone alone is shown the answer, with buttons to mark whoever buzzed, and they sit
   that question out. The answer travels locked to a key that phone made (`src/lib/seal.ts`). The host can
   rule instead, and can leave a player out of judging from the Players menu.
+- **Make one up** is a category with nothing written in it. Whoever judges the question (the host, or the
+  player whose turn it is to judge) makes it up, says it out loud, opens the buzzers and marks who got
+  it. They sit it out, and the board, the scores and the history treat it like any other question.
 - **Checking an answer.** The host can type what the player said, and the phone says right, close or no
   match without showing the answer, because the host may be playing. A right answer
   counts at once, and the mark can be changed from the menu; for the rest the host decides
