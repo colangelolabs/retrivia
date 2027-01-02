@@ -31,10 +31,49 @@
   function forget() { seat = null; view = null; was = null; newest = 0; live = false; if (line) line.close(); line = null; try { localStorage.removeItem(SAVED); } catch (e) { /* same */ } }
 
   // Building the page. Text is always set as text, never as HTML.
+  // Math in a card is LaTeX between \( and \). src/lib/math.ts has the same rules.
+  var SIGNS = { times: '\u00d7', div: '\u00f7', cdot: '\u00b7', pm: '\u00b1', le: '\u2264', ge: '\u2265', ne: '\u2260', approx: '\u2248', pi: '\u03c0', theta: '\u03b8', infty: '\u221e', circ: '\u00b0', sum: '\u2211', 'int': '\u222b', ldots: '\u2026', sin: 'sin', cos: 'cos', tan: 'tan', log: 'log', ln: 'ln', '%': '%', '!': '', ',': ' ', ';': ' ' };
+  /** Puts the math that starts at `from` into `to`, and returns where it ended. */
+  function math(to, s, from, one) {
+    var i = from;
+    function group(tag, cls, into) {
+      var e = document.createElement(tag);
+      if (cls) e.className = cls;
+      while (s.charAt(i) === ' ') i++;
+      i = s.charAt(i) === '{' ? math(e, s, i + 1, false) : math(e, s, i, true);
+      into.appendChild(e);
+      return e;
+    }
+    function word(text) { to.appendChild(document.createTextNode(text)); }
+    while (i < s.length) {
+      var c = s.charAt(i++);
+      if (c === '}') break;
+      if (c === '{') i = math(to, s, i, false);
+      else if (c === '^') group('sup', '', to);
+      else if (c === '_') group('sub', '', to);
+      else if (c === '\\') {
+        var found = /^[A-Za-z]+|^./.exec(s.slice(i)), name = found ? found[0] : '';
+        i += name.length;
+        if (name === 'frac') { var f = document.createElement('span'); f.className = 'frac'; group('span', '', f); group('span', '', f); to.appendChild(f); }
+        else if (name === 'sqrt') { var r = document.createElement('span'); r.className = 'root'; r.appendChild(document.createTextNode('\u221a')); group('span', '', r); to.appendChild(r); }
+        else word(SIGNS.hasOwnProperty(name) ? SIGNS[name] : name);
+      } else if (/[A-Za-z]/.test(c)) { var v = document.createElement('i'); v.appendChild(document.createTextNode(c)); to.appendChild(v); }
+      else word(c === '-' ? '\u2212' : c);
+      if (one) break;
+    }
+    return i;
+  }
+  function write(e, text) {
+    var parts = text.split(/\\\(([\s\S]*?)\\\)/g);
+    for (var i = 0; i < parts.length; i++) {
+      if (i % 2) { var m = document.createElement('span'); m.className = 'math'; math(m, parts[i], 0, false); e.appendChild(m); }
+      else if (parts[i]) e.appendChild(document.createTextNode(parts[i]));
+    }
+  }
   function el(tag, cls, text) {
     var e = document.createElement(tag);
     if (cls) e.className = cls;
-    if (text !== undefined && text !== null) e.appendChild(document.createTextNode(String(text)));
+    if (text !== undefined && text !== null) write(e, String(text));
     return e;
   }
   function add(parent) { for (var i = 1; i < arguments.length; i++) if (arguments[i]) parent.appendChild(arguments[i]); return parent; }
@@ -74,6 +113,9 @@
     var x = new XMLHttpRequest();
     x.open(method, path, true);
     if (type) x.responseType = type;
+    // A request that never comes back would otherwise stop the TV from ever asking again.
+    x.timeout = 15000;
+    x.ontimeout = function () { done('No answer from the server.'); };
     if (body) { x.setRequestHeader('apikey', KEY); x.setRequestHeader('Content-Type', 'application/json'); }
     x.onload = function () { if (x.status >= 200 && x.status < 300) done(null, x.response); else done('The server said ' + x.status + '.'); };
     x.onerror = function () { done('No connection to the server.'); };
@@ -172,6 +214,8 @@
       if (err || seat !== asked) return;
       if (channel === null) { var old = seat.code; forget(); stopSound(); joinScreen('That game is over, or this TV was removed from it.', old); return; }
       seat.channel = channel; save();
+      // The game master's clock may have stepped back, or be another phone's, and its views still count.
+      newest = 0;
       if (line) line.close();
       line = connect(channel);
     });
@@ -280,7 +324,7 @@
       });
     }
     input.onkeydown = function (e) { if (e.keyCode === 13) go(); };
-    show(head('TV screen', true), add(el('div', 'main'), el('p', 'big', 'Type the game’s code'), input, add(el('div'), button('Show the game', 'go', go), button('Check this TV', '', checkScreen)), msg));
+    show(head('TV screen', true), add(el('div', 'main'), el('p', 'big', 'Type the game’s code'), el('p', 'muted', 'The game master’s phone shows it after they open a game.'), input, add(el('div'), button('Show the game', 'go', go), button('Check this TV', '', checkScreen)), msg));
     input.focus();
   }
   function begin(s) {
@@ -556,7 +600,7 @@
     if (!before) before = was;
     var quiet = v.quiet || ((playing || (v.question && v.question.tune)) && !v.up);
     v.players.forEach(function (p, i) {
-      var pressed = v.phase === 'ask' && !v.question.unit && (v.buzzers[p.id] === 'buzzed' || v.buzzers[p.id] === 'first'), done = before === was || before.buzzed[p.id] === v.turn;
+      var pressed = (v.phase === 'lobby' || (v.phase === 'ask' && !v.question.unit)) && (v.buzzers[p.id] === 'buzzed' || v.buzzers[p.id] === 'first'), done = before === was || before.buzzed[p.id] === v.turn;
       if (pressed && !done && !quiet) sfx('buzz', i % COLORS);
       // One that waits for a question's tune to stop is made then.
       if (done ? pressed || before.buzzed[p.id] : pressed && !quiet) buzzed[p.id] = v.turn;
@@ -584,7 +628,7 @@
       drawn = state;
       var main = el('div', 'main ' + v.phase);
       if (v.phase === 'lobby') {
-        add(main, el('p', 'big', 'On your phone, go to ' + location.host), el('p', 'big', 'and tap Join a game'), el('p', 'huge', seat.code), el('p', 'muted', v.players.length ? 'In so far:' : 'Nobody is in yet.'));
+        add(main, el('p', 'big', 'On your phone, go to ' + location.host), el('p', 'big', 'and tap Join a game'), el('p', 'huge', seat.code), el('p', 'muted', v.players.length ? 'In so far. Try your buzzer:' : 'Nobody is in yet.'));
       } else if (ending()) {
         outcome(main);
       } else if (v.phase === 'pick') {
@@ -690,6 +734,10 @@
     list.forEach(function (x, i) { setTimeout(function () { var r = document.querySelector('.head .muted'); if (!r || !document.querySelector('.checks')) return; if (x[0]) r.textContent = x[0]; sfx(x[1], x[2]); }, i * 1200); });
   }
 
+  // A TV that has slept or lost its network asks again at once.
+  function wake() { if (seat && !document.hidden) { heardAt = now(); check(); } }
+  window.addEventListener('online', wake);
+  document.addEventListener('visibilitychange', wake);
   // Any press on the remote will do for the sound, wherever it lands.
   document.addEventListener('keydown', unlock);
   document.addEventListener('click', unlock);

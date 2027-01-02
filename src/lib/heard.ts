@@ -1,5 +1,6 @@
 import type { Question } from './game';
-import { checkAnswer, editDistance, normalize, typosAllowed } from './match';
+import { checkAnswer, editDistance, isMath, mathKey, normalize, typosAllowed } from './match';
+import { plainMath } from './math';
 
 /** What the host is told about an answer somebody said out loud. Only advice, and never the answer itself. */
 export type Heard = 'right' | 'close' | 'wrong';
@@ -51,7 +52,7 @@ function numbers(text: string): string {
   for (let i = 0; i + 1 < out.length; i++) if (/^(1[0-9]|20)$/.test(out[i]) && /^[1-9]\d$/.test(out[i + 1])) out.splice(i, 2, out[i] + out[i + 1]);
   return out.join(' ');
 }
-const plain = (s: string) => numbers(normalize(s));
+const plain = (s: string) => numbers(normalize(plainMath(s)));
 
 /**
  * Checks what the host typed. A studying reader types the whole answer, but people say part of it ("Crosby")
@@ -62,6 +63,10 @@ export function hear(typed: string, q: Pick<Question, 'text' | 'answer' | 'also'
   const verdict = checkAnswer(typed, q.answer, q.also, q.text).kind;
   if (verdict === 'correct') return 'right';
   const answers = [q.answer, ...q.also].filter((a) => a.trim());
+  if (isMath(answers)) {
+    const meant = mathKey(typed.toLowerCase().split(/\s+/).filter((w) => !AROUND.has(w) && w !== 'the').join(' '));
+    return meant && answers.some((a) => mathKey(a) === meant) ? 'right' : 'wrong';
+  }
   const heard = plain(typed);
   const said = heard.split(' ').filter(Boolean);
   if (!said.length) return 'wrong';

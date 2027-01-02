@@ -1,4 +1,5 @@
 import GROUPS from './aliases';
+import { plainMath } from './math';
 
 /** What the app decided about a typed answer. */
 export type Verdict =
@@ -46,6 +47,41 @@ export function normalize(text: string): string {
     .map((w) => NUMBER_WORDS[w] ?? ROMAN[w] ?? TOKENS[w] ?? w)
     .join(' ');
 }
+
+const ONES = 'one two three four five six seven eight nine'.split(' ');
+const SPOKEN = new RegExp(`\\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)[ -](${ONES.join('|')})\\b`, 'g');
+
+/**
+ * One spelling for a math answer and for what somebody types or says it as, so that "sqrt(x)", "square root of x"
+ * and "√x" are the same and no sign is ever thrown away, as normalize would.
+ */
+export function mathKey(text: string): string {
+  return plainMath(text).toLowerCase()
+    .replace(/(\d),(?=\d{3})/g, '$1')
+    .replace(SPOKEN, (_, ten: string, one: string) => String(Number(NUMBER_WORDS[ten]) + ONES.indexOf(one) + 1))
+    .replace(/\b[a-z]+\b/g, (w) => (Object.prototype.hasOwnProperty.call(NUMBER_WORDS, w) ? NUMBER_WORDS[w] : w))
+    .replace(/²/g, '^2').replace(/³/g, '^3')
+    .replace(/\b(square root|sqrt|root)( of)?\b/g, '√')
+    .replace(/\bsquared\b/g, '^2').replace(/\bcubed\b/g, '^3').replace(/\bto the power( of)?\b/g, '^')
+    .replace(/\bpi\b/g, 'π')
+    .replace(/\bcosine\b/g, 'cos').replace(/\bsine\b/g, 'sin').replace(/\b(sin|cos|tan|log) of\b/g, '$1')
+    .replace(/\b(divided by|over)\b|÷/g, '/')
+    .replace(/\bplus\b/g, '+').replace(/\b(minus|negative)\b|−/g, '-')
+    .replace(/\b(times|multiplied by)\b|[×·]/g, '*')
+    .replace(/\bequals?( to)?\b/g, '=')
+    .replace(/\bdegrees?\b|°/g, '')
+    .replace(/[^a-z0-9π√+\-*/^=().%!]+/g, ' ')
+    .replace(/\.(?!\d)/g, '')
+    .replace(/√ +/g, '√').replace(/ *\^ */g, '^')
+    .replace(/\((√?[a-z0-9.π]+)\)/g, '$1')
+    .replace(/([0-9π]) *\* *(?=[a-z(π√])/g, '$1')
+    .trim()
+    // Spaces say nothing, except between two numbers.
+    .replace(/ (?=\D)/g, '').replace(/(\D) /g, '$1');
+}
+
+/** Whether an answer holds math, which is then matched sign for sign. */
+export const isMath = (answers: string[]) => answers.some((a) => a.includes('\\('));
 
 /** Letters joined by no-break spaces are a word scramble, as in "Unscramble this animal: E G I R T". public/tv.js has the same test. */
 export const SCRAMBLE = /^(.*:) ([A-Z](?:\u00a0[A-Z])+)$/;
@@ -105,17 +141,23 @@ export function typosAllowed(answer: string): number {
  * - wrong: anything else
  */
 export function checkAnswer(typed: string, answer: string, alternatives: string[] = [], question = ''): Verdict {
+  const originals = [answer, ...alternatives].filter((s) => s.trim());
+  // Math has no typos or shorthands: a sign or a letter out of place is another answer.
+  if (isMath(originals)) {
+    const key = mathKey(typed);
+    const i = key ? originals.findIndex((c) => mathKey(c) === key) : -1;
+    return i === -1 ? { kind: 'wrong' } : { kind: 'correct', via: i === 0 ? 'exact' : 'alternative', matched: originals[i] };
+  }
   const t = normalize(typed);
   if (!t) return { kind: 'wrong' };
-  const originals = [answer, ...alternatives].filter((s) => s.trim());
-  const accepted = originals.map(normalize);
+  const accepted = originals.map((s) => normalize(plainMath(s)));
 
   const exact = accepted.findIndex((c) => same(c, t));
   if (exact !== -1) return { kind: 'correct', via: exact === 0 ? 'exact' : 'alternative', matched: originals[exact] };
 
   // A built-in shorthand counts unless the question already contains it, as in
   // "What does NASA stand for?", where typing "NASA" should not be accepted.
-  const q = ` ${normalize(question)} `;
+  const q = ` ${normalize(plainMath(question))} `;
   const givenAway = q.includes(` ${t} `);
   if (!givenAway) {
     for (let i = 0; i < accepted.length; i++) {

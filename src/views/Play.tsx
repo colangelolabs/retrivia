@@ -3,11 +3,13 @@ import type { AppData } from '../App';
 import { QuestionText, SubjectChips, snapCardToTop } from '../components/Question';
 import { resolveImage } from '../lib/images';
 import { checkAnswer } from '../lib/match';
+import { plainMath } from '../lib/math';
 import { compareAttempts, previousAttempt, rootOf } from '../lib/playStats';
 import { store } from '../lib/store';
 import { DIFFICULTIES, SUBJECTS, subjectName } from '../lib/subjects';
 import type { BankCount, Card, RoundSummary } from '../lib/types';
 import GameDoor from './GameDoor';
+import { MathText } from '../components/MathText';
 
 type Result = 'right' | 'wrong';
 /** What happened on one question: the verdict and what the player answered ('' when they passed). */
@@ -285,9 +287,9 @@ export default function Play({ data }: { data: AppData }) {
               return (
                 <div className="item" key={c.id}>
                   {src && <img className="thumb" src={src} alt="Picture for this question" />}
-                  <p className="q">{c.question}</p>
+                  <p className="q"><MathText text={c.question} /></p>
                   <p className="a">{timedOut ? <>Out of time{given && <>, with <s>{given}</s> typed</>}</> : given ? <>You answered <s>{given}</s></> : 'You passed'}</p>
-                  <p className="a correct">Answer: {c.answer}</p>
+                  <p className="a correct">Answer: <MathText text={c.answer} /></p>
                   <div className="meta">{saveButton(c)}</div>
                 </div>
               );
@@ -315,7 +317,7 @@ export default function Play({ data }: { data: AppData }) {
       {phase.step === 'ask' && (
         <>
           {firstTry !== null && <p className="typed"><b>Not quite, try once more.</b> You answered <s>{firstTry}</s>.</p>}
-          {hinted && <p className="hintline" aria-label="Hint: the first letter of each word">{hintFor(card.answer)}</p>}
+          {hinted && <p className="hintline" aria-label="Hint: the first letter of each word">{hintFor(plainMath(card.answer))}</p>}
           <form className="answerform" onSubmit={submit} autoComplete="off">
             <input type="text" aria-label="Your answer" placeholder="Type your answer" value={typed} autoFocus autoCapitalize="off" autoCorrect="off" spellCheck={false} onFocus={snapCardToTop} onChange={(e) => setTyped(e.target.value)} />
             <div className="row">
@@ -327,7 +329,7 @@ export default function Play({ data }: { data: AppData }) {
           </form>
           {showChoices && (
             <div className="choices">
-              {choices.map((c) => <button key={c} className="btn quiet" type="button" onClick={() => settle(c === card.answer ? 'right' : 'wrong', c)}>{c}</button>)}
+              {choices.map((c) => <button key={c} className="btn quiet" type="button" onClick={() => settle(c === card.answer ? 'right' : 'wrong', c)}><MathText text={c} /></button>)}
             </div>
           )}
         </>
@@ -349,8 +351,8 @@ export default function Play({ data }: { data: AppData }) {
           <p className={`verdict ${phase.result === 'right' ? 'ok' : 'no'}`}>{phase.result === 'right' ? 'Correct' : phase.timedOut ? 'Out of time' : phase.typed ? 'Not quite' : 'Here is the answer'}</p>
           {phase.result === 'wrong' && phase.typed && <p className="typed">{phase.timedOut ? 'You had typed' : 'You answered'} <s>{phase.typed}</s>.</p>}
           <div className="answer">
-            <p className="a">{card.answer}</p>
-            {card.note && <p className="hook">{card.note}</p>}
+            <p className="a"><MathText text={card.answer} /></p>
+            {card.note && <p className="hook"><MathText text={card.note} /></p>}
           </div>
           <div className="row">
             <button className="btn primary" type="button" autoFocus onClick={next}>{index + 1 < round.length ? 'Next question' : 'See score'}</button>
