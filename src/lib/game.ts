@@ -42,9 +42,9 @@ export type Mark = 'right' | 'half' | 'wrong';
 /** The two things a tune can be worth half for. */
 export type Part = 'song' | 'artist';
 /** What a player's buzzer is doing. `beaten` pressed after someone else, `sat` sits this question out, `idle` has nothing to press for. */
-export type BuzzerState = 'ready' | 'buzzed' | 'first' | 'beaten' | Mark | 'sat' | 'away' | 'idle';
+export type BuzzerState = 'ready' | 'buzzed' | 'first' | 'beaten' | Mark | 'sat' | 'judge' | 'away' | 'idle';
 /** public/tv.js has the same words. */
-export const BUZZER_WORDS: Record<BuzzerState, string> = { ready: 'Ready', buzzed: 'Buzzed', first: 'Buzzed first', beaten: 'Too late', right: 'Right', half: 'Half right', wrong: 'Missed', sat: 'Sitting out', away: 'Offline', idle: '' };
+export const BUZZER_WORDS: Record<BuzzerState, string> = { ready: 'Ready', buzzed: 'Buzzed', first: 'Buzzed first', beaten: 'Too late', right: 'Right', half: 'Half right', wrong: 'Missed', sat: 'Sitting out', judge: 'Judge', away: 'Offline', idle: '' };
 /** The same for a closest guess, where they differ. public/tv.js has these too. */
 const GUESS_WORDS: Partial<Record<BuzzerState, string>> = { ready: 'Guessing', buzzed: 'Guess is in', right: 'Closest', wrong: '' };
 export type Phase = 'lobby' | 'pick' | 'ask' | 'judge' | 'over';
@@ -82,6 +82,10 @@ interface Shared {
   late: string[];
   /** Who sits this question out, such as a game master who has looked at the answer. */
   out: string[];
+  /** Whether players take turns as judge, so that nobody has to be game master all night. */
+  judging: boolean;
+  /** Who rules on the question that is up. Their phone has the answer, and they sit it out. Null when the host rules. */
+  judge: string | null;
   /** Everyone who pressed for this turn too, but not first. */
   beaten: string[];
   /** How many times the sound has been asked for. */
@@ -96,6 +100,10 @@ export interface Ruling { id: string; marks: Record<string, Mark>; found: Part |
 export interface Game extends Shared {
   /** The ruling that can still be taken back: the last one on the question that is up or just ended. */
   ruled: Ruling | null;
+  /** The question, by its number, that each player last judged. */
+  judgedAt: Record<string, number>;
+  /** Players who are never asked to judge. */
+  noJudge: string[];
   /** Who chose the question that is up. */
   chooser: string | null;
   /** Questions still on the board. */
@@ -124,6 +132,8 @@ export interface View extends Shared {
   guessed: Record<string, number>;
   /** Everyone's guess, the closest first. Null until the answer is shown. */
   results: Result[] | null;
+  /** Whether the last ruling can be taken back now. */
+  undo: boolean;
 }
 
 /** What the game is called on screen. */
@@ -161,9 +171,9 @@ export const wordFor = (v: View, id: string) => (v.question?.unit && v.phase !==
 export const cleanName = (name: string) => name.replace(/\s+/g, ' ').trim().slice(0, 16).trim();
 
 /** Another round goes on from the last one's `turn`, so that a phone never takes a new question for one it pressed for. */
-export function newGame(title: string, questions: Question[], rules: Pick<Game, 'losePoints' | 'answerMs'>, players: Player[] = [], turn = 0): Game {
+export function newGame(title: string, questions: Question[], rules: Pick<Game, 'losePoints' | 'answerMs'> & Partial<Pick<Game, 'judging' | 'noJudge'>>, players: Player[] = [], turn = 0): Game {
   return {
-    title, ...rules, phase: 'lobby', players: players.map((p) => ({ ...p, score: 0 })), picker: null, chooser: null,
+    title, judging: false, noJudge: [], ...rules, judge: null, judgedAt: {}, phase: 'lobby', players: players.map((p) => ({ ...p, score: 0 })), picker: null, chooser: null,
     board: questions, rows: [...new Set(questions.map((q) => q.row))], asked: 0, question: null,
     turn, showAt: 0, openAt: 0, boardAt: 0, up: null, dueAt: null, marks: {}, found: null, late: [], out: [], ruled: null, beaten: [], plays: 0, quiet: false, taps: [], settleAt: null, guesses: {},
   };
@@ -201,6 +211,7 @@ export function remove(g: Game, id: string, now: number): Game {
   }
   return goOn({
     ...base, marks, guesses, taps, ruled, late: others(base.late), out: others(base.out), beaten: others(base.beaten), settleAt: taps.length ? base.settleAt : null, players: g.players.filter((p) => p.id !== id),
+    judge: base.judge === id ? null : base.judge, noJudge: others(base.noJudge),
     picker: base.picker !== id ? base.picker : next === id ? null : next,
   }, now);
 }
@@ -210,14 +221,31 @@ export function start(g: Game, random: () => number = Math.random): Game {
   return { ...g, phase: 'pick', taps: [], picker: g.players[Math.floor(random() * g.players.length)].id };
 }
 
-/** Puts the next question of that row and level up. Refused when the cell is empty, or when it is not the turn of `by` to choose. */
-export function pick(g: Game, by: string | null, row: string, level: number, now: number): Game {
+/**
+ * Who judges the next question when players take turns: of those who can, whoever has waited longest. The one
+ * choosing is only asked when there is no other. Nobody is, when fewer than two are playing.
+ */
+function nextJudge(g: Game, away: string[]): string | null {
+  if (!g.judging || g.players.length < 2) return null;
+  const can = g.players.filter((p) => !g.noJudge.includes(p.id) && !away.includes(p.id));
+  const others = can.filter((p) => p.id !== g.picker);
+  const since = (id: string) => g.judgedAt[id] ?? 0;
+  return (others.length ? others : can).reduce<string | null>((best, p) => (best === null || since(p.id) < since(best) ? p.id : best), null);
+}
+
+/**
+ * Puts the next question of that row and level up. Refused when the cell is empty, or when it is not the turn of
+ * `by` to choose. `away` are the players not connected, who are not asked to judge.
+ */
+export function pick(g: Game, by: string | null, row: string, level: number, now: number, away: string[] = []): Game {
   const question = g.phase === 'pick' && by !== null && by === g.picker ? g.board.find((q) => q.row === row && q.level === level) : undefined;
   if (!question) return g;
   const showAt = now + (question.picture || question.sound ? MEDIA_LEAD_MS : LEAD_MS);
+  // A closest guess scores itself.
+  const judge = question.closest ? null : nextJudge(g, away);
   return {
-    ...g, phase: 'ask', question, board: g.board.filter((q) => q !== question), asked: g.asked + 1, chooser: g.picker,
-    turn: g.turn + 1, showAt, openAt: showAt, boardAt: 0, up: null, dueAt: null, marks: {}, found: null, late: [], out: [], ruled: null, beaten: [], plays: 0, taps: [], settleAt: null, guesses: {},
+    ...g, judge, judgedAt: judge ? { ...g.judgedAt, [judge]: g.asked + 1 } : g.judgedAt, phase: 'ask', question, board: g.board.filter((q) => q !== question), asked: g.asked + 1, chooser: g.picker,
+    turn: g.turn + 1, showAt, openAt: showAt, boardAt: 0, up: null, dueAt: null, marks: {}, found: null, late: [], out: judge ? [judge] : [], ruled: null, beaten: [], plays: 0, taps: [], settleAt: null, guesses: {},
   };
 }
 
@@ -365,10 +393,15 @@ export function sitOut(g: Game, id: string, now: number): Game {
   return goOn({ ...g, out: [...g.out, id], taps, beaten: g.beaten.filter((p) => p !== id), settleAt: taps.length ? g.settleAt : null }, now);
 }
 
+/** The host rules on this question after all, such as when the judge's phone has gone. Whoever was judging has seen the answer and stays out. */
+export const takeOver = (g: Game): Game => (g.judge ? { ...g, judge: null } : g);
+/** Leaves a player out of judging, or lets them again. The question that is up stays as it is. */
+export const mayJudge = (g: Game, id: string, may: boolean): Game => ({ ...g, noJudge: may ? g.noJudge.filter((p) => p !== id) : [...g.noJudge.filter((p) => p !== id), id] });
+
 /** Takes a question that cannot be played off the board, as if it had never been chosen. Whoever chose it chooses again. */
 export function drop(g: Game): Game {
   if (g.phase !== 'ask' || g.up || g.found) return g;
-  return { ...g, phase: 'pick', question: null, asked: g.asked - 1, picker: g.players.some((p) => p.id === g.chooser) ? g.chooser : playerAfter(g, g.chooser), players: g.players.map((p) => ({ ...p, score: p.score - worth(g, p.id, g.marks[p.id]) })), marks: {}, late: [], out: [], ruled: null, beaten: [], taps: [], settleAt: null, guesses: {}, boardAt: 0 };
+  return { ...g, phase: 'pick', question: null, asked: g.asked - 1, picker: g.players.some((p) => p.id === g.chooser) ? g.chooser : playerAfter(g, g.chooser), players: g.players.map((p) => ({ ...p, score: p.score - worth(g, p.id, g.marks[p.id]) })), marks: {}, late: [], out: [], ruled: null, beaten: [], taps: [], settleAt: null, guesses: {}, boardAt: 0, judge: null };
 }
 
 export const playSound = (g: Game): Game => (g.question?.sound ? { ...g, plays: g.plays + 1 } : g);
@@ -381,6 +414,7 @@ export const playOn = (g: Game): Game => ({ ...g, phase: 'pick' });
 
 function buzzerOf(g: Game, id: string, away: boolean): BuzzerState {
   if (g.phase === 'over') return 'idle';
+  if (g.judge === id) return away ? 'away' : 'judge';
   if (g.up === id) return 'first';
   if (g.marks[id]) return g.marks[id];
   if (g.out.includes(id)) return 'sat';
@@ -393,7 +427,7 @@ function buzzerOf(g: Game, id: string, away: boolean): BuzzerState {
 
 /** What everyone else may see now. The answer is in it only once it has been shown. `away` are the players not connected. */
 export function viewOf(g: Game, away: string[] = []): View {
-  const { chooser: _, board, rows, question: q, taps, settleAt: __, guesses, ruled: ___, ...shared } = g;
+  const { chooser: _, board, rows, question: q, taps, settleAt: __, guesses, ruled, judgedAt: ___, noJudge: ____, ...shared } = g;
   return {
     ...shared,
     board: rows.map((row) => ({ row, left: [1, 2, 3].map((l) => board.filter((x) => x.row === row && x.level === l).length) })),
@@ -404,5 +438,6 @@ export function viewOf(g: Game, away: string[] = []): View {
     answer: q && g.phase !== 'ask' ? { answer: q.answer, also: q.also, note: q.note, credit: q.credit } : null,
     guessed: Object.fromEntries(Object.entries(guesses).map(([id, { n }]) => [id, n])),
     results: q?.closest && g.phase !== 'ask' ? resultsOf(g) : null,
+    undo: !!ruled && !g.up && (g.phase === 'ask' || g.phase === 'pick'),
   };
 }

@@ -178,7 +178,7 @@ in a phone browser that asks for computer versions of sites. When the host ends 
 every phone say so and offer the next one.
 
 - **The host's device runs the game.** It holds the questions and answers, and sends the others only
-  what they may see: the answer goes out when the host shows it. The game is kept in the host's
+  what they may see: the answer goes out when it is shown, or to the judge alone. The game is kept in the host's
   browser, so a reload carries on where it was.
 - **The logo leads home** from every screen. During a game it asks first and ends nothing: a player keeps
   their place, and without the host the game waits. The front page then starts with **Back to your game**,
@@ -198,6 +198,11 @@ every phone say so and offer the next one.
   A song that does not play can be skipped, which costs nobody anything.
 - **When the time to answer runs out** the screens say so and nothing else happens: only the host
   decides whether an answer was right.
+- **Taking turns as judge** (chosen at setup as "Take turns"; "One all game" is the default) means nobody has to rule all night. For each
+  question but a closest guess, one player is picked, whoever has waited longest and preferably not the
+  one choosing. Their phone alone is shown the answer, with buttons to mark whoever buzzed, and they sit
+  that question out. The answer travels locked to a key that phone made (`src/lib/seal.ts`). The host can
+  rule instead, and can leave a player out of judging from the Players menu.
 - **Checking an answer.** The host can type what the player said, and the phone says right, close or no
   match without showing the answer, because the host may be playing. A right answer
   counts at once, and the mark can be changed from the menu; for the rest the host decides

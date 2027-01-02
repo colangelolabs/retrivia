@@ -3,15 +3,20 @@
 //
 // Every message is sent to everyone and may be lost, so each side repeats itself: the host sends the
 // whole view on every change and every few seconds, and a phone repeats a tap until the view shows it.
-import { deadline, guess, join, newGame, pick, remove, tap, tick, viewOf, type Game, type View } from './game';
+import { deadline, guess, join, newGame, pick, remove, reveal, rule, split, tap, tick, undo, viewOf, type Game, type Mark, type Part, type View } from './game';
+import { makeKeys, seal, unseal, type Keys, type Sealed } from './seal';
 
 /** A connection to everyone in the game. Nothing is delivered while it is down. `onUp` is never called before open returns. */
 export interface Link { send(message: GuestMessage | HostMessage): void; close(): void }
 export type OpenLink = (channel: string, onMessage: (message: unknown) => void, onUp: (up: boolean) => void) => Link;
 
 export type GuestMessage =
-  | { t: 'hi'; id: string; name: string }
-  | { t: 'ping'; id: string; c: number; tv?: boolean }
+  | { t: 'hi'; id: string; name: string; key?: string }
+  | { t: 'ping'; id: string; c: number; tv?: boolean; key?: string }
+  /** From the judge's phone: a ruling on whoever is `up`, showing everyone the answer, or taking a ruling back. */
+  | { t: 'rule'; id: string; turn: number; up: string; mark: Mark; part?: Part }
+  | { t: 'reveal'; id: string; turn: number }
+  | { t: 'undo'; id: string; turn: number }
   | { t: 'tap'; id: string; turn: number; at: number }
   | { t: 'pick'; id: string; row: string; level: number }
   | { t: 'guess'; id: string; turn: number; value: number; n: number }
@@ -20,6 +25,8 @@ export type GuestMessage =
 export type HostMessage =
   /** `n` only grows, so a view that arrives out of order is dropped. */
   | { t: 'view'; n: number; view: View }
+  /** The answer, for the judge's phone alone. */
+  | { t: 'brief'; id: string; sealed: Sealed }
   | { t: 'pong'; id: string; c: number; h: number }
   /** The game moved to a new channel, or ended: ask the server for a seat again. */
   | { t: 'moved' }
@@ -46,8 +53,14 @@ const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinit
 export function readGuestMessage(m: unknown): GuestMessage | null {
   const r = (m ?? {}) as Raw;
   if (!str(r.id)) return null;
-  if (r.t === 'hi') return str(r.name) ? { t: 'hi', id: r.id, name: r.name } : null;
-  if (r.t === 'ping') return num(r.c) ? { t: 'ping', id: r.id, c: r.c, tv: r.tv === true } : null;
+  const key = str(r.key, 120) ? r.key : undefined;
+  if (r.t === 'hi') return str(r.name) ? { t: 'hi', id: r.id, name: r.name, key } : null;
+  if (r.t === 'ping') return num(r.c) ? { t: 'ping', id: r.id, c: r.c, tv: r.tv === true, key } : null;
+  if (r.t === 'rule') {
+    if (!num(r.turn) || !str(r.up) || (r.mark !== 'right' && r.mark !== 'half' && r.mark !== 'wrong')) return null;
+    return { t: 'rule', id: r.id, turn: r.turn, up: r.up, mark: r.mark, part: r.part === 'song' || r.part === 'artist' ? r.part : undefined };
+  }
+  if (r.t === 'reveal' || r.t === 'undo') return num(r.turn) ? { t: r.t, id: r.id, turn: r.turn } : null;
   if (r.t === 'tap') return num(r.turn) && num(r.at) ? { t: 'tap', id: r.id, turn: r.turn, at: r.at } : null;
   if (r.t === 'guess') return num(r.turn) && num(r.value) && num(r.n) ? { t: 'guess', id: r.id, turn: r.turn, value: r.value, n: r.n } : null;
   if (r.t === 'away') return { t: 'away', id: r.id };
@@ -78,6 +91,8 @@ export function hostRoom(open: OpenLink, channel: string, first: Game, own: stri
   let repeat: typeof timer;
   const seen = new Map(first.players.map((p) => [p.id, now()]));
   const tvs = new Map<string, number>();
+  /** Each phone's public key, to send the judge the answer with. */
+  const keys = new Map<string, string>();
   let ended = false;
   let link = connect(channel);
 
@@ -89,10 +104,19 @@ export function hostRoom(open: OpenLink, channel: string, first: Game, own: stri
   const recent = (m: Map<string, number>, id: string) => now() - (m.get(id) ?? 0) < AWAY_MS;
   /** The host's own player is never heard from here. */
   const isAway = (id: string) => id !== own && !recent(seen, id);
+  const away = () => game.players.map((p) => p.id).filter(isAway);
+  /** Every message reaches everyone, so the answer is locked to the judge's phone. */
+  function brief() {
+    const { judge, question: q, asked, phase } = game;
+    const key = judge ? keys.get(judge) : undefined;
+    if (!judge || judge === own || !q || !key || phase !== 'ask') return;
+    const to = link;
+    seal(key, { asked, answer: q.answer, also: q.also, artist: q.artist }).then((sealed) => { if (!ended && to === link) to.send({ t: 'brief', id: judge, sealed }); }).catch(() => { /* the host can rule instead */ });
+  }
   function publish() {
     if (ended) return;
-    const view = viewOf(game, game.players.map((p) => p.id).filter(isAway));
-    if (up) link.send({ t: 'view', n: now(), view });
+    const view = viewOf(game, away());
+    if (up) { link.send({ t: 'view', n: now(), view }); brief(); }
     onChange({ game, view, up, tvs: [...tvs.keys()].filter((id) => recent(tvs, id)).length });
   }
   /** Wakes when the game next changes by itself. */
@@ -118,18 +142,30 @@ export function hostRoom(open: OpenLink, channel: string, first: Game, own: stri
     if (!m) return;
     if (m.t === 'away') { seen.set(m.id, 0); publish(); return; }
     const back = isAway(m.id);
+    const newKey = (m.t === 'ping' || m.t === 'hi') && !!m.key && keys.get(m.id) !== m.key;
+    if ((m.t === 'ping' || m.t === 'hi') && m.key) keys.set(m.id, m.key);
     if (m.t === 'ping') {
       link.send({ t: 'pong', id: m.id, c: m.c, h: now() });
       (m.tv ? tvs : seen).set(m.id, now());
-      if (back) publish();
+      if (back || (newKey && m.id === game.judge)) publish();
       return;
     }
     seen.set(m.id, now());
-    if (back) publish();
+    if (back || (newKey && m.id === game.judge)) publish();
     if (m.t === 'hi') act((g) => join(g, m.id, m.name));
     if (m.t === 'tap') act((g, t) => tap(g, m.id, m.turn, m.at, t));
     if (m.t === 'guess') act((g, t) => guess(g, m.id, m.turn, m.value, m.n, t));
-    if (m.t === 'pick') act((g, t) => pick(g, m.id, m.row, m.level, t));
+    if (m.t === 'pick') act((g, t) => pick(g, m.id, m.row, m.level, t, away()));
+    if (m.t === 'rule' || m.t === 'reveal' || m.t === 'undo') {
+      act((g, t) => {
+        // Only the judge, and only about what is on the screens now, so that a repeat changes nothing.
+        if (m.id !== g.judge || m.turn !== g.turn) return g;
+        if (m.t === 'reveal') return reveal(g, t);
+        if (m.t === 'undo') return undo(g);
+        if (g.up !== m.up) return g;
+        return m.part ? split(g, m.part, t, away()) : rule(g, m.mark, t, away());
+      });
+    }
   }
 
   function wake() {
@@ -170,7 +206,11 @@ export function hostRoom(open: OpenLink, channel: string, first: Game, own: stri
   };
 }
 
+/** What the judge's phone is told: the answer to question number `asked`. */
+export interface Brief { asked: number; answer: string; also: string[]; artist?: string }
 export interface GuestState {
+  /** Set while this phone is the judge. */
+  brief: Brief | null;
   view: View | null;
   /** False when nothing has been heard from the host for a while. */
   live: boolean;
@@ -189,6 +229,10 @@ export interface GuestRoom {
   tap(at: number): void;
   guess(value: number): void;
   pick(row: string, level: number): void;
+  /** For the judge: a ruling on whoever is up, showing everyone the answer, and taking a ruling back. */
+  rule(mark: Mark, part?: Part): void;
+  reveal(): void;
+  undo(): void;
   /** Checks the connection at once, for a phone that has just been woken. */
   wake(): void;
   /** Tells the host that this phone is off the game for now. */
@@ -198,7 +242,7 @@ export interface GuestRoom {
 
 /** `reseat` asks the server which channel this device's seat is good for: null means it has none any more. */
 export function guestRoom(open: OpenLink, channel: string, me: { id: string; name: string }, reseat: () => Promise<string | null>, onChange: (s: GuestState | null) => void, now: () => number = Date.now): GuestRoom {
-  let state: GuestState = { view: null, live: false, ended: false, tapped: 0, lost: 0, guess: null, offset: 0 };
+  let state: GuestState = { brief: null, view: null, live: false, ended: false, tapped: 0, lost: 0, guess: null, offset: 0 };
   let up = false;
   let heardAt = now();
   let newest = 0;
@@ -209,6 +253,9 @@ export function guestRoom(open: OpenLink, channel: string, me: { id: string; nam
   let atLeast = -Infinity;
   let checking = false;
   let closed = false;
+  /** The judge's last word, repeated until the screens change. */
+  let said: { message: GuestMessage; turn: number; up: string | null; phase: string } | null = null;
+  let keys: Keys | null = null;
   let link = connect(channel);
 
   function set(change: Partial<GuestState>) { state = { ...state, ...change }; if (!closed) onChange(state); }
@@ -216,8 +263,10 @@ export function guestRoom(open: OpenLink, channel: string, me: { id: string; nam
     up = false;
     return open(to, receive, (isUp) => { up = isUp; if (isUp) { hello(); sync(); } });
   }
-  function hello() { if (up) link.send({ t: 'hi', id: me.id, name: me.name }); }
-  function ping() { if (up) link.send({ t: 'ping', id: me.id, c: now() }); }
+  function hello() { if (up) link.send({ t: 'hi', id: me.id, name: me.name, key: keys?.pub }); }
+  function ping() { if (up) link.send({ t: 'ping', id: me.id, c: now(), key: keys?.pub }); }
+  // A browser that cannot do this is never shown an answer, and the host rules when it is its turn.
+  makeKeys().then((made) => { keys = made; if (!closed) ping(); }).catch(() => {});
   /** Several quick pings: the one with the shortest round trip gives the best clock reading. */
   function sync() { samples = []; atLeast = -Infinity; for (let i = 0; i < 6; i++) setTimeout(ping, i * 250); }
 
@@ -229,6 +278,8 @@ export function guestRoom(open: OpenLink, channel: string, me: { id: string; nam
       samples = [...samples, { rtt, offset: m.h - m.c - rtt / 2 }].slice(-8);
       const best = samples.reduce((a, b) => (b.rtt < a.rtt ? b : a));
       if (best.offset !== state.offset) set({ offset: best.offset });
+    } else if (m.t === 'brief' && m.id === me.id && keys) {
+      unseal<Brief>(keys, m.sealed as Sealed).then((brief) => { if (!closed && JSON.stringify(brief) !== JSON.stringify(state.brief)) set({ brief }); }).catch(() => { /* locked to another key */ });
     } else if (m.t === 'view' && num(m.n) && m.n > newest) {
       newest = m.n;
       heardAt = now();
@@ -243,6 +294,7 @@ export function guestRoom(open: OpenLink, channel: string, me: { id: string; nam
           mine = null;
         }
       }
+      if (said && (view.turn !== said.turn || view.up !== said.up || view.phase !== said.phase)) said = null;
       if (wantedPick && (view.phase !== 'pick' || view.asked !== wantedPick.asked)) wantedPick = null;
       if (view.phase !== 'over' && !view.players.some((p) => p.id === me.id)) hello();
       atLeast = Math.max(atLeast, m.n - now());
@@ -276,6 +328,7 @@ export function guestRoom(open: OpenLink, channel: string, me: { id: string; nam
     const { view, guess: sent } = state;
     if (sent && view?.phase === 'ask' && view.turn === sent.turn && view.guessed[me.id] !== sent.n) link.send({ t: 'guess', id: me.id, ...sent });
     if (wantedPick) link.send({ t: 'pick', id: me.id, row: wantedPick.row, level: wantedPick.level });
+    if (said) link.send(said.message);
   }, RESEND_MS);
   const pings = setInterval(ping, PING_MS);
   const watch = setInterval(() => {
@@ -284,7 +337,19 @@ export function guestRoom(open: OpenLink, channel: string, me: { id: string; nam
     if (quiet > STALE_MS) { heardAt = now(); void check(); }
   }, 1000);
 
+  /** Sends the judge's word about what is on the screen now. */
+  function say(word: (view: View) => GuestMessage | null) {
+    const { view } = state;
+    const message = view && view.judge === me.id ? word(view) : null;
+    if (!view || !message) return;
+    said = { message, turn: view.turn, up: view.up, phase: view.phase };
+    if (up) link.send(message);
+  }
+
   return {
+    rule(mark, part) { say((view) => (view.up ? { t: 'rule', id: me.id, turn: view.turn, up: view.up, mark, part } : null)); },
+    reveal() { say((view) => ({ t: 'reveal', id: me.id, turn: view.turn })); },
+    undo() { say((view) => ({ t: 'undo', id: me.id, turn: view.turn })); },
     tap(at) {
       const { view } = state;
       if (!view || (view.phase !== 'ask' && view.phase !== 'lobby') || state.tapped === view.turn) return;

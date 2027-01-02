@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { QuestionWords } from '../components/Question';
-import { earned, pointsFor, wordFor, type View } from '../lib/game';
+import { earned, pointsFor, wordFor, type Mark, type Part, type View } from '../lib/game';
+import type { Brief } from '../lib/gameRoom';
 import { games, type Seat } from '../lib/gameServer';
 import { useRoom } from './GameFrame';
 import { Guesses, GuessEntry, type Sent } from './GameGuess';
@@ -130,6 +131,59 @@ function together(ids: string[], me: string | null, nameOf: (id: string) => stri
   return [...ids].sort((a, b) => Number(b === me) - Number(a === me)).map(nameOf).join(' and ');
 }
 
+/** What the judge's phone has, and what it can do about the question that is up. */
+export interface Judging { brief: Brief | null; onRule: (mark: Mark, part?: Part) => void; onReveal: () => void; onUndo: () => void }
+/** How long the ruling buttons stay dead after they appear, so that a thumb on its way somewhere else rules nothing. */
+const GUARD_MS = 800;
+
+/**
+ * For the player who is judging this question, where their buzzer would be: the answer, and once someone has
+ * buzzed, big buttons to say whether they were right. Nothing to type, so that anyone can do it.
+ */
+function JudgeCard({ view, judging, nameOf, seconds }: { view: View; judging: Judging; nameOf: (id: string | null) => string; seconds: number | null }) {
+  const [ready, setReady] = useState(false);
+  /** Showing everyone the answer ends the question, so it takes two taps. */
+  const [sure, setSure] = useState(false);
+  useEffect(() => {
+    setReady(false);
+    setSure(false);
+    const t = window.setTimeout(() => setReady(true), GUARD_MS);
+    return () => window.clearTimeout(t);
+  }, [view.up, view.turn, view.phase]);
+  const answer = view.answer ?? (judging.brief?.asked === view.asked ? judging.brief : null);
+  const artist = judging.brief?.asked === view.asked ? judging.brief.artist : undefined;
+  const q = view.question;
+  const rest = view.found === 'song' ? 'artist' : 'song';
+  const asks = !view.up ? 'You’re the judge'
+    : seconds === 0 ? `Time’s up. Did ${nameOf(view.up)} get it?`
+    : q?.both && view.found ? `Did ${nameOf(view.up)} get the ${rest}?`
+    : `Did ${nameOf(view.up)} get it?`;
+  const button = (look: string, word: string, act: () => void) => (
+    <button key={word} className={`btn ${look}`} type="button" aria-disabled={!ready} onClick={() => { if (ready) act(); }}>{word}</button>
+  );
+  return (
+    <div className="judgecard">
+      <p className="line" role="status">{asks}{view.up && seconds ? <span className="left">{seconds}</span> : null}{!view.up && <small>Don’t say it out loud!</small>}</p>
+      <div className="secret">
+        <small>Only you can see this</small>
+        {answer ? <p><MathText text={answer.answer} />{artist ? ` by ${artist}` : ''}</p> : <p>Getting the answer…</p>}
+        {answer && answer.also.length > 0 && <small>Also right: {answer.also.map(plainMath).join(', ')}</small>}
+      </div>
+      {view.up && (
+        <div className={`verdicts${q?.both && !view.found ? ' four' : ''}`}>
+          {q?.both && !view.found
+            ? [button('yes', 'Both', () => judging.onRule('right')), button('', 'Song only', () => judging.onRule('half', 'song')), button('', 'Artist only', () => judging.onRule('half', 'artist')), button('no', 'Wrong', () => judging.onRule('wrong'))]
+            : [button('yes', 'Right', () => judging.onRule('right')), button('no', 'Wrong', () => judging.onRule('wrong'))]}
+        </div>
+      )}
+      {!view.up && view.phase === 'ask' && (
+        <button className="btn quiet" type="button" onClick={() => (sure ? judging.onReveal() : setSure(true))}>{sure ? 'Tap again to show everyone' : 'Nobody knows? Show the answer'}</button>
+      )}
+      {view.undo && !view.up && <button className="btn quiet" type="button" onClick={judging.onUndo}>Undo my ruling</button>}
+    </div>
+  );
+}
+
 /**
  * How the question ended, on every phone at once, before the board comes back. Drawn in the color of
  * whoever got it. The host's phone has a button under it to go on sooner.
@@ -159,8 +213,8 @@ function Outcome({ view, me, nameOf }: { view: View; me: string | null; nameOf: 
  * host who is not playing. Only the player whose turn it is can choose, unless the host has said that they
  * will do it for them (`choosing`). `guess` is for the question that is up.
  */
-export default function GamePanel({ view, me, seat, offset, tapped, guess, host, choosing, weak = false, onTap, onGuess, onPick }: {
-  view: View; me: string | null; seat: Seat; offset: number; tapped: boolean; guess: Sent | null; host: boolean; choosing: boolean; /** Nothing has come from the host's phone for a while. */ weak?: boolean; onTap: (at: number) => void; onGuess: (value: number) => void; onPick: (row: string, level: number) => void;
+export default function GamePanel({ view, me, seat, offset, tapped, guess, host, choosing, judging, weak = false, onTap, onGuess, onPick }: {
+  view: View; me: string | null; seat: Seat; offset: number; tapped: boolean; guess: Sent | null; host: boolean; choosing: boolean; /** Set when this phone's player is the judge. */ judging?: Judging; /** Nothing has come from the host's phone for a while. */ weak?: boolean; onTap: (at: number) => void; onGuess: (value: number) => void; onPick: (row: string, level: number) => void;
 }) {
   const myTurn = me !== null && view.picker === me;
   const mayPick = choosing || myTurn;
@@ -186,6 +240,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, host,
   const rows = view.board.filter((r) => r.left.some(Boolean));
   const gotNames = together(got.map((p) => p.id), me, nameOf);
   const seconds = view.dueAt === null ? null : Math.max(0, Math.ceil((view.dueAt - now) / 1000));
+  const judge = view.judge ? nameOf(view.judge) : '';
 
   // On the press itself, not the release. Pressing before the buzzers open costs half a second.
   function press() {
@@ -223,7 +278,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, host,
     /** What the others still have to say, for a tune. */
     const say = view.found ? `Say the ${rest}!` : 'Say the song and the artist!';
     const [look, word, line, more] =
-      view.up === me ? seconds === 0 ? ['in', 'Time’s up', 'Did you get it?', host ? 'Mark it above to go on.' : 'The game master decides.'] : ['in', seconds ?? 'Go', q?.both ? say : 'You’re first. Say your answer!', q?.both && !view.found ? 'Out loud. Just one is half the points.' : '']
+      view.up === me ? seconds === 0 ? ['in', 'Time’s up', 'Did you get it?', view.judge ? `${judge} decides.` : host ? 'Mark it above to go on.' : 'The game master decides.'] : ['in', seconds ?? 'Go', q?.both ? say : 'You’re first. Say your answer!', q?.both && !view.found ? 'Out loud. Just one is half the points.' : '']
       : view.up ? [view.beaten.includes(me) ? 'out' : 'wait', view.beaten.includes(me) ? 'Too late' : 'Wait', seconds === 0 ? `Time’s up for ${nameOf(view.up)}` : `${nameOf(view.up)} buzzed first`, view.beaten.includes(me) ? 'You buzzed too, just after.' : q?.both ? `They say the ${view.found ? rest : 'song and the artist'}.` : '']
       : view.marks[me] === 'half' ? ['out', 'Got half', `You got the ${view.found ?? 'half'}!`, 'The others can go for the rest.']
       : view.marks[me] ? ['out missed', 'Missed', view.losePoints ? `You missed this one: −${pointsFor(q?.level ?? 0) * (view.late.includes(me) ? 0.5 : 1)}` : 'You missed this one', 'The others can still buzz.']
@@ -238,7 +293,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, host,
     // A click with no press before it comes from a keyboard or a screen reader.
     return (
       <div className="buzzer">
-        <p className="line" role="status">{line}{view.up && seconds ? <span className="left">{seconds}</span> : null}<small>{more}</small></p>
+        <p className="line" role="status">{line}{view.up && seconds ? <span className="left">{seconds}</span> : null}<small>{more || (view.judge ? `${judge} is the judge` : '')}</small></p>
         <button type="button" className={`push ${look}`} aria-label={canPress ? 'Buzz' : String(word)} aria-disabled={!open || !canPress}
           onPointerDown={() => { handled.current = true; if (canPress) press(); }} onClick={() => { if (!handled.current && canPress) press(); handled.current = false; }}>
           <i className="halo" /><i className="rim" /><i className="led" /><i className="well" /><i className="side" /><i className="cap" /><i className="flash" /><span className={`say${typeof word === 'number' ? ' seconds' : ''}`}>{word}</span>
@@ -263,7 +318,8 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, host,
           {shown && <p className={`question${q.text.length > 90 ? ' long' : ''}`}><QuestionWords text={q.text} /></p>}
         </div>
       )}
-      {view.phase === 'ask' && (!q?.unit ? buzzer() : me && view.out.includes(me) ? <p className="line" role="status">You looked at the answer, so you sit this one out.</p> : me && open && <GuessEntry key={view.turn} unit={q.unit} points={pointsFor(q.level)} sent={guess} onGuess={onGuess} />)}
+      {view.phase === 'ask' && (judging ? <JudgeCard view={view} judging={judging} nameOf={nameOf} seconds={seconds} /> : !q?.unit ? buzzer() : me && view.out.includes(me) ? <p className="line" role="status">You looked at the answer, so you sit this one out.</p> : me && open && <GuessEntry key={view.turn} unit={q.unit} points={pointsFor(q.level)} sent={guess} onGuess={onGuess} />)}
+      {view.phase === 'judge' && judging && !q?.unit && <JudgeCard view={view} judging={judging} nameOf={nameOf} seconds={null} />}
       {!ending && view.answer && view.phase !== 'over' && (
         <div className="answer">
           {view.phase === 'pick' && Object.keys(view.marks).length > 0 && <p className="result" role="status">{!got.length ? 'Nobody got it' : q?.unit ? `Closest: ${gotNames}, ${pointsFor(q.level)} points${got.length > 1 ? ' each' : ''}` : `${gotNames} got ${view.marks[got[0].id] === 'half' ? 'half' : 'it'}: ${earned(view.marks[got[0].id], q?.level ?? 0)} points${got.length > 1 ? ' each' : ''}`}</p>}
@@ -274,6 +330,8 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, host,
           {view.phase === 'judge' && <Guesses view={view} nameOf={nameOf} />}
         </div>
       )}
+
+      {view.phase === 'pick' && judging && view.undo && <button className="btn quiet judge-undo" type="button" onClick={judging.onUndo}>Undo my ruling</button>}
 
       {!ending && view.phase === 'pick' && view.asked < view.total && (
         <>

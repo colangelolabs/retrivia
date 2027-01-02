@@ -18,6 +18,8 @@ export interface GameSettings {
   pictures: boolean;
   sounds: boolean;
   losePoints: boolean;
+  /** Players take turns as judge, so that the host does not have to rule on every answer. */
+  judging: boolean;
   /** Seconds to answer after buzzing first. 0 for no limit. */
   answerSeconds: number;
   /** The host's own name when they play too, or '' when they only run the game. */
@@ -33,7 +35,7 @@ export const EMOJIS_TITLE = 'Emojis';
 export const CLOSEST = 'closest';
 /** The most sources one game can mix: each gets at least one row of the board. */
 export const MAX_SOURCES = MAX_ROWS;
-export const DEFAULT_SETTINGS: GameSettings = { mix: {}, general: true, subjects: [], songs: [], levels: [], pictures: true, sounds: true, losePoints: false, answerSeconds: 5, hostName: '' };
+export const DEFAULT_SETTINGS: GameSettings = { mix: {}, general: true, subjects: [], songs: [], levels: [], pictures: true, sounds: true, losePoints: false, judging: false, answerSeconds: 5, hostName: '' };
 
 /** How many questions the quick mix takes from each of its sources. */
 export const QUICK_EACH = 5;
