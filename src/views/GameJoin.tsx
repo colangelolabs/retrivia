@@ -7,30 +7,35 @@ import { OLD_MS } from './GameHost';
 import GamePanel, { MyScore, PlayerList, Scores, useScreenOn } from './GamePanel';
 
 const SEAT_KEY = 'retrivia.game.seat';
-/** `at` is when this phone joined, and `over` is set once the host has ended the game. */
-interface Saved { seat: Seat; name: string; at?: number; over?: boolean }
+/** `at` is when this phone joined, `over` is set once the host has ended the game, and `left` once the player has left it. */
+interface Saved { seat: Seat; name: string; at?: number; over?: boolean; left?: boolean }
 const read = (): Saved | null => { try { return JSON.parse(localStorage.getItem(SEAT_KEY) ?? 'null'); } catch { return null; } };
 const write = (s: Saved | null) => { try { if (s) localStorage.setItem(SEAT_KEY, JSON.stringify(s)); else localStorage.removeItem(SEAT_KEY); } catch { /* only a reload is affected */ } };
 
 /** The seat in a game that may still be on, for the front page to lead back to. */
-export const lastSeat = () => { const s = read(); return s && !s.over && Date.now() - (s.at ?? 0) < OLD_MS ? s : null; };
+export const lastSeat = () => { const s = read(); return s && !s.over && !s.left && Date.now() - (s.at ?? 0) < OLD_MS ? s : null; };
 
 /** Joining a game with its code and a name. No account is needed. */
 export default function GameJoin({ code: given }: { code: string }) {
-  const [saved, setSaved] = useState<Saved | null>(() => { const s = read(); return s && !s.over && (!given || s.seat.code === given) ? s : null; });
-  const [code, setCode] = useState(() => { const s = read(); return given || (s?.over ? s.seat.code : ''); });
+  const [saved, setSaved] = useState<Saved | null>(() => { const s = read(); return s && !s.over && !s.left && (!given || s.seat.code === given) ? s : null; });
+  const [code, setCode] = useState(() => { const s = read(); return given || (s?.over || s?.left ? s.seat.code : ''); });
   const [name, setName] = useState(() => read()?.name ?? '');
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
 
   // The code stays in the form, because a game master's phone keeps its code for the next game. A newer game's seat, from another tab, stays too.
-  const leave = useCallback((left: Seat, why: string) => { setCode(left.code); if (read()?.seat.seat === left.seat) write(null); setSaved(null); setProblem(why); }, []);
+  // The seat is kept, so that a player who comes back is the same player, whatever name they give then.
+  const leave = useCallback((left: Seat, why: string) => { setCode(left.code); const s = read(); if (s?.seat.seat === left.seat) write({ ...s, left: true }); setSaved(null); setProblem(why); }, []);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true); setProblem('');
     try {
-      const next = { seat: await games.join(cleanCode(code)), name: name.trim(), at: Date.now() };
+      const wanted = cleanCode(code);
+      const before = read();
+      // The old seat has no channel once the game has ended or the player was removed. A failure here is shown, not taken for that.
+      const channel = before && before.seat.code === wanted ? await games.channel(before.seat) : null;
+      const next = { seat: before && channel ? { ...before.seat, channel } : await games.join(wanted), name: name.trim(), at: Date.now() };
       write(next); setSaved(next);
     } catch (err) { setProblem(err instanceof Error ? err.message : 'Something went wrong. Try again.'); } finally { setBusy(false); }
   }
