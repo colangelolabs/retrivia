@@ -13,7 +13,8 @@ import GameSetup from './GameSetup';
 import { MathText } from '../components/MathText';
 import { plainMath } from '../lib/math';
 
-const HOST_KEY = 'retrivia.game.hosting';
+// Test copy only: each frame has a game of its own.
+const HOST_KEY = `retrivia.game.hosting${window.location.search}`;
 const USED_KEY = 'retrivia.game.used';
 /** The game lives here, answers included, so a reload carries on where it was. `at` is when it last changed. */
 interface Saved { seat: Seat; playing: boolean; game: Game; at: number; locked?: boolean }

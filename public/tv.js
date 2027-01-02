@@ -7,7 +7,7 @@
   var URL_ = meta('supabase-url');
   var KEY = meta('supabase-key');
   // Without a Supabase project the page is a copy for one browser: the game is in another tab.
-  var LOCAL = URL_.indexOf('http') !== 0;
+  var LOCAL = URL_.indexOf('http') !== 0 || location.search.indexOf('?packs') === 0; // test copy only: the second half
   var SAVED = 'retrivia.tv';
   var STALE = 11000;
   var SLOW = 8000; // how long to wait for the game before saying what may be wrong
