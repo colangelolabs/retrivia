@@ -138,7 +138,7 @@ function Playing({ saved, onLeave }: { saved: Saved; onLeave: (left: Seat, why: 
         {view && inGame && (
           <>
             <GamePanel view={view} me={seat.player} seat={seat} offset={state.offset} tapped={state.tapped === view.turn} guess={guess} host={false} choosing={false} weak={!state.live}
-              judging={view.judge === seat.player ? { brief: state.brief, onRule: (mark, part) => room.current?.rule(mark, part), onReveal: () => room.current?.reveal(), onUndo: () => room.current?.undo() } : undefined} onTap={(at) => room.current?.tap(at)} onGuess={(value) => room.current?.guess(value)} onPick={(row, level) => room.current?.pick(row, level)} />
+              judging={view.judge === seat.player ? { brief: state.brief, onRule: (mark, part) => room.current?.rule(mark, part), onReveal: () => room.current?.reveal(), onUndo: () => room.current?.undo(), onOpen: () => room.current?.open() } : undefined} onTap={(at) => room.current?.tap(at)} onGuess={(value) => room.current?.guess(value)} onPick={(row, level) => room.current?.pick(row, level)} />
             <Scores view={view} me={seat.player} extra={view.judge === seat.player ? 180 : 0} />
           </>
         )}

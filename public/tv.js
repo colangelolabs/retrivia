@@ -569,7 +569,7 @@
     return view.results.length ? list : el('p', 'big', 'Nobody sent a guess.');
   }
   function answerBlock() {
-    var a = view.answer, box = add(el('div'), el('p', 'answer', a.answer));
+    var a = view.answer, box = add(el('div'), a.answer ? el('p', 'answer', a.answer) : null);
     if (a.also.length) add(box, el('p', 'muted', 'Also right: ' + a.also.slice(0, 4).join(', ')));
     if (a.note) add(box, el('p', 'muted', a.note));
     if (a.credit) { var c = el('p', 'muted', a.credit); c.style.fontSize = '1.4vw'; add(box, c); }
@@ -623,7 +623,7 @@
     // One half of a tune is taken, and the buzzers open again for the other after a moment to read.
     var shut = v.phase === 'ask' && !v.up && hostNow() < v.openAt, rest = v.found === 'song' ? 'artist' : 'song';
     if (!stage) setStage();
-    var state = JSON.stringify([v.phase, v.players, v.picker, v.board, v.asked, v.up, v.marks, waiting, ending(), v.answer && 1, live, v.found, v.found && shut, v.judge, v.question && v.question.unit && [Object.keys(v.guessed).length, online()]]);
+    var state = JSON.stringify([v.phase, v.players, v.picker, v.board, v.asked, v.up, v.marks, waiting, ending(), v.answer && 1, live, v.found, v.found && shut, v.question && v.question.own && shut, v.judge, v.question && v.question.unit && [Object.keys(v.guessed).length, online()]]);
     if (state !== drawn) {
       drawn = state;
       var main = el('div', 'main ' + v.phase);
@@ -637,7 +637,7 @@
         if (v.asked === v.total) add(main, el('p', 'big', 'That was the last question.'));
         else add(main, el('p', 'big', (got ? got.name + (half(got) ? ' got half, and' : !v.question.unit ? ' got it, and' : gotIt().length > 1 ? ' tied, and' : ' was closest, and') : nameOf(v.picker)) + (got ? ' chooses next' : ' chooses')), board());
       } else if (v.phase === 'ask' && waiting) {
-        add(main, tile(v.question, v.question.picture ? 'Get ready: a picture' : v.question.both ? 'Listen for the song and the artist' : v.question.sound || v.question.tune ? 'Get ready to listen' : v.question.unit ? 'Get ready to guess a number' : 'Get ready'));
+        add(main, tile(v.question, v.question.own ? 'Get ready to listen' : v.question.picture ? 'Get ready: a picture' : v.question.both ? 'Listen for the song and the artist' : v.question.sound || v.question.tune ? 'Get ready to listen' : v.question.unit ? 'Get ready to guess a number' : 'Get ready'));
         // Fetched while everyone waits, so it is there when the question opens.
         if (v.question.sound && audio) loadSound(v.question.sound, function () {});
         if (v.question.picture) loadPicture(v.question.picture, function (address) { new Image().src = address; });
@@ -649,8 +649,9 @@
         else if (v.found) {
           var first = v.players.filter(function (p) { return v.marks[p.id] === 'half' && (v.late || []).indexOf(p.id) < 0; })[0];
           add(main, el('p', 'big', (first ? first.name + ' got' : 'Someone got') + ' the ' + v.found + '!'), el('p', 'rule', 'Who knows the ' + rest + '?'), el('p', 'muted', shut ? 'Get ready to buzz' : 'Buzz now. It’s worth half.'));
-        } else add(main, v.question.sound ? el('p', 'tune', soundReady() ? '' : 'The sound is off on this TV') : null, missed ? el('p', 'rule', nameOf(missed) + ' missed') : null, v.question.both ? el('p', 'rule', 'Buzz, then say both out loud') : null, el('p', 'muted', v.question.both ? 'Know just one? It’s half the points.' : missed ? 'Everyone else can buzz' : 'Buzz when you know it'));
-        if (v.judge) add(main, el('p', 'muted', nameOf(v.judge) + ' is the judge'));
+        } else if (v.question.own) add(main, missed ? el('p', 'rule', nameOf(missed) + ' missed') : null, el('p', shut ? 'rule' : 'muted', shut ? (v.judge ? nameOf(v.judge) : 'The game master') + ' is making one up' : missed ? 'Everyone else can buzz' : 'Buzz when you know it'));
+        else add(main, v.question.sound ? el('p', 'tune', soundReady() ? '' : 'The sound is off on this TV') : null, missed ? el('p', 'rule', nameOf(missed) + ' missed') : null, v.question.both ? el('p', 'rule', 'Buzz, then say both out loud') : null, el('p', 'muted', v.question.both ? 'Know just one? It’s half the points.' : missed ? 'Everyone else can buzz' : 'Buzz when you know it'));
+        if (v.judge && !(v.question.own && shut)) add(main, el('p', 'muted', nameOf(v.judge) + ' is the judge'));
       } else if (v.phase === 'judge' && v.question.unit) {
         add(main, questionBlock(true), answerBlock(), guesses());
       } else if (v.phase === 'judge') {

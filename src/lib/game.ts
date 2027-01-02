@@ -23,6 +23,8 @@ export interface Question {
   sound: string | null;
   /** Played on the host's device only, by YouTube's player. The others are told that there is a tune, and never which video, because it gives the title away. */
   clip?: Clip;
+  /** Made up by whoever judges it and said out loud, so that nothing is written here and the buzzers wait until they are opened. */
+  own?: boolean;
   /** Who plays the tune. Naming only the song, or only the artist, is worth half. */
   artist?: string;
   credit: string;
@@ -152,7 +154,7 @@ export interface View extends Shared {
   /** How many questions of each level are left in each row. */
   board: { row: string; left: number[] }[];
   total: number;
-  question: Pick<Question, 'row' | 'level' | 'text' | 'picture' | 'pictureAlt' | 'sound'> & { /** Null for a question to buzz for. */ unit: string | null; /** A song plays on the host's phone. */ tune: boolean; /** The song and the artist each count. */ both: boolean } | null;
+  question: Pick<Question, 'row' | 'level' | 'text' | 'picture' | 'pictureAlt' | 'sound'> & { /** Null for a question to buzz for. */ unit: string | null; /** Asked out loud. */ own: boolean; /** A song plays on the host's phone. */ tune: boolean; /** The song and the artist each count. */ both: boolean } | null;
   /** Everyone whose press has arrived, so a phone knows to stop sending it. */
   heard: string[];
   buzzers: Record<string, BuzzerState>;
@@ -169,6 +171,8 @@ export interface View extends Shared {
 export const GAME_NAME = 'Fast Hands';
 export const MAX_PLAYERS = 16;
 export const MAX_ROWS = 6;
+/** The opening time of buzzers that wait to be opened by hand. */
+export const NOT_OPEN = 8.64e15;
 /** How long taps are collected after the first one arrives, so a slower connection is not beaten by a faster one. */
 export const SETTLE_MS = 800;
 /** Time to read who got half of a tune before the buzzers open for the rest. The host can open them sooner. */
@@ -267,17 +271,19 @@ function nextJudge(g: Game, away: string[]): string | null {
 
 /**
  * Puts the next question of that row and level up. Refused when the cell is empty, or when it is not the turn of
- * `by` to choose. `away` are the players not connected, who are not asked to judge.
+ * `by` to choose. `away` are the players not connected, who are not asked to judge. `host` is the player on the
+ * game master's own phone, who sits out a question that they make up themselves.
  */
-export function pick(g: Game, by: string | null, row: string, level: number, now: number, away: string[] = []): Game {
+export function pick(g: Game, by: string | null, row: string, level: number, now: number, away: string[] = [], host: string | null = null): Game {
   const question = g.phase === 'pick' && by !== null && by === g.picker ? g.board.find((q) => q.row === row && q.level === level) : undefined;
   if (!question) return g;
   const showAt = now + (question.picture || question.sound ? MEDIA_LEAD_MS : LEAD_MS);
   // A closest guess scores itself.
   const judge = question.closest ? null : nextJudge(g, away);
+  const asker = judge ?? (question.own ? g.players.find((p) => p.id === host)?.id ?? null : null);
   return {
     ...g, judge, judgedAt: judge ? { ...g.judgedAt, [judge]: g.asked + 1 } : g.judgedAt, phase: 'ask', question, board: g.board.filter((q) => q !== question), asked: g.asked + 1, chooser: g.picker,
-    turn: g.turn + 1, showAt, openAt: showAt, boardAt: 0, up: null, dueAt: null, marks: {}, found: null, late: [], out: judge ? [judge] : [], ruled: null, beaten: [], plays: 0, taps: [], settleAt: null, guesses: {},
+    turn: g.turn + 1, showAt, openAt: question.own ? NOT_OPEN : showAt, boardAt: 0, up: null, dueAt: null, marks: {}, found: null, late: [], out: asker ? [asker] : [], ruled: null, beaten: [], plays: 0, taps: [], settleAt: null, guesses: {},
   };
 }
 
@@ -333,7 +339,7 @@ export function endGo(g: Game, now: number, away: string[] = []): Game {
 export function reveal(g: Game, now: number): Game {
   if (g.phase !== 'ask') return g;
   const q = g.question;
-  const log = q ? noted(g, { kind: 'shown', question: q.id, row: q.row, level: q.level, text: q.text, answer: answerOf(q) }) : g.log;
+  const log = q ? noted(g, { kind: 'shown', question: q.id, row: q.row, level: q.level, text: q.own ? '' : q.text, answer: answerOf(q) }) : g.log;
   if (q?.closest) {
     const results = resultsOf(g);
     return results.reduce<Game>((x, r) => setMark(x, r.id, r.off === results[0].off ? 'right' : 'wrong'), { ...g, log, phase: 'judge', picker: playerAfter(g, g.chooser), boardAt: results.length ? now + readMs(g.question) : 0 });
@@ -479,7 +485,7 @@ export function viewOf(g: Game, away: string[] = []): View {
     ...shared,
     board: rows.map((row) => ({ row, left: [1, 2, 3].map((l) => board.filter((x) => x.row === row && x.level === l).length) })),
     total: g.asked + board.length,
-    question: q && { row: q.row, level: q.level, text: q.text, picture: q.picture, pictureAlt: q.pictureAlt, sound: q.sound, unit: q.closest?.unit ?? null, tune: !!q.clip, both: !!q.artist },
+    question: q && { row: q.row, level: q.level, text: q.text, picture: q.picture, pictureAlt: q.pictureAlt, sound: q.sound, unit: q.closest?.unit ?? null, own: !!q.own, tune: !!q.clip, both: !!q.artist },
     heard: taps.map((t) => t.id),
     buzzers: Object.fromEntries(g.players.map((p) => [p.id, buzzerOf(g, p.id, away.includes(p.id))])),
     answer: q && g.phase !== 'ask' ? { answer: q.answer, also: q.also, note: q.note, credit: q.credit } : null,

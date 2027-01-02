@@ -151,11 +151,11 @@ function Verdict({ question, found, name, secret, once, onMark, onSplit, onRevea
     <>
       <h2>{name ? `${name} buzzed first` : 'You buzzed first'}{left ? `: the ${left}` : ''}</h2>
       {secret}
-      <form className="row" onSubmit={check}>
+      {!question.own && <form className="row" onSubmit={check}>
         <input {...box} ref={field} aria-label={both ? `The song ${who}` : `What ${who}`} placeholder={both ? 'Song' : left === 'artist' ? 'Artist' : left === 'song' ? 'Song' : name ? `What did ${name} say?` : 'What did you say?'} enterKeyHint={both ? 'next' : 'go'} value={said} onChange={(e) => type(e.target, setSaid)} onKeyDown={(e) => { if (both && !by && e.key === 'Enter') { e.preventDefault(); second.current?.focus(); } }} />
         {both && <input {...box} ref={second} aria-label={`The artist ${who}`} placeholder="Artist" enterKeyHint="go" value={by} onChange={(e) => type(e.target, setBy)} />}
         <button className="btn" type="submit" disabled={!all} {...stay}>Check</button>
-      </form>
+      </form>}
       {heard && <p className={`heard ${heard.close ? 'close' : 'wrong'}`} role="status">{heard.says}</p>}
       <div className={`row${question.artist ? ' tight' : ''}`}>
         {both ? [
@@ -165,7 +165,7 @@ function Verdict({ question, found, name, secret, once, onMark, onSplit, onRevea
           button('wrong', 'Wrong', picked('wrong'), () => onMark('wrong')),
         ] : [button('right', 'Right', picked('right'), () => onMark('right')), button('wrong', 'Wrong', picked('wrong'), () => onMark('wrong'))]}
       </div>
-      <div className="row">{button('reveal', 'Show answer to everyone', false, onReveal, true)}</div>
+      {!question.own && <div className="row">{button('reveal', 'Show answer to everyone', false, onReveal, true)}</div>}
     </>
   );
 }
@@ -271,7 +271,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   }, [first, player]);
 
   const view = state?.view;
-  const questionId = state?.game.question?.id;
+  const questionId = state?.game.question?.own ? undefined : state?.game.question?.id;
   // The menu is never in the way of a question or a buzz.
   useEffect(() => { setMenu(null); setEnding(false); }, [view?.phase, view?.up, view?.turn]);
   // Draws the board's own button once the screens are done showing how the question ended.
@@ -301,7 +301,11 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
     e.preventDefault();
     if (!name.trim()) return;
     plays.current = true; setPlaying(true);
-    act((g) => join(g, first.seat.player, name));
+    act((g, now) => {
+      const joined = join(g, first.seat.player, name);
+      // Someone who has just made up the question that is up sits it out.
+      return joined.question?.own && !joined.judge ? sitOut(joined, first.seat.player, now) : joined;
+    });
   }
   /** The game master's own player has no seat to take away, and goes by leaving the game. */
   function stopPlaying(id: string) {
@@ -355,7 +359,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   /** The host's player, if they have not had their go at the question that is up, and so would sit it out to see the answer. */
   const mayBuzz = !!me && view.up !== me && !view.marks[me] && !view.out.includes(me) && !state.game.guesses[me];
   /** Not while the host is answering or has a guess in, since the answer would still count for them. */
-  const canPeek = view.phase === 'ask' && !!question && !(me && (view.up === me || state.game.guesses[me]));
+  const canPeek = view.phase === 'ask' && !!question && !question.own && !(me && (view.up === me || state.game.guesses[me]));
   const peeking = canPeek && peek?.id === question.id ? peek : null;
   const secret = peeking?.sure && question ? (
     <div className="secret">
@@ -380,7 +384,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   const takeOverRow = theirs && (
     <>
       <h2>{awayIds.includes(theirs) ? `${nameOf(theirs)}, the judge, is offline` : `${nameOf(theirs)} is judging`}</h2>
-      <div className="row"><button className="btn quiet" type="button" onClick={() => press(takeOver)}>Rule it myself</button></div>
+      <div className="row"><button className="btn quiet" type="button" onClick={() => press((g, now) => (g.question?.own && me ? sitOut(takeOver(g), me, now) : takeOver(g)))}>Rule it myself</button></div>
     </>
   );
   /** While every screen shows how the question ended. */
@@ -517,7 +521,8 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
                 onRule: (mark, part) => act((g, now) => (part && g.phase === 'ask' ? split(g, part, now, awayIds) : rule(g, mark, now, awayIds))),
                 onReveal: () => act(reveal),
                 onUndo: () => act(undo),
-              } : undefined} onTap={(at) => me && act((g, now) => tap(g, me, g.turn, at, now))} onGuess={(value) => me && act((g, now) => guess(g, me, g.turn, value, now, now))} onPick={(row, level) => press((g, now) => pick(g, choosing ? g.picker : me, row, level, now, awayIds))} />
+                onOpen: () => act(openNow),
+              } : undefined} onTap={(at) => me && act((g, now) => tap(g, me, g.turn, at, now))} onGuess={(value) => me && act((g, now) => guess(g, me, g.turn, value, now, now))} onPick={(row, level) => press((g, now) => pick(g, choosing ? g.picker : me, row, level, now, awayIds, first.seat.player))} />
             <Scores view={view} me={me} extra={view.phase === 'ask' ? (clip ? 320 : mine ? 180 : view.up || peeking ? 240 : 90) : other || ruled ? 86 : 1} onName={view.phase === 'pick' ? showPlayers : undefined} />
           </>
         )}
@@ -560,6 +565,14 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
                     : <button className={`btn${toGuess.length ? '' : ' primary'}`} type="button" {...stay} onClick={() => press(reveal)}>Show answer to everyone</button>}
                 </div>
               </>
+            ) : view.question?.own && !view.judge && Date.now() < view.openAt ? (
+              <>
+                <h2>Make one up, say it out loud</h2>
+                <div className="row tight">
+                  <button className="btn primary" type="button" {...stay} onClick={() => press(openNow)}>Open the buzzers</button>
+                  <button className="btn quiet" type="button" onClick={() => press(drop)}>Skip</button>
+                </div>
+              </>
             ) : view.found && Date.now() < view.openAt ? (
               // The first button's place is taken by one that does no harm once the wait is over.
               <div className="row tight">
@@ -574,7 +587,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
               </div>
             ) : (
               <div className="row tight">
-                {!view.judge && <button className="btn" type="button" onClick={() => press(reveal)}>Show answer to everyone</button>}
+                {!view.judge && <button className="btn" type="button" onClick={() => press(reveal)}>{view.question?.own ? 'Nobody got it' : 'Show answer to everyone'}</button>}
                 {view.question?.sound && <button className="btn quiet" type="button" onClick={() => press(playSound)}>Play it again</button>}
                 {undoButton}
               </div>

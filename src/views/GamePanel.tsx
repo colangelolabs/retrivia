@@ -132,7 +132,7 @@ function together(ids: string[], me: string | null, nameOf: (id: string) => stri
 }
 
 /** What the judge's phone has, and what it can do about the question that is up. */
-export interface Judging { brief: Brief | null; onRule: (mark: Mark, part?: Part) => void; onReveal: () => void; onUndo: () => void }
+export interface Judging { brief: Brief | null; onRule: (mark: Mark, part?: Part) => void; onReveal: () => void; onUndo: () => void; onOpen: () => void }
 /** How long the ruling buttons stay dead after they appear, so that a thumb on its way somewhere else rules nothing. */
 const GUARD_MS = 800;
 
@@ -140,7 +140,7 @@ const GUARD_MS = 800;
  * For the player who is judging this question, where their buzzer would be: the answer, and once someone has
  * buzzed, big buttons to say whether they were right. Nothing to type, so that anyone can do it.
  */
-function JudgeCard({ view, judging, nameOf, seconds }: { view: View; judging: Judging; nameOf: (id: string | null) => string; seconds: number | null }) {
+function JudgeCard({ view, judging, nameOf, seconds, closed }: { view: View; judging: Judging; nameOf: (id: string | null) => string; seconds: number | null; /** The buzzers wait for the question to be asked. */ closed: boolean }) {
   const [ready, setReady] = useState(false);
   /** Showing everyone the answer ends the question, so it takes two taps. */
   const [sure, setSure] = useState(false);
@@ -154,7 +154,7 @@ function JudgeCard({ view, judging, nameOf, seconds }: { view: View; judging: Ju
   const artist = judging.brief?.asked === view.asked ? judging.brief.artist : undefined;
   const q = view.question;
   const rest = view.found === 'song' ? 'artist' : 'song';
-  const asks = !view.up ? 'You’re the judge'
+  const asks = !view.up ? (q?.own ? 'Your turn to ask' : 'You’re the judge')
     : seconds === 0 ? `Time’s up. Did ${nameOf(view.up)} get it?`
     : q?.both && view.found ? `Did ${nameOf(view.up)} get the ${rest}?`
     : `Did ${nameOf(view.up)} get it?`;
@@ -163,12 +163,15 @@ function JudgeCard({ view, judging, nameOf, seconds }: { view: View; judging: Ju
   );
   return (
     <div className="judgecard">
-      <p className="line" role="status">{asks}{view.up && seconds ? <span className="left">{seconds}</span> : null}{!view.up && <small>Don’t say it out loud!</small>}</p>
-      <div className="secret">
-        <small>Only you can see this</small>
-        {answer ? <p><MathText text={answer.answer} />{artist ? ` by ${artist}` : ''}</p> : <p>Getting the answer…</p>}
-        {answer && answer.also.length > 0 && <small>Also right: {answer.also.map(plainMath).join(', ')}</small>}
-      </div>
+      <p className="line" role="status">{asks}{view.up && seconds ? <span className="left">{seconds}</span> : null}{!view.up && <small>{!q?.own ? 'Don’t say it out loud!' : closed ? 'Make up a question and say it out loud. Then open the buzzers.' : 'The buzzers are open.'}</small>}</p>
+      {!q?.own && (
+        <div className="secret">
+          <small>Only you can see this</small>
+          {answer ? <p><MathText text={answer.answer} />{artist ? ` by ${artist}` : ''}</p> : <p>Getting the answer…</p>}
+          {answer && answer.also.length > 0 && <small>Also right: {answer.also.map(plainMath).join(', ')}</small>}
+        </div>
+      )}
+      {!view.up && view.phase === 'ask' && q?.own && closed && <button className="btn primary" type="button" aria-disabled={!ready} onClick={() => { if (ready) judging.onOpen(); }}>Open the buzzers</button>}
       {view.up && (
         <div className={`verdicts${q?.both && !view.found ? ' four' : ''}`}>
           {q?.both && !view.found
@@ -177,7 +180,7 @@ function JudgeCard({ view, judging, nameOf, seconds }: { view: View; judging: Ju
         </div>
       )}
       {!view.up && view.phase === 'ask' && (
-        <button className="btn quiet" type="button" onClick={() => (sure ? judging.onReveal() : setSure(true))}>{sure ? 'Tap again to show everyone' : 'Nobody knows? Show the answer'}</button>
+        <button className="btn quiet" type="button" onClick={() => (sure ? judging.onReveal() : setSure(true))}>{!q?.own ? (sure ? 'Tap again to show everyone' : 'Nobody knows? Show the answer') : sure ? 'Tap again to end it' : closed ? 'Skip this one' : 'Nobody got it? End it'}</button>
       )}
       {view.undo && !view.up && <button className="btn quiet" type="button" onClick={judging.onUndo}>Undo my ruling</button>}
     </div>
@@ -202,7 +205,7 @@ function Outcome({ view, me, nameOf }: { view: View; me: string | null; nameOf: 
       <p className="who">{line}{got.length > 0 && '!'}</p>
       {got.length > 0 && <p className="points">+{points}{got.length > 1 && <small> each</small>}</p>}
       {got.length === 1 && only && <p className="total">{mine ? 'You have' : 'Now on'} {only.score}</p>}
-      {view.answer && <p className="a"><MathText text={view.answer.answer} /></p>}
+      {view.answer?.answer && <p className="a"><MathText text={view.answer.answer} /></p>}
       {view.answer?.note && <p className="hook"><MathText text={view.answer.note} /></p>}
     </div>
   );
@@ -269,7 +272,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, host,
 
   const buzzer = () => {
     if (!me) {
-      const says = view.up ? `${nameOf(view.up)} buzzed first${seconds !== null ? (seconds ? `: ${seconds}` : '. Time’s up') : ''}` : stealLine;
+      const says = view.up ? `${nameOf(view.up)} buzzed first${seconds !== null ? (seconds ? `: ${seconds}` : '. Time’s up') : ''}` : q?.own && !view.judge ? (open ? 'The buzzers are open.' : 'Make up a question and say it out loud. Then open the buzzers.') : stealLine;
       return says ? <p className="line" role="status">{says}</p> : null;
     }
     const heard = view.heard.includes(me);
@@ -282,9 +285,11 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, host,
       : view.up ? [view.beaten.includes(me) ? 'out' : 'wait', view.beaten.includes(me) ? 'Too late' : 'Wait', seconds === 0 ? `Time’s up for ${nameOf(view.up)}` : `${nameOf(view.up)} buzzed first`, view.beaten.includes(me) ? 'You buzzed too, just after.' : q?.both ? `They say the ${view.found ? rest : 'song and the artist'}.` : '']
       : view.marks[me] === 'half' ? ['out', 'Got half', `You got the ${view.found ?? 'half'}!`, 'The others can go for the rest.']
       : view.marks[me] ? ['out missed', 'Missed', view.losePoints ? `You missed this one: −${pointsFor(q?.level ?? 0) * (view.late.includes(me) ? 0.5 : 1)}` : 'You missed this one', 'The others can still buzz.']
+      : out && q?.own ? ['out', 'Ask', open ? 'The buzzers are open' : 'Make one up and say it out loud', open ? 'This one is yours, so you sit it out.' : 'Then open the buzzers.']
       : out ? ['out', 'Out', 'You looked at the answer', 'You can buzz on the next one.']
       : !canPress ? ['in', 'Buzzed', heard ? 'Checking who was first' : weak ? 'Reconnecting…' : 'Sending it…']
       : early ? ['out', 'Too early', 'Press again when it lights up']
+      : q?.own && !open && !missed ? ['wait', 'Wait', judge ? `${judge} is making one up` : 'The game master is making one up', 'It lights up when you can buzz']
       : weak ? ['wait', 'Buzz', 'Reconnecting…', 'You can still press.']
       : stealLine ? [open ? 'open' : 'wait', open ? 'Buzz' : 'Wait', stealLine, open ? 'It’s worth half.' : 'Read this first.']
       : missed ? [open ? 'open' : 'wait', open ? 'Buzz' : 'Wait', `${nameOf(missed)} missed`, 'Press if you know it.']
@@ -293,7 +298,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, host,
     // A click with no press before it comes from a keyboard or a screen reader.
     return (
       <div className="buzzer">
-        <p className="line" role="status">{line}{view.up && seconds ? <span className="left">{seconds}</span> : null}<small>{more || (view.judge ? `${judge} is the judge` : '')}</small></p>
+        <p className="line" role="status">{line}{view.up && seconds ? <span className="left">{seconds}</span> : null}<small>{more || (view.judge && !(q?.own && !open) ? `${judge} is the judge` : '')}</small></p>
         <button type="button" className={`push ${look}`} aria-label={canPress ? 'Buzz' : String(word)} aria-disabled={!open || !canPress}
           onPointerDown={() => { handled.current = true; if (canPress) press(); }} onClick={() => { if (!handled.current && canPress) press(); handled.current = false; }}>
           <i className="halo" /><i className="rim" /><i className="led" /><i className="well" /><i className="side" /><i className="cap" /><i className="flash" /><span className={`say${typeof word === 'number' ? ' seconds' : ''}`}>{word}</span>
@@ -318,12 +323,12 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, host,
           {shown && <p className={`question${q.text.length > 90 ? ' long' : ''}`}><QuestionWords text={q.text} /></p>}
         </div>
       )}
-      {view.phase === 'ask' && (judging ? <JudgeCard view={view} judging={judging} nameOf={nameOf} seconds={seconds} /> : !q?.unit ? buzzer() : me && view.out.includes(me) ? <p className="line" role="status">You looked at the answer, so you sit this one out.</p> : me && open && <GuessEntry key={view.turn} unit={q.unit} points={pointsFor(q.level)} sent={guess} onGuess={onGuess} />)}
-      {view.phase === 'judge' && judging && !q?.unit && <JudgeCard view={view} judging={judging} nameOf={nameOf} seconds={null} />}
+      {view.phase === 'ask' && (judging ? <JudgeCard view={view} judging={judging} nameOf={nameOf} seconds={seconds} closed={!open} /> : !q?.unit ? buzzer() : me && view.out.includes(me) ? <p className="line" role="status">You looked at the answer, so you sit this one out.</p> : me && open && <GuessEntry key={view.turn} unit={q.unit} points={pointsFor(q.level)} sent={guess} onGuess={onGuess} />)}
+      {view.phase === 'judge' && judging && !q?.unit && <JudgeCard view={view} judging={judging} nameOf={nameOf} seconds={null} closed={false} />}
       {!ending && view.answer && view.phase !== 'over' && (
         <div className="answer">
           {view.phase === 'pick' && Object.keys(view.marks).length > 0 && <p className="result" role="status">{!got.length ? 'Nobody got it' : q?.unit ? `Closest: ${gotNames}, ${pointsFor(q.level)} points${got.length > 1 ? ' each' : ''}` : `${gotNames} got ${view.marks[got[0].id] === 'half' ? 'half' : 'it'}: ${earned(view.marks[got[0].id], q?.level ?? 0)} points${got.length > 1 ? ' each' : ''}`}</p>}
-          <p className="a"><MathText text={view.answer.answer} /></p>
+          {view.answer.answer && <p className="a"><MathText text={view.answer.answer} /></p>}
           {view.answer.also.length > 0 && <p className="hook">Also right: {view.answer.also.map(plainMath).join(', ')}</p>}
           {view.answer.note && <p className="hook"><MathText text={view.answer.note} /></p>}
           {view.answer.credit && <p className="credit">{view.answer.credit}</p>}

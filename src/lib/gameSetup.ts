@@ -33,6 +33,15 @@ export const EMOJIS = 'emojis';
 export const EMOJIS_TITLE = 'Emojis';
 /** The closest-guess questions of every pack, chosen apart from the packs they come in. */
 export const CLOSEST = 'closest';
+/** Questions that the judge makes up and says out loud. */
+export const OUT_LOUD = 'out-loud';
+export const OUT_LOUD_TITLE = 'Make one up';
+/** A place on the board for a question still to be made up, `each` of every level. */
+export function outLoud(each: number, id: () => string = () => crypto.randomUUID()): Question[] {
+  return [1, 2, 3].flatMap((level) => Array.from({ length: each }, (): Question => ({
+    id: `${OUT_LOUD}-${id()}`, row: OUT_LOUD_TITLE, level, text: 'Listen! This one is asked out loud.', answer: '', also: [], note: '', picture: null, pictureAlt: '', sound: null, credit: '', own: true,
+  })));
+}
 /** The most sources one game can mix: each gets at least one row of the board. */
 export const MAX_SOURCES = MAX_ROWS;
 export const DEFAULT_SETTINGS: GameSettings = { mix: {}, general: true, subjects: [], songs: [], levels: [], pictures: true, sounds: true, losePoints: false, judging: false, answerSeconds: 5, hostName: '' };
@@ -117,7 +126,7 @@ function take({ title, questions, count }: Source, rows: number, random: () => n
 }
 
 /** What makes two questions the same: a question can be in two sources, and many flags share their words. */
-const sameAs = (q: Question) => [q.text, q.picture, q.sound, q.clip?.video].join('|');
+const sameAs = (q: Question) => (q.own ? q.id : [q.text, q.picture, q.sound, q.clip?.video].join('|'));
 
 /** Deals a board from at most MAX_ROWS sources, with no question twice. Each gets a row, and the larger shares get the rows left over, if they have the subjects for them. */
 export function deal(sources: Source[], random: () => number = Math.random): Question[] {

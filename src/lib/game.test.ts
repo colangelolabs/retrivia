@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { adjust, correct, drop, endGo, guess, join, judge, keepHistory, LEAD_MS, mayJudge, MAX_PLAYERS, MOST_READ_MS, newGame, openNow, pick, READ_MS, readMs, remove, REOPEN_MS, reveal, rule, setMark, SETTLE_MS, sitOut, skip, split, start, STEAL_MS, takeOver, tap, tick, toBoard, undo, viewOf, wordFor, type Game, type Question } from './game';
 import { historyLines } from './history';
-import { allowed, CLOSEST, deal, quickMix, REGULAR, splitClosest } from './gameSetup';
+import { allowed, CLOSEST, deal, OUT_LOUD_TITLE, outLoud, quickMix, REGULAR, splitClosest } from './gameSetup';
 
 const q = (id: string, row = 'History', level = 1, more: Partial<Question> = {}): Question => ({
   id, row, level, text: `Question ${id}`, answer: `SECRET-${id}`, also: [`ALSO-${id}`], note: `NOTE-${id}`, picture: null, pictureAlt: '', sound: null, credit: `CREDIT-${id}`, ...more,
@@ -566,5 +566,45 @@ describe('the history of a game', () => {
   it('adds nothing for someone who is not in the game', () => {
     const g = started();
     expect(adjust(g, 'nobody', 10)).toBe(g);
+  });
+});
+
+describe('a question made up out loud', () => {
+  let made = 0;
+  const board = () => outLoud(1, () => String(++made));
+  const dealt = (judging: boolean) => {
+    let g = newGame('t', board(), { losePoints: false, answerMs: 0, judging });
+    for (const [id, name] of [['host', 'Hal'], ['a', 'Ann'], ['b', 'Ben']]) g = join(g, id, name);
+    return start(g, () => 0);
+  };
+  const up = (g: Game) => pick(g, g.picker, OUT_LOUD_TITLE, 1, 1000, [], 'host');
+
+  it('keeps the buzzers shut until they are opened, and the game master out', () => {
+    let g = up(dealt(false));
+    expect(g.out).toEqual(['host']);
+    const later = g.showAt + 60_000;
+    expect(tap(g, 'a', g.turn, later, later)).toBe(g);
+    g = openNow(g, later);
+    expect(tap(g, 'a', g.turn, later, later).taps).toHaveLength(1);
+    expect(tap(g, 'host', g.turn, later, later)).toBe(g);
+  });
+
+  it('has the judge of the turn ask it, and lets the game master buzz', () => {
+    const g = up(dealt(true));
+    expect(g.judge).not.toBeNull();
+    expect(g.out).toEqual([g.judge]);
+  });
+
+  it('is scored like any other, with nothing written in the history', () => {
+    let g = openNow(up(dealt(false)), 10_000);
+    g = tick(tap(g, 'a', g.turn, 10_100, 10_100), 11_000);
+    g = rule(g, 'right', 12_000);
+    expect(g.players.find((p) => p.id === 'a')!.score).toBe(100);
+    expect(g.log!.find((e) => e.kind === 'shown')).toMatchObject({ text: '', answer: '' });
+    expect(viewOf(g).question).toMatchObject({ own: true });
+  });
+
+  it('is dealt as often as it is asked for, though every one reads the same', () => {
+    expect(deal([{ title: OUT_LOUD_TITLE, count: 5, questions: outLoud(5, () => String(++made)) }])).toHaveLength(5);
   });
 });

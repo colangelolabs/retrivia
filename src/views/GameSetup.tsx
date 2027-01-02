@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { Question } from '../lib/game';
-import { allowed, cardQuestion, CLOSEST, deal, DEFAULT_SETTINGS, EMOJIS, EMOJIS_TITLE, GENERAL_TITLE, MAX_SOURCES, quickMix, REGULAR, splitClosest, type GameSettings } from '../lib/gameSetup';
+import { allowed, cardQuestion, CLOSEST, deal, DEFAULT_SETTINGS, EMOJIS, EMOJIS_TITLE, GENERAL_TITLE, MAX_SOURCES, OUT_LOUD, OUT_LOUD_TITLE, outLoud, quickMix, REGULAR, splitClosest, type GameSettings } from '../lib/gameSetup';
 import { cleanCode, games, keepCode, ownCode, type QuestionSource } from '../lib/gameServer';
 import { resolveImage } from '../lib/images';
 import { EMOJI_PUZZLE, SCRAMBLE } from '../lib/match';
@@ -96,7 +96,7 @@ export default function GameSetup({ again, editing = false, used, onReady, onBac
     Promise.all([games.sources().then(withEmojis), store.bankCounts()]).then(([found, bank]) => {
       setSources(found);
       setCounts(bank);
-      const known = new Set([CLOSEST, REGULAR, TUNES, ...found.map((s) => s.id)]);
+      const known = new Set([CLOSEST, REGULAR, TUNES, OUT_LOUD, ...found.map((s) => s.id)]);
       setSettings((s) => {
         const mix = Object.fromEntries(Object.entries(s.mix).filter(([id]) => known.has(id)));
         if (Object.keys(mix).length) return { ...s, mix };
@@ -125,7 +125,7 @@ export default function GameSetup({ again, editing = false, used, onReady, onBac
   const ready = useMemo(() => splitClosest(loaded), [loaded]);
   const songs = useMemo(() => songQuestions(settings.songs, own), [settings.songs, own]);
   const left = useMemo(() => {
-    const out: Record<string, number> = { [REGULAR]: counts.filter((c) => (settings.general || !settings.subjects.length || settings.subjects.includes(c.subject)) && (!settings.levels.length || settings.levels.includes(c.difficulty))).reduce((n, c) => n + Number(c.questions), 0), [TUNES]: allowed(songs, settings, used).length };
+    const out: Record<string, number> = { [REGULAR]: counts.filter((c) => (settings.general || !settings.subjects.length || settings.subjects.includes(c.subject)) && (!settings.levels.length || settings.levels.includes(c.difficulty))).reduce((n, c) => n + Number(c.questions), 0), [TUNES]: allowed(songs, settings, used).length, [OUT_LOUD]: MOST };
     for (const [id, qs] of Object.entries(ready)) out[id] = allowed(qs, settings, used).length;
     return out;
   }, [counts, ready, settings, songs, used]);
@@ -142,7 +142,7 @@ export default function GameSetup({ again, editing = false, used, onReady, onBac
 
   const take = (id: string) => Math.min(settings.mix[id] ?? 0, left[id] ?? settings.mix[id] ?? 0);
   const total = chosen.reduce((n, id) => n + take(id), 0);
-  const titleOf = (id: string) => (id === REGULAR ? (settings.general ? GENERAL_TITLE : 'Regular questions') : id === CLOSEST ? 'Closest guess' : id === TUNES ? TUNES_TITLE : sources?.find((s) => s.id === id)?.title ?? '');
+  const titleOf = (id: string) => (id === REGULAR ? (settings.general ? GENERAL_TITLE : 'Regular questions') : id === CLOSEST ? 'Closest guess' : id === TUNES ? TUNES_TITLE : id === OUT_LOUD ? OUT_LOUD_TITLE : sources?.find((s) => s.id === id)?.title ?? '');
   const change = (id: string, by: number, button: Element) => {
     setTouched((t) => (t.includes(id) ? t : [...t, id]));
     const next = Math.max(0, Math.min((settings.mix[id] ?? 0) + by, left[id] ?? MOST, (settings.mix[id] ?? 0) + MOST - total));
@@ -153,7 +153,7 @@ export default function GameSetup({ again, editing = false, used, onReady, onBac
   };
   const fillable = (id: string) => sources?.find((s) => s.id === id && s.fill && !s.size);
   const packs = (sources ?? []).filter((s) => s.kind === 'pack');
-  const offered = [...(packs.length > PACK_ROWS ? packs.filter((s) => settings.mix[s.id] || touched.includes(s.id) || (s.fill && !s.size)) : packs).map((s) => s.id), REGULAR, ...(ready[CLOSEST].length || settings.mix[CLOSEST] ? [CLOSEST] : []), TUNES, ...(sources?.some((s) => s.id === EMOJIS) ? [EMOJIS] : [])];
+  const offered = [...(packs.length > PACK_ROWS ? packs.filter((s) => settings.mix[s.id] || touched.includes(s.id) || (s.fill && !s.size)) : packs).map((s) => s.id), REGULAR, ...(ready[CLOSEST].length || settings.mix[CLOSEST] ? [CLOSEST] : []), TUNES, ...(sources?.some((s) => s.id === EMOJIS) ? [EMOJIS] : []), OUT_LOUD];
   const rows = [...new Set([...offered, ...chosen, ...touched])];
   const more = (sources ?? []).filter((s) => !rows.includes(s.id));
 
@@ -170,7 +170,7 @@ export default function GameSetup({ again, editing = false, used, onReady, onBac
     try {
       const board = deal(await Promise.all(chosen.map(async (id) => ({
         title: id === REGULAR ? 'Mixed bag' : titleOf(id), count: take(id),
-        questions: allowed(id === REGULAR ? await regularQuestions(settings) : id === TUNES ? (chosen.length > 1 ? songs.map((q) => ({ ...q, row: TUNES_TITLE })) : songs) : ready[id] ?? [], settings, used),
+        questions: allowed(id === REGULAR ? await regularQuestions(settings) : id === TUNES ? (chosen.length > 1 ? songs.map((q) => ({ ...q, row: TUNES_TITLE })) : songs) : id === OUT_LOUD ? outLoud(take(id)) : ready[id] ?? [], settings, used),
       }))));
       if (!board.length) throw new Error('Those choices leave no questions. Add another source or level.');
       await onReady(cleanCode(code), settings, board);
@@ -195,7 +195,7 @@ export default function GameSetup({ again, editing = false, used, onReady, onBac
                 {sources === null && <p role="status">Loading the packs…</p>}
                 {sources !== null && rows.map((id) => (
                   <div key={id} className="mixrow">
-                    <span><b>{titleOf(id)}</b><small>{left[id] === undefined ? '' : `${left[id].toLocaleString()} to draw from`}</small></span>
+                    <span><b>{titleOf(id)}</b><small>{id === OUT_LOUD ? 'The judge asks it out loud' : left[id] === undefined ? '' : `${left[id].toLocaleString()} to draw from`}</small></span>
                     <button type="button" className="btn quiet" aria-label={`Fewer from ${titleOf(id)}`} disabled={!settings.mix[id]} onClick={(e) => change(id, -STEP, e.currentTarget)}>−</button>
                     <output>{take(id)}</output>
                     <button type="button" className="btn quiet" aria-label={`More from ${titleOf(id)}`} disabled={total >= MOST || left[id] === 0 || (!settings.mix[id] && chosen.length >= MAX_SOURCES)} onClick={(e) => change(id, STEP, e.currentTarget)}>+</button>
