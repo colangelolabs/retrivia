@@ -7,6 +7,8 @@ export type Heard = 'right' | 'close' | 'wrong';
 const SMALL = new Set(['and', 'of', 'in', 'on', 'at', 'to', 'for', 'from', 'by', 'with', 'or', 'is', 'it', 'its', 'im', 'um', 'my', 'i', 'think', 'no', 'not', 'what', 'who']);
 /** Words that may stand around a whole answer without changing it. "Not" and "or" are left out, because they do. */
 const AROUND = new Set(['um', 'uh', 'er', 'i', 'im', 'it', 'its', 'is', 'think', 'thinks', 'answer', 'they', 'he', 'she', 'said', 'that', 'thats', 'probably', 'maybe', 'by', 'called', 'of', 'in']);
+/** Two-word bands, whose second word is not a last name that would do by itself. */
+const BANDS = new Set(['Backstreet Boys', 'Beastie Boys', 'Bee Gees', 'Black Sabbath', 'Blue Swede', 'Canned Heat', 'Counting Crows', 'Crowded House', 'Culture Club', 'Daft Punk', 'Depeche Mode', 'Dire Straits', 'Dropkick Murphys', 'Duran Duran', 'Foo Fighters', 'Imagine Dragons', 'Led Zeppelin', 'Linkin Park', 'Looking Glass', 'Lynyrd Skynyrd', 'New Order', 'One Direction', 'Pink Floyd', 'Rascal Flatts', 'Savage Garden', 'Simple Minds', 'Smash Mouth', 'Soft Cell', 'Spice Girls', 'Spin Doctors', 'Thin Lizzy', 'Twisted Sister', 'Village People']);
 const alike = (a: string, b: string) => a === b || editDistance(a, b, typosAllowed(b)) <= typosAllowed(b);
 
 /** Roughly how a word sounds, so that the usual ways of misspelling it come out the same. */
@@ -19,6 +21,12 @@ const sound = (s: string) => s.replace(/ /g, '').replace(/ph/g, 'f').replace(/ck
 function misspelled(typed: string, answer: string): boolean {
   if (!typed || /\d/.test(answer + typed)) return false;
   const letters = answer.replace(/ /g, '').length;
+  // In an answer of several words, each one that differs has to pass by itself: "Mets" is not "Jets".
+  const words = answer.split(' ');
+  const given = typed.split(' ');
+  if (words.length > 1 && words.length === given.length) {
+    return words.every((w, i) => w === given[i] || (w.length >= 5 && sound(given[i]) === sound(w)) || (w.length >= 6 && given[i][0] === w[0] && editDistance(given[i], w, w.length >= 12 ? 2 : 1) <= (w.length >= 12 ? 2 : 1)));
+  }
   if (letters >= 5 && sound(typed) === sound(answer)) return true;
   if (typed[0] !== answer[0]) return false;
   return letters >= 8 && editDistance(typed, answer, letters >= 12 ? 2 : 1) <= (letters >= 12 ? 2 : 1);
@@ -59,18 +67,19 @@ export function hear(typed: string, q: Pick<Question, 'text' | 'answer' | 'also'
   if (!said.length) return 'wrong';
   const asked = new Set(plain(q.text).split(' '));
   const words = (s: string) => s.split(' ').filter((w) => w && !SMALL.has(w));
-  const meant = said.filter((w) => !AROUND.has(w)).join(' ');
   for (const answer of answers) {
     const a = plain(answer);
     if (!a) continue;
-    const bare = a.split(' ').filter((w) => !AROUND.has(w)).join(' ') || a;
+    // The words around are taken from what was said, never from the answer: "Call Me" is not "Call Me Maybe".
+    const part = new Set(a.split(' '));
+    const meant = said.filter((w) => !AROUND.has(w) || part.has(w)).join(' ');
     // The whole answer, perhaps misspelled or with words around it.
-    if (heard === a || meant === bare || misspelled(heard, a) || misspelled(meant, bare)) return 'right';
+    if (heard === a || meant === a || misspelled(heard, a) || misspelled(meant, a)) return 'right';
     // All of it but words that the question has already said, as "Pacific" for the largest ocean.
     const own = words(a).filter((w) => !asked.has(w));
     if (own.length && own.length < words(a).length && (meant === own.join(' ') || misspelled(meant, own.join(' ')))) return 'right';
     // A person's last name, when the question asks who.
-    const name = /^(?:[A-Z][\w'’.-]* ){1,2}[A-Z][a-z'’-]{2,}$/.test(answer) ? a.split(' ').at(-1)! : '';
+    const name = !BANDS.has(answer) && /^(?:[A-Z][\w'’.-]* ){1,2}[A-Z][a-z'’-]{2,}$/.test(answer) ? a.split(' ').at(-1)! : '';
     if (/\bwho(se|m)?\b/i.test(q.text) && name.length >= 4 && !asked.has(name) && (meant === name || misspelled(meant, name))) return 'right';
   }
   if (verdict === 'close') return 'close';
@@ -101,6 +110,6 @@ function named(typed: string, names: string[]): Heard {
 export function hearTune(typed: string, title: string, artist: string): { song: Heard; artist: Heard } {
   const each = [artist, ...artist.split(' and ')];
   // "Swift" for Taylor Swift. Only for a two-word name, not a band's such as The White Stripes.
-  const lasts = each.filter((a) => /^[A-Z][a-z]+ [A-Z][a-z]{3,}$/.test(a)).map((a) => a.split(' ')[1]);
+  const lasts = each.filter((a) => !BANDS.has(a) && /^[A-Z][a-z]+ [A-Z][a-z]{3,}$/.test(a)).map((a) => a.split(' ')[1]);
   return { song: named(typed, [title, title.replace(/\s*\(.*?\)/g, '')]), artist: named(typed, [...each, ...lasts]) };
 }

@@ -87,8 +87,10 @@ function take({ title, questions, count }: Source, rows: number, random: () => n
   // One row for many subjects, or subjects too small to fill the board: gather what is left over into one row.
   if (names.length > rows && (rows === 1 || !fits)) {
     const rest = shuffle(names.splice(rows - 1).flatMap((name) => byRow.get(name)!), random);
-    names.push(title);
-    byRow.set(title, rest.map((q) => ({ ...q, row: title })));
+    // A subject with the same name as the pack that has its own row takes the rest in, and is not written over.
+    const own = names.includes(title) ? byRow.get(title)! : [];
+    if (!own.length) names.push(title);
+    byRow.set(title, [...own, ...rest.map((q) => ({ ...q, row: title }))]);
   }
   const board = names.slice(0, rows).map((name) => byRow.get(name)!);
   const had = board.map(() => new Map<string | undefined, number>());

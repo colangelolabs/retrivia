@@ -287,7 +287,7 @@ export function guestRoom(open: OpenLink, channel: string, me: { id: string; nam
       let lost = state.lost;
       if (mine) {
         // A press is kept until the host shows that it has it, even once someone else is up.
-        if (view.heard.includes(me.id) || view.beaten.includes(me.id) || view.up === me.id) mine = null;
+        if (view.heard.includes(me.id) || view.beaten.includes(me.id) || view.up === me.id || view.marks[me.id]) mine = null;
         else if (mine.turn !== view.turn || view.phase !== 'ask') { mine = null; lost++; }
       }
       if (said && (view.turn !== said.turn || view.up !== said.up || view.phase !== said.phase)) said = null;

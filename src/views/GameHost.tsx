@@ -224,7 +224,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   const [player] = useState(soundPlayer);
   const [once] = useState(() => oneTap());
   /** The question whose answer this phone is looking at, or asking about looking at. */
-  const [peek, setPeek] = useState<{ asked: number; sure: boolean } | null>(null);
+  const [peek, setPeek] = useState<{ id: string; sure: boolean } | null>(null);
   /** The turn whose song has been played, and how often. */
   const [song, setSong] = useState({ turn: 0, times: 0 });
   const me = playing ? first.seat.player : null;
@@ -305,7 +305,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   }
 
   if (setup) {
-    return <GameSetup again used={used} report={report} onHome={goHome} onBack={() => setSetup(false)} onReady={async (_, settings, questions) => { act((g) => hush(newGame(GAME_NAME, questions, { ...rulesOf(settings), noJudge: g.noJudge }, g.players, g.turn), g.quiet)); setChoosingFor(null); setSetup(false); }} />;
+    return <GameSetup again used={used} report={report} onHome={goHome} onBack={() => setSetup(false)} onReady={async (_, settings, questions) => { act((g) => hush(newGame(GAME_NAME, questions, { ...rulesOf(settings), noJudge: g.noJudge }, g.players, g.turn), g.quiet)); setChoosingFor(null); setPeek(null); setSetup(false); }} />;
   }
 
   const guessing = !!view.question?.unit;
@@ -322,7 +322,9 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   const awayIds = view.players.filter((p) => view.buzzers[p.id] === 'away').map((p) => p.id);
   /** The host's player, if they have not had their go at the question that is up, and so would sit it out to see the answer. */
   const mayBuzz = !!me && view.up !== me && !view.marks[me] && !view.out.includes(me) && !state.game.guesses[me];
-  const peeking = view.phase === 'ask' && peek?.asked === view.asked ? peek : null;
+  /** Not while the host is answering or has a guess in, since the answer would still count for them. */
+  const canPeek = view.phase === 'ask' && !!question && !(me && (view.up === me || state.game.guesses[me]));
+  const peeking = canPeek && peek?.id === question.id ? peek : null;
   const secret = peeking?.sure && question ? (
     <div className="secret">
       <small>Only on this phone</small>
@@ -332,10 +334,10 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   ) : null;
   function look() {
     if (peeking) setPeek(null);
-    else setPeek({ asked: view!.asked, sure: !mayBuzz });
+    else setPeek({ id: question!.id, sure: !mayBuzz });
   }
   function lookNow() {
-    setPeek({ asked: view!.asked, sure: true });
+    setPeek({ id: question!.id, sure: true });
     if (me) act((g, now) => sitOut(g, me, now));
   }
   const showPlayers = (id: string) => once(() => { setChosen(id); setMenu('players'); });
@@ -429,7 +431,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
       <Bar onHome={goHome}>
         <MyScore view={view} me={me} />
         {/* Up here, so that it is never taken for the button that shows the answer to everyone. */}
-        {view.phase === 'ask' && !mine && <button className="barbtn" type="button" aria-pressed={!!peeking} onClick={() => once(look)}>{peeking ? 'Hide' : 'Peek'}</button>}
+        {canPeek && !mine && <button className="barbtn" type="button" aria-pressed={!!peeking} onClick={() => once(look)}>{peeking ? 'Hide' : 'Peek'}</button>}
         <button className="barbtn" type="button" onClick={() => once(() => setMenu('menu'))}>Menu</button>
       </Bar>
       <main className="screen">

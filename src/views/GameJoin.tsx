@@ -129,7 +129,7 @@ function Playing({ saved, onLeave }: { saved: Saved; onLeave: (left: Seat, why: 
       <Bar onHome={() => setLeaving(true)}>{view && <MyScore view={view} me={seat.player} />}<LeaveButton onLeave={() => onLeave(seat, '')} /></Bar>
       <main className="screen">
         {/* While a question is up the buzzer says it, so that nothing moves under a thumb. */}
-        {(!view || !inGame || (!state?.live && view.phase !== 'ask')) && <p className="notice" role="status">{view && !inGame ? 'Letting you in…' : 'Waiting for the game master’s phone. Is its screen on?'}</p>}
+        {(!view || !inGame || (!state?.live && (view.phase !== 'ask' || !!view.question?.unit))) && <p className="notice" role="status">{view && !inGame ? 'Letting you in…' : 'Waiting for the game master’s phone. Is its screen on?'}</p>}
         {dropped && <p className="toast" role="alert">Your last press didn’t get through.</p>}
         {view && inGame && (
           <>

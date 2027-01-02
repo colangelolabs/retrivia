@@ -322,7 +322,10 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .playing .gmbar [aria-disabled="true"] { opacity: 0.45; }
 .playing .ruling ~ .game > .buzzer, .playing .peek ~ .game > .buzzer { min-height: 90px; }
 .ruling ~ .game .line small, .peek ~ .game .line small { display: none; }
-.snug .ruling ~ .game > .buzzer, .snug .peek ~ .game > .buzzer { display: none; }
+/* On a short screen the button goes, and the line above it counts down. */
+.playing.snug .ruling ~ .game > .buzzer, .playing.snug .peek ~ .game > .buzzer { flex: none; container-type: normal; min-height: 0; }
+.playing.snug .ruling ~ .game > .buzzer .push, .playing.snug .peek ~ .game > .buzzer .push { display: none; }
+.playing.snug .ruling ~ .game > .buzzer .left, .playing.snug .peek ~ .game > .buzzer .left { display: inline; margin-left: 8px; }
 .peek { text-align: center; }
 .secret { text-align: center; overflow-wrap: anywhere; color: var(--muted); }
 /* The judge's phone, where the buzzer would be. Big buttons, and nothing to type. */
