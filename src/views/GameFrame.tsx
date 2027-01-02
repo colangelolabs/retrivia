@@ -16,7 +16,7 @@ export default function GameFrame({ children }: { children: ReactNode }) {
   const { zoom, height, top } = fit;
   return (
     <FitContext.Provider value={fit}>
-      <div className={`playing${fit.keys ? ' keys' : ''}${fit.snug ? ' snug' : ''}${fit.wide ? ' wide' : ''}`} style={{ zoom, '--z': zoom, height, top } as CSSProperties}>{children}</div>
+      <div className={`playing${fit.keys ? ' keys' : ''}${fit.snug ? ' snug' : ''}${fit.wide ? ' wide' : ''}`} style={{ zoom, '--z': zoom, '--h': height, height, top } as CSSProperties}>{children}</div>
     </FitContext.Provider>
   );
 }

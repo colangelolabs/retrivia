@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { adjust, correct, drop, finish, GAME_NAME, guess, hush, join, mayJudge, newGame, openNow, pick, playOn, playSound, reveal, rule, sitOut, skip, split, start, takeOver, tap, toBoard, undo, type Clip, type Game, type Mark, type Part, type Question, type View } from '../lib/game';
+import { adjust, correct, drop, finish, GAME_NAME, guess, hush, join, mayJudge, newGame, openNow, pick, playOn, playSound, remove, reveal, rule, sitOut, skip, split, start, takeOver, tap, toBoard, undo, type Clip, type Game, type Mark, type Part, type Question, type View } from '../lib/game';
 import { hostRoom, type HostRoom, type HostState } from '../lib/gameRoom';
 import { games, type Seat } from '../lib/gameServer';
 import type { GameSettings } from '../lib/gameSetup';
@@ -202,6 +202,9 @@ function Copies({ code }: { code: string }) {
   );
 }
 
+/** Points a game master can add or take by hand. Half of a Name That Tune question is 50, and a fair share may be less. */
+const STEPS = [10, 50, 100];
+
 const rulesOf = (s: GameSettings) => ({ losePoints: s.losePoints, answerMs: s.answerSeconds * 1000, judging: s.judging });
 
 function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: ReadonlySet<string>; onAsked: (id: string) => void; onEnd: () => void; report: (e: unknown) => void }) {
@@ -277,6 +280,11 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
     plays.current = true; setPlaying(true);
     act((g) => join(g, first.seat.player, name));
   }
+  /** The game master's own player has no seat to take away, and goes by leaving the game. */
+  function stopPlaying(id: string) {
+    plays.current = false; setPlaying(false);
+    act((g, now) => remove(g, id, now));
+  }
   async function removePlayer(id: string) {
     asking.current++;
     try {
@@ -306,7 +314,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   }
 
   if (setup) {
-    return <GameSetup again used={used} report={report} onHome={goHome} onBack={() => setSetup(false)} onReady={async (_, settings, questions) => { act((g) => hush(newGame(GAME_NAME, questions, { ...rulesOf(settings), noJudge: g.noJudge }, g.players, g.turn + 1), g.quiet)); setChoosingFor(null); setPeek(null); setSetup(false); }} />;
+    return <GameSetup again editing={view.phase === 'lobby'} used={used} report={report} onHome={goHome} onBack={() => setSetup(false)} onReady={async (_, settings, questions) => { act((g) => { const next = hush(newGame(GAME_NAME, questions, { ...rulesOf(settings), noJudge: g.noJudge }, g.players, g.turn + 1), g.quiet); return g.phase === 'lobby' ? { ...next, players: g.players } : next; }); setChoosingFor(null); setPeek(null); setSetup(false); }} />;
   }
 
   const guessing = !!view.question?.unit;
@@ -384,10 +392,13 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
             <div className="dock fixes">
               {markable(who.id) && !guessing && fixesFor(question, view, who.id).filter(([mark]) => mark !== view.marks[who.id]).map(([mark, word]) => <button key={mark} className="btn" type="button" onClick={() => press((g, now) => correct(g, who.id, mark, now))}>{view.question?.both ? `Mark: ${word}` : mark === 'right' ? 'Mark it right' : 'Mark it wrong'}</button>)}
               {markable(who.id) && guessing && <button className="btn" type="button" onClick={() => press((g, now) => correct(g, who.id, right ? 'wrong' : 'right', now))}>{right ? 'Take the points' : 'Give the points'}</button>}
-              <button className="btn quiet" type="button" aria-label={`Take 100 points from ${who.name}`} onClick={() => press((g) => adjust(g, who.id, -100))}>−100</button>
-              <button className="btn quiet" type="button" aria-label={`Give ${who.name} 100 points`} onClick={() => press((g) => adjust(g, who.id, 100))}>+100</button>
+              <div className="steps" role="group" aria-label={`Change ${who.name}'s points`}>
+                {[-1, 1].flatMap((sign) => STEPS.map((n) => <button key={sign * n} className="btn quiet" type="button" aria-label={sign < 0 ? `Take ${n} points from ${who.name}` : `Give ${who.name} ${n} points`} onClick={() => press((g) => adjust(g, who.id, sign * n))}>{sign < 0 ? '−' : '+'}{n}</button>))}
+              </div>
               {view.judging && <button className="btn quiet judging" type="button" onClick={() => press((g) => mayJudge(g, who.id, g.noJudge.includes(who.id)))}>{state.game.noJudge.includes(who.id) ? 'Let them judge' : 'Never ask to judge'}</button>}
-              {who.id !== me && <button className="btn danger" type="button" onClick={() => once(() => { setChosen(null); void removePlayer(who.id); })}>Remove {who.name}</button>}
+              {who.id === me
+                ? <button className="btn danger" type="button" onClick={() => once(() => { setChosen(null); stopPlaying(who.id); })}>Stop playing</button>
+                : <button className="btn danger" type="button" onClick={() => once(() => { setChosen(null); void removePlayer(who.id); })}>Remove {who.name}</button>}
             </div>
           )}
           <div className="dock"><button className="btn primary" type="button" onClick={() => once(() => setMenu('menu'))}>Back to the menu</button></div>
@@ -435,7 +446,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
         {canPeek && !mine && <button className="barbtn" type="button" aria-pressed={!!peeking} onClick={() => once(look)}>{peeking ? 'Hide' : 'Peek'}</button>}
         <button className="barbtn" type="button" onClick={() => once(() => setMenu('menu'))}>Menu</button>
       </Bar>
-      <main className="screen">
+      <main className="screen hosting">
         {!state.up && <p className="notice warn" role="status">Connecting…</p>}
         {view.phase === 'lobby' ? (
           <>
@@ -477,6 +488,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
         {view.phase === 'lobby' && (
           <div className="dock">
             <button className="btn primary" type="button" disabled={!view.players.length} onClick={() => press((g) => start(g))}>Start with {view.players.length} {view.players.length === 1 ? 'player' : 'players'}</button>
+            <button className="btn" type="button" onClick={() => once(() => setSetup(true))}>Change the game</button>
           </div>
         )}
         {view.phase === 'pick' && !showing && !done && (other || ruled) && (
