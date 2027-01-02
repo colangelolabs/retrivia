@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { correct, drop, endGo, guess, join, judge, LEAD_MS, MAX_PLAYERS, MOST_READ_MS, newGame, pick, READ_MS, readMs, remove, REOPEN_MS, reveal, setMark, SETTLE_MS, skip, start, tap, tick, toBoard, viewOf, wordFor, type Game, type Question } from './game';
+import { adjust, correct, drop, endGo, guess, join, judge, LEAD_MS, MAX_PLAYERS, MOST_READ_MS, newGame, openNow, pick, READ_MS, readMs, remove, REOPEN_MS, reveal, rule, setMark, SETTLE_MS, sitOut, skip, split, start, STEAL_MS, tap, tick, toBoard, undo, viewOf, wordFor, type Game, type Question } from './game';
 import { allowed, CLOSEST, deal, splitClosest } from './gameSetup';
 
 const q = (id: string, row = 'History', level = 1, more: Partial<Question> = {}): Question => ({
@@ -210,6 +210,11 @@ describe('showing how a question ended', () => {
     expect(ben).toMatchObject({ picker: 'ben', boardAt: SETTLED + 10_000 + READ_MS });
     expect(scores(ben)).toMatchObject({ Ann: 0, Ben: 300 });
   });
+  it('cannot be undone over a mark put right by hand', () => {
+    const fixed = correct({ ...right, ruled: { id: 'ann', marks: {}, found: null, late: [] } }, 'ben', 'right', SETTLED + 9000);
+    expect(fixed.ruled).toBeNull();
+    expect(undo(fixed)).toBe(fixed);
+  });
 });
 
 describe('a closest guess', () => {
@@ -347,5 +352,93 @@ describe('dealing a board', () => {
   it('leaves out levels, pictures, sounds and used questions', () => {
     const all = [q('1'), q('2', 'A', 2), q('3', 'A', 1, { picture: '/p' }), q('4', 'A', 1, { sound: '/s' }), q('5')];
     expect(allowed(all, { levels: [1], pictures: false, sounds: false }, new Set(['5'])).map((x) => x.id)).toEqual(['1']);
+  });
+});
+
+describe('a tune with one half given', () => {
+  const tune = (rules = RULES) => {
+    let g = newGame('Test', [q('t', 'Songs', 2, { artist: 'Somebody', clip: { video: 'abcdefghijk', start: 0 } }), q('u', 'Songs', 1)], rules);
+    for (const name of ['Ann', 'Ben', 'Cat']) g = join(g, name.toLowerCase(), name);
+    g = pick(start(g, () => 0), 'ann', 'Songs', 2, T);
+    return tick(tap(g, 'ben', 1, OPEN, OPEN), SETTLED);
+  };
+  const halved = (rules = RULES) => split(tune(rules), 'song', SETTLED);
+  const again = (g: Game, id: string) => tick(tap(g, id, g.turn, g.openAt, g.openAt), g.openAt + SETTLE_MS);
+
+  it('gives half the points and opens the buzzers to the others for the rest, after time to read', () => {
+    const g = halved();
+    expect(scores(g)).toEqual({ Ann: 0, Ben: 100, Cat: 0 });
+    expect(g).toMatchObject({ phase: 'ask', up: null, found: 'song', openAt: SETTLED + STEAL_MS });
+    expect(viewOf(g).answer).toBeNull();
+    expect(tap(g, 'cat', g.turn, SETTLED + 10, SETTLED + 10)).toBe(g);
+    expect(openNow(g, SETTLED + 10).openAt).toBe(SETTLED + 10);
+    const open = openNow(g, SETTLED + 10);
+    expect(tap(open, 'ben', open.turn, open.openAt, open.openAt)).toBe(open);
+    const won = rule(again(open, 'cat'), 'right', open.openAt + 2000);
+    expect(scores(won)).toEqual({ Ann: 0, Ben: 100, Cat: 100 });
+    expect(won).toMatchObject({ phase: 'pick', picker: 'ben', marks: { ben: 'half', cat: 'half' } });
+  });
+  it('costs half for missing the half that was left', () => {
+    const g = halved({ ...RULES, losePoints: true });
+    const missed = rule(again(g, 'cat'), 'wrong', g.openAt + 2000);
+    expect(scores(missed)).toEqual({ Ann: 0, Ben: 100, Cat: -100 });
+    expect(scores(undo(missed))).toEqual({ Ann: 0, Ben: 100, Cat: 0 });
+  });
+  it('ends once nobody is left to try, with the first player choosing next', () => {
+    let g = halved();
+    for (const id of ['cat', 'ann']) g = rule(again(g, id), 'wrong', g.openAt + 2000);
+    expect(g).toMatchObject({ phase: 'pick', picker: 'ben' });
+    expect(reveal(halved(), SETTLED + 1)).toMatchObject({ phase: 'pick', picker: 'ben' });
+  });
+  it('is not skipped once a half is won, and the split can be taken back', () => {
+    const g = halved();
+    expect(drop(g)).toBe(g);
+    const back = undo(g);
+    expect(back).toMatchObject({ phase: 'ask', up: 'ben', found: null });
+    expect(scores(back)).toEqual({ Ann: 0, Ben: 0, Cat: 0 });
+  });
+});
+
+describe('taking a ruling back', () => {
+  it('puts the player up again with the points as they were, while the answer is still hidden', () => {
+    const missed = rule(buzzed(['ben'], { ...RULES, losePoints: true }), 'wrong', SETTLED);
+    expect(scores(missed).Ben).toBe(-300);
+    const back = undo(missed);
+    expect(back).toMatchObject({ phase: 'ask', up: 'ben', marks: {}, turn: missed.turn + 1 });
+    expect(scores(back).Ben).toBe(0);
+    expect(scores(rule(back, 'right', SETTLED + 1)).Ben).toBe(300);
+  });
+  it('only marks again once the answer has been shown', () => {
+    const done = rule(buzzed(['ben']), 'right', SETTLED);
+    const back = undo(done);
+    expect(back).toMatchObject({ phase: 'judge', up: 'ben', boardAt: 0 });
+    expect(scores(back).Ben).toBe(0);
+    expect(scores(rule(back, 'wrong', SETTLED + 1)).Ben).toBe(0);
+  });
+  it('is gone once the next question is chosen or the player is removed', () => {
+    const done = rule(buzzed(['ben']), 'right', SETTLED);
+    const next = pick(done, done.picker, 'History', 1, SETTLED + 1);
+    expect(undo(next)).toBe(next);
+    const without = remove(done, 'ben', SETTLED + 1);
+    expect(undo(without)).toBe(without);
+  });
+  it('is never needed to put points right by hand', () => {
+    expect(scores(adjust(started(), 'cat', 100)).Cat).toBe(100);
+  });
+});
+
+describe('sitting a question out', () => {
+  it('stops the buzzer for that player only, until the next question', () => {
+    const g = sitOut(asked(), 'ann', OPEN);
+    expect(tap(g, 'ann', 1, OPEN, OPEN)).toBe(g);
+    expect(viewOf(g).buzzers).toMatchObject({ ann: 'sat', ben: 'ready' });
+    expect(tap(g, 'ben', 1, OPEN, OPEN)).not.toBe(g);
+    const done = reveal(g, OPEN + 1);
+    expect(viewOf(pick(done, done.picker, 'History', 1, OPEN + 2)).buzzers.ann).toBe('ready');
+  });
+  it('shows the answer once everyone else has missed', () => {
+    let g = sitOut(asked(), 'ann', OPEN);
+    for (const id of ['ben', 'cat', 'dan']) g = rule(tick(tap(g, id, g.turn, g.openAt, g.openAt), g.openAt + SETTLE_MS), 'wrong', g.openAt + SETTLE_MS);
+    expect(g.phase).toBe('pick');
   });
 });

@@ -316,3 +316,20 @@ html:has(.playing), body:has(.playing) { height: 100%; overflow: hidden; backgro
 .guesses.two { display: grid; grid-template-columns: 1fr 1fr; }
 .guesses.two li { padding: 6px 8px; }
 .guesses.two small { display: none; }
+
+/* For a ruling, at the top of the screen, well away from the buzzer. */
+.playing .gmbar [aria-disabled="true"] { opacity: 0.45; }
+.playing .ruling ~ .game > .buzzer, .playing .peek ~ .game > .buzzer { min-height: 90px; }
+.ruling ~ .game .line small, .peek ~ .game .line small { display: none; }
+/* On a short screen the button goes, and the line above it counts down. */
+.playing.snug .ruling ~ .game > .buzzer, .playing.snug .peek ~ .game > .buzzer { flex: none; container-type: normal; min-height: 0; }
+.playing.snug .ruling ~ .game > .buzzer .push, .playing.snug .peek ~ .game > .buzzer .push { display: none; }
+.playing.snug .ruling ~ .game > .buzzer .left, .playing.snug .peek ~ .game > .buzzer .left { display: inline; margin-left: 8px; }
+.peek { text-align: center; }
+.secret { text-align: center; overflow-wrap: anywhere; color: var(--muted); }
+.playing .secret p { color: var(--ink); font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+.wide .ruling, .wide .peek { flex-direction: column; align-items: stretch; }
+.playing .board li.tappable { cursor: pointer; }
+.playing .offline { flex: none; align-self: center; }
+.playing .fixes { flex-wrap: wrap; }
+.toast { position: fixed; z-index: 20; left: 12px; right: 12px; top: 12px; margin: 0; padding: 12px 16px; border-radius: 16px; background: #f2f0ea; color: #140d0b; font-weight: 700; text-align: center; pointer-events: none; }

@@ -29,6 +29,8 @@ export type HostMessage =
 export const BEAT_MS = 4000;
 const RESEND_MS = 350;
 const PING_MS = 10_000;
+/** Without a view for this long, a phone says that it is reconnecting. The host sends one every BEAT_MS. */
+export const QUIET_MS = 6000;
 /** Without a view for this long, the connection or the host is gone. */
 export const STALE_MS = 11_000;
 /** Without a word from a device for this long, it is shown as not connected. */
@@ -176,6 +178,8 @@ export interface GuestState {
   ended: boolean;
   /** The turn this phone has pressed for, or 0. */
   tapped: number;
+  /** How many presses from this phone never reached the host, so that each can be owned up to. */
+  lost: number;
   /** The last closest guess sent from here, and the turn it was for. It has arrived once the view's `guessed` holds its `n`. */
   guess: { turn: number; value: number; n: number } | null;
   /** Add to this device's clock to get the host's. */
@@ -194,7 +198,7 @@ export interface GuestRoom {
 
 /** `reseat` asks the server which channel this device's seat is good for: null means it has none any more. */
 export function guestRoom(open: OpenLink, channel: string, me: { id: string; name: string }, reseat: () => Promise<string | null>, onChange: (s: GuestState | null) => void, now: () => number = Date.now): GuestRoom {
-  let state: GuestState = { view: null, live: false, ended: false, tapped: 0, guess: null, offset: 0 };
+  let state: GuestState = { view: null, live: false, ended: false, tapped: 0, lost: 0, guess: null, offset: 0 };
   let up = false;
   let heardAt = now();
   let newest = 0;
@@ -229,13 +233,18 @@ export function guestRoom(open: OpenLink, channel: string, me: { id: string; nam
       newest = m.n;
       heardAt = now();
       const view = m.view as View;
-      if (mine && (mine.turn !== view.turn || view.up || view.heard.includes(me.id))) mine = null;
+      let lost = state.lost;
+      if (mine) {
+        // A press is kept until the host shows that it has it, even once someone else is up.
+        if (view.heard.includes(me.id) || view.beaten.includes(me.id) || view.up === me.id || view.marks[me.id]) mine = null;
+        else if (mine.turn !== view.turn || view.phase !== 'ask') { mine = null; lost++; }
+      }
       if (wantedPick && (view.phase !== 'pick' || view.asked !== wantedPick.asked)) wantedPick = null;
       if (view.phase !== 'over' && !view.players.some((p) => p.id === me.id)) hello();
       atLeast = Math.max(atLeast, m.n - now());
       // Until a clock reading comes back this is close enough to buzz with.
       if (!samples.length) ping();
-      set({ view, live: true, offset: samples.length ? state.offset : atLeast });
+      set({ view, live: true, lost, offset: samples.length ? state.offset : atLeast });
     } else if (m.t === 'moved') void check();
     else if (m.t === 'ended' && !closed) { set({ ended: true }); close(); }
   }
@@ -265,7 +274,8 @@ export function guestRoom(open: OpenLink, channel: string, me: { id: string; nam
   const pings = setInterval(ping, PING_MS);
   const watch = setInterval(() => {
     const quiet = now() - heardAt;
-    if (quiet > STALE_MS) { if (state.live) set({ live: false }); heardAt = now(); void check(); }
+    if (quiet > QUIET_MS && state.live) set({ live: false });
+    if (quiet > STALE_MS) { heardAt = now(); void check(); }
   }, 1000);
 
   return {
@@ -291,6 +301,7 @@ export function guestRoom(open: OpenLink, channel: string, me: { id: string; nam
     },
     wake() {
       if (closed) return;
+      if (now() - heardAt > QUIET_MS && state.live) set({ live: false });
       if (now() - heardAt > BEAT_MS * 2) void check(); else { hello(); sync(); }
     },
     sleep() { if (up && !closed) link.send({ t: 'away', id: me.id }); },

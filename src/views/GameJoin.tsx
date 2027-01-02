@@ -70,6 +70,8 @@ function Playing({ saved, onLeave }: { saved: Saved; onLeave: (left: Seat, why: 
   /** Whether the way home has been pressed, which is asked about first. */
   const [leaving, setLeaving] = useState(false);
   const room = useRef<GuestRoom | null>(null);
+  /** Shown for a few seconds after a press that never reached the game master's phone. */
+  const [dropped, setDropped] = useState(false);
   const { seat, name } = saved;
   useScreenOn();
 
@@ -84,6 +86,13 @@ function Playing({ saved, onLeave }: { saved: Saved; onLeave: (left: Seat, why: 
 
   const view = state?.view;
   const ended = !!state?.ended;
+  const lost = state?.lost ?? 0;
+  useEffect(() => {
+    if (!lost) return;
+    setDropped(true);
+    const t = window.setTimeout(() => setDropped(false), 5000);
+    return () => window.clearTimeout(t);
+  }, [lost]);
   // Another tab may have joined a newer game since, and its seat stays.
   useEffect(() => { if (ended && read()?.seat.seat === seat.seat) write({ ...saved, over: true }); }, [ended, saved, seat]);
   // The question is never in the way of a buzz.
@@ -118,10 +127,12 @@ function Playing({ saved, onLeave }: { saved: Saved; onLeave: (left: Seat, why: 
     <>
       <Bar onHome={() => setLeaving(true)}>{view && <MyScore view={view} me={seat.player} />}<LeaveButton onLeave={() => onLeave(seat, '')} /></Bar>
       <main className="screen">
-        {(!state?.live || !view || !inGame) && <p className="notice" role="status">{view && !inGame ? 'Letting you in…' : 'Waiting for the game master’s phone. Is its screen on?'}</p>}
+        {/* While a question is up the buzzer says it, so that nothing moves under a thumb. */}
+        {(!view || !inGame || (!state?.live && (view.phase !== 'ask' || !!view.question?.unit))) && <p className="notice" role="status">{view && !inGame ? 'Letting you in…' : 'Waiting for the game master’s phone. Is its screen on?'}</p>}
+        {dropped && <p className="toast" role="alert">Your last press didn’t get through.</p>}
         {view && inGame && (
           <>
-            <GamePanel view={view} me={seat.player} seat={seat} offset={state.offset} tapped={state.tapped === view.turn} guess={guess} host={false} choosing={false} onTap={(at) => room.current?.tap(at)} onGuess={(value) => room.current?.guess(value)} onPick={(row, level) => room.current?.pick(row, level)} />
+            <GamePanel view={view} me={seat.player} seat={seat} offset={state.offset} tapped={state.tapped === view.turn} guess={guess} host={false} choosing={false} weak={!state.live} onTap={(at) => room.current?.tap(at)} onGuess={(value) => room.current?.guess(value)} onPick={(row, level) => room.current?.pick(row, level)} />
             <Scores view={view} me={seat.player} />
           </>
         )}

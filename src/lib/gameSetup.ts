@@ -85,8 +85,10 @@ function take({ title, questions, count }: Source, rows: number, random: () => n
   // One row for many subjects, or subjects too small to fill the board: gather what is left over into one row.
   if (names.length > rows && (rows === 1 || !fits)) {
     const rest = shuffle(names.splice(rows - 1).flatMap((name) => byRow.get(name)!), random);
-    names.push(title);
-    byRow.set(title, rest.map((q) => ({ ...q, row: title })));
+    // A subject with the same name as the pack that has its own row takes the rest in, and is not written over.
+    const own = names.includes(title) ? byRow.get(title)! : [];
+    if (!own.length) names.push(title);
+    byRow.set(title, [...own, ...rest.map((q) => ({ ...q, row: title }))]);
   }
   const board = names.slice(0, rows).map((name) => byRow.get(name)!);
   const had = board.map(() => new Map<string | undefined, number>());
@@ -108,8 +110,10 @@ export function deal(sources: Source[], random: () => number = Math.random): Que
   const wanted = sources.filter((s) => s.count > 0 && s.questions.length > 0).slice(0, MAX_ROWS);
   const rows = wanted.map(() => 1);
   const most = wanted.map((s) => new Set(s.questions.map((q) => q.row)).size);
-  for (let spare = MAX_ROWS - wanted.length; spare > 0 && rows.some((n, i) => n < most[i]); spare--) {
-    const each = wanted.map((s, i) => (rows[i] < most[i] ? s.count / rows[i] : 0));
+  // A row is only added while each row of that source still gets three questions, so that it can have every level.
+  const room = (i: number) => rows[i] < most[i] && wanted[i].count >= 3 * (rows[i] + 1);
+  for (let spare = MAX_ROWS - wanted.length; spare > 0 && rows.some((_, i) => room(i)); spare--) {
+    const each = wanted.map((s, i) => (room(i) ? s.count / rows[i] : 0));
     rows[each.indexOf(Math.max(...each))]++;
   }
   // The smallest source takes first, because it has the fewest to fall back on.

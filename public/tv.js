@@ -372,7 +372,7 @@
   function placeOf(list, i) { while (i && list[i - 1].score === list[i].score) i--; return i + 1; }
   function ranked() { return view.players.slice().sort(function (a, b) { return b.score - a.score; }); }
   // The same words as BUZZER_WORDS in src/lib/game.ts. Each state is also a class on the player's card.
-  var STATES = { ready: 'Ready', buzzed: 'Buzzed', first: 'Buzzed first', beaten: 'Too late', right: 'Right', half: 'Half right', wrong: 'Missed', away: 'Offline', idle: '' };
+  var STATES = { ready: 'Ready', buzzed: 'Buzzed', first: 'Buzzed first', beaten: 'Too late', right: 'Right', half: 'Half right', wrong: 'Missed', sat: 'Sitting out', away: 'Offline', idle: '' };
   // The same as GUESS_WORDS there, for a closest guess.
   var GUESS_STATES = { ready: 'Guessing', buzzed: 'Guess is in', right: 'Closest', wrong: '' };
   var COLORS = 12; // k0 to k11 in tv.css, in the order of PLAYER_COLORS in src/views/GamePanel.tsx
@@ -451,7 +451,7 @@
     var name = won.length > 1 ? el('p', 'who names', won.map(function (p) { return p.name; }).join(' and ')) : bigName(won[0].name);
     // Already on the screen since they buzzed, so it stays as it is.
     if (won[0].id === stage.up) name.className += ' still';
-    add(main, name, el('p', 'verdict', half(won[0]) ? 'got half' : !guess ? 'got it' : won.length > 1 ? 'tied' : 'was closest'), add(el('p', 'score'), tick(), el('span', 'plus', '+' + view.question.level * (half(won[0]) ? 50 : 100)), won.length > 1 ? el('small', '', ' each') : null), answerBlock());
+    add(main, name, el('p', 'verdict', half(won[0]) ? (won.length > 1 ? 'got half each' : 'got half') : !guess ? 'got it' : won.length > 1 ? 'tied' : 'was closest'), add(el('p', 'score'), tick(), el('span', 'plus', '+' + view.question.level * (half(won[0]) ? 50 : 100)), won.length > 1 ? el('small', '', ' each') : null), answerBlock());
   }
   /** A check mark that draws itself. */
   function tick() {
@@ -551,7 +551,7 @@
     var v = view, before = was, misses = 0, buzzed = Object.create(null), id;
     for (id in v.marks) if (v.marks[id] === 'wrong') misses++;
     var out = v.phase === 'ask' && v.up && v.dueAt && hostNow() >= v.dueAt ? v.dueAt : 0;
-    was = { asked: v.asked, phase: v.phase, misses: misses, boardAt: v.boardAt, out: out, buzzed: buzzed };
+    was = { asked: v.asked, phase: v.phase, misses: misses, found: v.found || null, boardAt: v.boardAt, out: out, buzzed: buzzed };
     // A TV that has just come in has missed nothing.
     if (!before) before = was;
     var quiet = v.quiet || ((playing || (v.question && v.question.tune)) && !v.up);
@@ -566,6 +566,7 @@
     if (v.phase === 'over') { if (before.phase !== 'over') sfx('win'); }
     else if (v.phase === 'ask' && v.asked !== before.asked) sfx('pick');
     else if (v.boardAt !== before.boardAt && ending()) sfx(gotIt().length ? 'right' : 'wrong');
+    else if (v.phase === 'ask' && v.found && !before.found) sfx('right');
     else if (v.phase === 'ask' && misses > before.misses) sfx('wrong');
     else if (out && out !== before.out) sfx('time');
   }
@@ -574,9 +575,11 @@
   function draw() {
     if (!view) return;
     cues();
-    var v = view, waiting = v.phase === 'ask' && hostNow() < v.showAt, missed = Object.keys(v.marks).pop();
+    var v = view, waiting = v.phase === 'ask' && hostNow() < v.showAt, missed = Object.keys(v.marks).filter(function (id) { return v.marks[id] === 'wrong'; }).pop();
+    // One half of a tune is taken, and the buzzers open again for the other after a moment to read.
+    var shut = v.phase === 'ask' && !v.up && hostNow() < v.openAt, rest = v.found === 'song' ? 'artist' : 'song';
     if (!stage) setStage();
-    var state = JSON.stringify([v.phase, v.players, v.picker, v.board, v.asked, v.up, v.marks, waiting, ending(), v.answer && 1, live, v.question && v.question.unit && [Object.keys(v.guessed).length, online()]]);
+    var state = JSON.stringify([v.phase, v.players, v.picker, v.board, v.asked, v.up, v.marks, waiting, ending(), v.answer && 1, live, v.found, v.found && shut, v.question && v.question.unit && [Object.keys(v.guessed).length, online()]]);
     if (state !== drawn) {
       drawn = state;
       var main = el('div', 'main ' + v.phase);
@@ -598,12 +601,15 @@
       } else if (v.phase === 'ask') {
         add(main, questionBlock(!!v.up));
         if (v.question.unit) add(main, el('p', 'rule', 'Type a number on your phone. The closest guess wins ' + v.question.level * 100 + '.'), el('p', 'muted', Object.keys(v.guessed).length + ' of ' + online() + ' guesses are in'));
-        else if (v.up) add(main, bigName(nameOf(v.up)), v.question.both ? el('p', 'rule', 'Say the song and the artist') : null, v.dueAt ? add(el('div', 'time'), el('i')) : null, v.dueAt ? el('p', 'clock', '') : null);
-        else add(main, v.question.sound ? el('p', 'tune', soundReady() ? '' : 'The sound is off on this TV') : null, missed ? el('p', 'rule', nameOf(missed) + ' missed') : null, v.question.both ? el('p', 'rule', 'Buzz, then say both out loud') : null, el('p', 'muted', v.question.both ? 'Know just one? It’s half the points.' : missed ? 'Everyone else can buzz' : 'Buzz when you know it'));
+        else if (v.up) add(main, bigName(nameOf(v.up)), v.question.both ? el('p', 'rule', v.found ? 'Say the ' + rest : 'Say the song and the artist') : null, v.dueAt ? add(el('div', 'time'), el('i')) : null, v.dueAt ? el('p', 'clock', '') : null);
+        else if (v.found) {
+          var first = v.players.filter(function (p) { return v.marks[p.id] === 'half' && (v.late || []).indexOf(p.id) < 0; })[0];
+          add(main, el('p', 'big', (first ? first.name + ' got' : 'Someone got') + ' the ' + v.found + '!'), el('p', 'rule', 'Who knows the ' + rest + '?'), el('p', 'muted', shut ? 'Get ready to buzz' : 'Buzz now. It’s worth half.'));
+        } else add(main, v.question.sound ? el('p', 'tune', soundReady() ? '' : 'The sound is off on this TV') : null, missed ? el('p', 'rule', nameOf(missed) + ' missed') : null, v.question.both ? el('p', 'rule', 'Buzz, then say both out loud') : null, el('p', 'muted', v.question.both ? 'Know just one? It’s half the points.' : missed ? 'Everyone else can buzz' : 'Buzz when you know it'));
       } else if (v.phase === 'judge' && v.question.unit) {
         add(main, questionBlock(true), answerBlock(), guesses());
       } else if (v.phase === 'judge') {
-        add(main, questionBlock(true), answerBlock(), el('p', 'big', v.question.both ? 'What did ' + nameOf(v.up) + ' get?' : 'Was ' + nameOf(v.up) + ' right?'));
+        add(main, questionBlock(true), answerBlock(), el('p', 'big', v.question.both && !v.found ? 'What did ' + nameOf(v.up) + ' get?' : 'Was ' + nameOf(v.up) + ' right?'));
       } else {
         var ol = el('ol', 'final'), order = ranked(), won = winner();
         order.forEach(function (p, i) { if (p.id !== won) add(ol, el('li', '', placeOf(order, i) + '. ' + p.name + ' ' + p.score)); });
