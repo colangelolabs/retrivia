@@ -25,6 +25,9 @@ describe('what the host is told about a spoken answer', () => {
       expect(hear(said, { text: 'Which one?', answer, also: [] })).not.toBe('right');
     }
     expect(hear('not Bing Crosby', q)).not.toBe('right');
+    for (const [said, answer] of [['New York Mets', 'New York Jets'], ['Republic of Iran', 'Republic of Iraq'], ['Call Me', 'Call Me Maybe'], ['My Life', "It's My Life"]]) {
+      expect(hear(said, { text: 'Which one?', answer, also: [] })).not.toBe('right');
+    }
     expect(hear('Frank Crosby', q)).not.toBe('right');
   });
   it('calls anything else wrong, also words that were in the question', () => {
@@ -42,6 +45,9 @@ describe('what the host is told about a tune', () => {
     expect(levitating('Dua Lipa')).toEqual({ song: 'wrong', artist: 'right' });
     expect(levitating('levitating by Madonna')).toEqual({ song: 'right', artist: 'wrong' });
     expect(levitating('New Rules')).toEqual({ song: 'wrong', artist: 'wrong' });
+  });
+  it('does not take half a band name for a last name', () => {
+    expect(hearTune('Radioactive Dragons', 'Radioactive', 'Imagine Dragons').artist).not.toBe('right');
   });
   it('needs neither the words in brackets nor every artist', () => {
     expect(hearTune('sweet dreams, Eurythmics', 'Sweet Dreams (Are Made of This)', 'Eurythmics')).toEqual({ song: 'right', artist: 'right' });

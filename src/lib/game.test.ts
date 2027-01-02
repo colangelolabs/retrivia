@@ -210,6 +210,11 @@ describe('showing how a question ended', () => {
     expect(ben).toMatchObject({ picker: 'ben', boardAt: SETTLED + 10_000 + READ_MS });
     expect(scores(ben)).toMatchObject({ Ann: 0, Ben: 300 });
   });
+  it('cannot be undone over a mark put right by hand', () => {
+    const fixed = correct({ ...right, ruled: { id: 'ann', marks: {}, found: null, late: [] } }, 'ben', 'right', SETTLED + 9000);
+    expect(fixed.ruled).toBeNull();
+    expect(undo(fixed)).toBe(fixed);
+  });
 });
 
 describe('a closest guess', () => {

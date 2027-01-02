@@ -286,7 +286,8 @@ export function judge(g: Game, mark: Mark, now: number): Game {
 
 /** Sets a mark, and has every screen show how the question ended now. With the closest guess taken from someone there is nothing to show until it is given to someone else. */
 export function correct(g: Game, id: string, mark: Mark, now: number): Game {
-  return { ...setMark(g, id, mark), boardAt: mark === 'wrong' && g.question?.closest ? 0 : now + readMs(g.question) };
+  // A mark put right by hand stands, so the last ruling can no longer be taken back over it.
+  return { ...setMark(g, id, mark), ruled: null, boardAt: mark === 'wrong' && g.question?.closest ? 0 : now + readMs(g.question) };
 }
 /** Stops showing how the question ended. */
 export const skip = (g: Game): Game => (g.boardAt ? { ...g, boardAt: 0 } : g);
