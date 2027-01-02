@@ -12,6 +12,9 @@ export interface Deck {
   owner_name: string | null;
 }
 
+/** A themed deck from the built-in library. */
+export interface Pack { id: string; title: string; subject: string; questions: number }
+
 export interface Card {
   id: string;
   deck_id: string;
@@ -77,6 +80,8 @@ export interface PlayStat { subject: string; difficulty: number; answered: numbe
 export interface Store {
   mode: 'local' | 'cloud';
   user(): Promise<User | null>;
+  /** What proves to the server who is signed in, or null when nobody is. */
+  accessToken(): Promise<string | null>;
   onAuthChange(fn: () => void): () => void;
   /** Emails a one-time sign-in link. botToken is what the bot check produced, when there is one. */
   signIn(email: string, botToken?: string): Promise<void>;
@@ -100,6 +105,9 @@ export interface Store {
   recordReview(day: string): Promise<void>;
   reviewDays(): Promise<Record<string, number>>;
   publicDecks(search: string): Promise<Deck[]>;
+  packs(): Promise<Pack[]>;
+  /** The deck of every question this user has reviewed, keyed by question id. */
+  reviewedDecks(): Promise<Map<string, string>>;
   subscribe(deckId: string): Promise<void>;
   unsubscribe(deckId: string): Promise<void>;
   reportDeck(deckId: string, reason: string): Promise<void>;

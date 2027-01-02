@@ -3,10 +3,13 @@ import type { AppData } from '../App';
 import { QuestionText, SubjectChips, snapCardToTop } from '../components/Question';
 import { resolveImage } from '../lib/images';
 import { checkAnswer } from '../lib/match';
+import { plainMath } from '../lib/math';
 import { compareAttempts, previousAttempt, rootOf } from '../lib/playStats';
 import { store } from '../lib/store';
 import { DIFFICULTIES, SUBJECTS, subjectName } from '../lib/subjects';
 import type { BankCount, Card, RoundSummary } from '../lib/types';
+import GameDoor from './GameDoor';
+import { MathText } from '../components/MathText';
 
 type Result = 'right' | 'wrong';
 /** What happened on one question: the verdict and what the player answered ('' when they passed). */
@@ -194,57 +197,60 @@ export default function Play({ data }: { data: AppData }) {
 
   if (!round) {
     return (
-      <main className="panel">
-        <h2>Play a round</h2>
-        <p>Random questions from the built-in library. Choose what you want to be asked, or leave everything unselected for a mix.</p>
-        <fieldset className="picks">
-          <legend>Subjects</legend>
-          {SUBJECTS.filter((s) => !counts || perSubject.has(s.id)).map((s) => (
-            <button key={s.id} type="button" className="pick" aria-pressed={subjects.includes(s.id)} onClick={() => setSubjects(toggle(subjects, s.id))}>
-              {s.name}{perSubject.has(s.id) && <small>{perSubject.get(s.id)}</small>}
-            </button>
-          ))}
-        </fieldset>
-        <fieldset className="picks">
-          <legend>Difficulty</legend>
-          {DIFFICULTIES.map((d) => (
-            <button key={d.id} type="button" className="pick" aria-pressed={levels.includes(d.id)} onClick={() => setLevels(toggle(levels, d.id))}>{d.name}</button>
-          ))}
-        </fieldset>
-        <fieldset className="picks">
-          <legend>Questions</legend>
-          {[5, 10, 20].map((n) => (
-            <button key={n} type="button" className="pick" aria-pressed={size === n} onClick={() => setSize(n)}>{n}</button>
-          ))}
-        </fieldset>
-        <fieldset className="picks">
-          <legend>Timer</legend>
-          {TIMERS.map((t) => (
-            <button key={t.id} type="button" className="pick" aria-pressed={timer === t.id} onClick={() => chooseTimer(t.id)}>{t.name}</button>
-          ))}
-          <p className="msg plain">{timer === 'off' ? 'Take as long as you like.' : `About ${timer === 'fast' ? 15 : 25} seconds a question, more for long ones. An answer after time runs out does not count.`}</p>
-        </fieldset>
-        <div className="row">
-          <button className="btn primary" type="button" disabled={busy || (counts !== null && available === 0)} onClick={() => void start()}>Start</button>
-          {counts !== null && <p className="msg plain" role="status">{available === 0 ? 'No questions match that choice.' : `${available.toLocaleString()} ${available === 1 ? 'question' : 'questions'} to draw from`}</p>}
-        </div>
-        {history.length > 0 && (
-          <section className="stack tight" aria-label="Past rounds">
-            <h3>Past rounds</h3>
-            {history.slice(0, 10).map((r) => (
-              <div className="item" key={r.id}>
-                <p className="q">{r.answered < r.questions ? `Stopped after ${r.answered} of ${r.questions}` : `${percentOf(r)}% · ${r.correct} of ${r.questions} right`}</p>
-                <div className="meta">
-                  <span>{whenOf(r.created_at)}</span>
-                  <span>{r.subjects.length ? r.subjects.map(subjectName).join(', ') : 'All subjects'}</span>
-                  {r.timer !== 'off' && <span>{r.timer} timer</span>}
-                  {r.replay_of && <span>replay</span>}
-                  <button className="link" type="button" disabled={busy} onClick={() => void start(r)}>Play these again</button>
-                </div>
-              </div>
+      <main className="stack">
+        <GameDoor mayStart />
+        <section className="panel">
+          <h2>Play a round</h2>
+          <p>Random questions from the built-in library. Choose what you want to be asked, or leave everything unselected for a mix.</p>
+          <fieldset className="picks">
+            <legend>Subjects</legend>
+            {SUBJECTS.filter((s) => !counts || perSubject.has(s.id)).map((s) => (
+              <button key={s.id} type="button" className="pick" aria-pressed={subjects.includes(s.id)} onClick={() => setSubjects(toggle(subjects, s.id))}>
+                {s.name}{perSubject.has(s.id) && <small>{perSubject.get(s.id)}</small>}
+              </button>
             ))}
-          </section>
-        )}
+          </fieldset>
+          <fieldset className="picks">
+            <legend>Difficulty</legend>
+            {DIFFICULTIES.map((d) => (
+              <button key={d.id} type="button" className="pick" aria-pressed={levels.includes(d.id)} onClick={() => setLevels(toggle(levels, d.id))}>{d.name}</button>
+            ))}
+          </fieldset>
+          <fieldset className="picks">
+            <legend>Questions</legend>
+            {[5, 10, 20].map((n) => (
+              <button key={n} type="button" className="pick" aria-pressed={size === n} onClick={() => setSize(n)}>{n}</button>
+            ))}
+          </fieldset>
+          <fieldset className="picks">
+            <legend>Timer</legend>
+            {TIMERS.map((t) => (
+              <button key={t.id} type="button" className="pick" aria-pressed={timer === t.id} onClick={() => chooseTimer(t.id)}>{t.name}</button>
+            ))}
+            <p className="msg plain">{timer === 'off' ? 'Take as long as you like.' : `About ${timer === 'fast' ? 15 : 25} seconds a question, more for long ones. An answer after time runs out does not count.`}</p>
+          </fieldset>
+          <div className="row">
+            <button className="btn primary" type="button" disabled={busy || (counts !== null && available === 0)} onClick={() => void start()}>Start</button>
+            {counts !== null && <p className="msg plain" role="status">{available === 0 ? 'No questions match that choice.' : `${available.toLocaleString()} ${available === 1 ? 'question' : 'questions'} to draw from`}</p>}
+          </div>
+          {history.length > 0 && (
+            <section className="stack tight" aria-label="Past rounds">
+              <h3>Past rounds</h3>
+              {history.slice(0, 10).map((r) => (
+                <div className="item" key={r.id}>
+                  <p className="q">{r.answered < r.questions ? `Stopped after ${r.answered} of ${r.questions}` : `${percentOf(r)}% · ${r.correct} of ${r.questions} right`}</p>
+                  <div className="meta">
+                    <span>{whenOf(r.created_at)}</span>
+                    <span>{r.subjects.length ? r.subjects.map(subjectName).join(', ') : 'All subjects'}</span>
+                    {r.timer !== 'off' && <span>{r.timer} timer</span>}
+                    {r.replay_of && <span>replay</span>}
+                    <button className="link" type="button" disabled={busy} onClick={() => void start(r)}>Play these again</button>
+                  </div>
+                </div>
+              ))}
+            </section>
+          )}
+        </section>
       </main>
     );
   }
@@ -281,9 +287,9 @@ export default function Play({ data }: { data: AppData }) {
               return (
                 <div className="item" key={c.id}>
                   {src && <img className="thumb" src={src} alt="Picture for this question" />}
-                  <p className="q">{c.question}</p>
+                  <p className="q"><MathText text={c.question} /></p>
                   <p className="a">{timedOut ? <>Out of time{given && <>, with <s>{given}</s> typed</>}</> : given ? <>You answered <s>{given}</s></> : 'You passed'}</p>
-                  <p className="a correct">Answer: {c.answer}</p>
+                  <p className="a correct">Answer: <MathText text={c.answer} /></p>
                   <div className="meta">{saveButton(c)}</div>
                 </div>
               );
@@ -311,7 +317,7 @@ export default function Play({ data }: { data: AppData }) {
       {phase.step === 'ask' && (
         <>
           {firstTry !== null && <p className="typed"><b>Not quite, try once more.</b> You answered <s>{firstTry}</s>.</p>}
-          {hinted && <p className="hintline" aria-label="Hint: the first letter of each word">{hintFor(card.answer)}</p>}
+          {hinted && <p className="hintline" aria-label="Hint: the first letter of each word">{hintFor(plainMath(card.answer))}</p>}
           <form className="answerform" onSubmit={submit} autoComplete="off">
             <input type="text" aria-label="Your answer" placeholder="Type your answer" value={typed} autoFocus autoCapitalize="off" autoCorrect="off" spellCheck={false} onFocus={snapCardToTop} onChange={(e) => setTyped(e.target.value)} />
             <div className="row">
@@ -323,7 +329,7 @@ export default function Play({ data }: { data: AppData }) {
           </form>
           {showChoices && (
             <div className="choices">
-              {choices.map((c) => <button key={c} className="btn quiet" type="button" onClick={() => settle(c === card.answer ? 'right' : 'wrong', c)}>{c}</button>)}
+              {choices.map((c) => <button key={c} className="btn quiet" type="button" onClick={() => settle(c === card.answer ? 'right' : 'wrong', c)}><MathText text={c} /></button>)}
             </div>
           )}
         </>
@@ -345,8 +351,8 @@ export default function Play({ data }: { data: AppData }) {
           <p className={`verdict ${phase.result === 'right' ? 'ok' : 'no'}`}>{phase.result === 'right' ? 'Correct' : phase.timedOut ? 'Out of time' : phase.typed ? 'Not quite' : 'Here is the answer'}</p>
           {phase.result === 'wrong' && phase.typed && <p className="typed">{phase.timedOut ? 'You had typed' : 'You answered'} <s>{phase.typed}</s>.</p>}
           <div className="answer">
-            <p className="a">{card.answer}</p>
-            {card.note && <p className="hook">{card.note}</p>}
+            <p className="a"><MathText text={card.answer} /></p>
+            {card.note && <p className="hook"><MathText text={card.note} /></p>}
           </div>
           <div className="row">
             <button className="btn primary" type="button" autoFocus onClick={next}>{index + 1 < round.length ? 'Next question' : 'See score'}</button>

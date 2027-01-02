@@ -1,7 +1,19 @@
 import type { FocusEvent } from 'react';
 import { resolveImage } from '../lib/images';
+import { plainMath } from '../lib/math';
+import { MathText } from './MathText';
+import { EMOJI_PUZZLE, SCRAMBLE } from '../lib/match';
 import { difficultyName, subjectName } from '../lib/subjects';
 import type { Card } from '../lib/types';
+
+/** A question's words, with the letters of a word scramble as tiles and an emoji puzzle's emojis in a row of their own. */
+export function QuestionWords({ text }: { text: string }) {
+  const emoji = EMOJI_PUZZLE.exec(text);
+  if (emoji) return <>{emoji[1]}<span className="emojis">{emoji[2]}</span></>;
+  const [, clue, letters] = SCRAMBLE.exec(text) ?? [];
+  if (!letters) return <MathText text={text} />;
+  return <>{clue}<span className="tiles" role="img" aria-label={letters}>{letters.split('\u00a0').map((l, i) => <i key={i}>{l}</i>)}</span></>;
+}
 
 /** The question itself, with its picture when it has one. The alt text must not give the answer away. */
 export function QuestionText({ card }: { card: Card }) {
@@ -9,7 +21,7 @@ export function QuestionText({ card }: { card: Card }) {
   return (
     <div className="qbody">
       {src && <img className="qimage" src={src} alt="Picture for this question" />}
-      <p className={`question${card.question.length > 150 ? ' xlong' : card.question.length > 80 ? ' long' : ''}`}>{card.question}</p>
+      <p className={`question${plainMath(card.question).length > 150 ? ' xlong' : plainMath(card.question).length > 80 ? ' long' : ''}`}><QuestionWords text={card.question} /></p>
     </div>
   );
 }

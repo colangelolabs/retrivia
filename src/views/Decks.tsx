@@ -5,6 +5,7 @@ import { store } from '../lib/store';
 import type { Card, Deck } from '../lib/types';
 import { difficultyName, subjectName } from '../lib/subjects';
 import { SubjectFields, parseAlternatives } from './Add';
+import { MathText } from '../components/MathText';
 
 function dueLabel(due: number | undefined, now: number): string {
   if (due === undefined) return 'new';
@@ -42,8 +43,8 @@ function CardRow({ card, editable, data, now, onRemove }: { card: Card; editable
   }
   return (
     <div className="item nested">
-      <p className="q">{card.image ? `${card.question} (picture question)` : card.question}</p>
-      <p className="a">{card.answer}{card.alternatives.length ? ` (also: ${card.alternatives.join(', ')})` : ''}{card.note ? `  ·  ${card.note}` : ''}</p>
+      <p className="q"><MathText text={card.question} />{card.image ? ' (picture question)' : ''}</p>
+      <p className="a"><MathText text={card.answer} />{card.alternatives.length ? ` (also: ${card.alternatives.join(', ')})` : ''}{card.note ? `  ·  ${card.note}` : ''}</p>
       <div className="meta">
         <span className={p && p.due <= now ? 'duenow' : ''}>{dueLabel(p?.due, now)}</span>
         <span>{STAGES[stageOf(p)].toLowerCase()}</span>

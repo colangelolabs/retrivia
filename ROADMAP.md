@@ -6,12 +6,9 @@ built, delete its entry in the same pull request.
 
 ## Next
 
-- **Packs.** A section listing themed decks (flags, capitals, chemical
-  elements and the rest of the library) with the player's progress in each.
-  Needs a definition of mastery for a pack, for example the share of its
-  cards at long review intervals.
 - **Biblical trivia pack.** The text is public domain; the questions need
-  writing and checking. The nightly question job can be pointed at it.
+  writing and checking. The nightly question job can be pointed at it. The
+  Packs screen lists a new library deck without a code change.
 - **Maths questions by formula.** Arithmetic, percentages and simple
   algebra generated with exact numeric answers, to fill the thinnest
   subject.
@@ -34,10 +31,7 @@ that record and need weeks of data before they mean anything.
 - **Set lists.** A quiz as an ordered, curated list of questions, each
   marked as buzzer, typed, or closest-number. Replaying a past round's
   question set already exists and is most of the storage this needs.
-- **Hosted games.** The host reads questions and sees who buzzed first;
-  each player has a buzzer on their own phone; picture and closest-number
-  questions are answered silently. Uses Supabase Realtime. Open question:
-  whether guests join with only a code and a nickname or need an account.
+- **More for hosted games.** A time limit for buzzing; teams; a QR code to join.
 - **Anti-cheating**: answers checked and timers kept by the server, and a
   leaderboard ranked on something a browser cannot fake. The leaderboard is
   switched off until then.

@@ -1,26 +1,42 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { buildQueue, streakOf } from './lib/srs';
+import { Logo } from './Logo';
+import { useFit } from './lib/phone';
+import { LEARNED_DAYS, buildQueue, streakOf } from './lib/srs';
 import { store } from './lib/store';
 import type { Card, Deck, Progress, User } from './lib/types';
 import Add from './views/Add';
 import Community from './views/Community';
 import Decks from './views/Decks';
+import GameDoor, { openGame } from './views/GameDoor';
+import GameFrame, { FrontBar, HOME } from './views/GameFrame';
+import GameHost from './views/GameHost';
+import GameJoin from './views/GameJoin';
+import Packs from './views/Packs';
 import Play from './views/Play';
 import Privacy from './views/Privacy';
 import Review from './views/Review';
+import TvSetup from './views/TvSetup';
 import You, { Credits, SignIn } from './views/You';
 
-const VIEWS = ['review', 'play', 'add', 'decks', 'community', 'you'] as const;
+const TABS = ['review', 'play', 'add', 'decks', 'community', 'you'] as const;
+/** Packs is a second screen of the Decks tab: a seventh tab would wrap on a phone and push the question card down. */
+const VIEWS = [...TABS, 'packs'] as const;
 type View = (typeof VIEWS)[number];
-const LABELS: Record<View, string> = { review: 'Review', play: 'Play', add: 'Add', decks: 'Decks', community: 'Community', you: 'You' };
+const LABELS: Record<(typeof TABS)[number], string> = { review: 'Review', play: 'Play', add: 'Add', decks: 'Decks', community: 'Community', you: 'You' };
 
-const PAGES = ['credits', 'privacy'] as const;
+const PAGES = ['credits', 'privacy', 'tv-setup'] as const;
 type Page = (typeof PAGES)[number];
 
 /** The page named by the hash (a screen with no tab), or null when the hash names a tab. */
 function currentPage(): Page | null {
   const h = window.location.hash.slice(1);
   return PAGES.find((p) => p === h) ?? null;
+}
+
+/** A hosted game has its own screens: "#game" runs one, "#join" or "#join-<code>" joins one. */
+function currentGame(): { hosting: boolean; code: string } | null {
+  const m = /^#(game|join)(?:-([A-Za-z0-9]+))?$/.exec(window.location.hash);
+  return m && { hosting: m[1] === 'game', code: (m[2] ?? '').toUpperCase() };
 }
 
 function currentView(): View {
@@ -45,6 +61,7 @@ export interface AppData {
 export default function App() {
   const [view, setView] = useState<View>(currentView);
   const [page, setPage] = useState(currentPage);
+  const [game, setGame] = useState(currentGame);
   const [user, setUser] = useState<User | null>(null);
   const [decks, setDecks] = useState<Deck[]>([]);
   const [cards, setCards] = useState<Card[]>([]);
@@ -84,7 +101,7 @@ export default function App() {
   }, [reload]);
 
   useEffect(() => {
-    const onHash = () => { setView(currentView()); setPage(currentPage()); };
+    const onHash = () => { setView(currentView()); setPage(currentPage()); setGame(currentGame()); };
     window.addEventListener('hashchange', onHash);
     const tick = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => { window.removeEventListener('hashchange', onHash); window.clearInterval(tick); };
@@ -97,17 +114,29 @@ export default function App() {
   }), [user, decks, cards, picked, progress, days, reload, report]);
 
   const { queue, waitingNew } = useMemo(() => buildQueue(cards, progress, now), [cards, progress, now]);
-  const longTerm = cards.filter((c) => (progress[c.id]?.interval ?? 0) >= 30).length;
+  const longTerm = cards.filter((c) => (progress[c.id]?.interval ?? 0) >= LEARNED_DAYS).length;
+  const tab = view === 'packs' ? 'decks' : view;
   const signedOut = store.mode === 'cloud' && loaded && !user;
 
+  const { zoom } = useFit();
+
+  if (game) {
+    return (
+      <GameFrame>
+        {error && <p className="notice warn" role="alert">{error}</p>}
+        {!game.hosting ? <GameJoin key={game.code} code={game.code} /> : !loaded ? <p className="empty">Loading…</p> : signedOut ? <><FrontBar /><main className="screen fill"><SignIn report={report} /></main></> : <GameHost report={report} />}
+      </GameFrame>
+    );
+  }
+
   return (
-    <div className="wrap">
+    <div className="wrap" style={{ zoom }}>
       <header className="top">
-        <h1 className="brand">Re<span>trivia</span></h1>
+        <h1 className="brand"><a href={HOME} aria-label="Retrivia home" onClick={() => window.scrollTo(0, 0)}><Logo /></a></h1>
         {!signedOut && (
           <nav aria-label="Sections">
-            {VIEWS.map((v) => (
-              <a key={v} href={`#${v}`} aria-current={v === view && !page ? 'page' : undefined}>{LABELS[v]}</a>
+            {TABS.map((v) => (
+              <a key={v} href={`#${v}`} aria-current={v === tab && !page ? 'page' : undefined}>{LABELS[v]}</a>
             ))}
           </nav>
         )}
@@ -116,13 +145,17 @@ export default function App() {
       {error && <p className="notice warn" role="alert">{error}</p>}
 
       {page ? (
-        <main className="stack">{page === 'credits' ? <Credits /> : <Privacy />}<a className="btn quiet" href="#review">Back</a></main>
+        <main className="stack">{page === 'credits' ? <Credits /> : page === 'privacy' ? <Privacy /> : <TvSetup />}<a className="btn quiet" href="#review">Back</a></main>
       ) : !loaded ? (
         <p className="empty">Loading your cards…</p>
       ) : signedOut ? (
-        <SignIn report={report} />
+        <>
+          <GameDoor mayStart={false} />
+          <SignIn report={report} />
+        </>
       ) : (
         <>
+          {view === 'review' && openGame(true) && <GameDoor mayStart />}
           <section className="stats" aria-label="Your deck">
             <div className={`stat due${queue.length ? '' : ' zero'}`}><b>{queue.length}</b><small>to review now</small></div>
             <div className="stat"><b>{cards.length}</b><small>cards</small></div>
@@ -133,14 +166,22 @@ export default function App() {
             <p className="notice">Cards are saved in this browser only. Connect a Supabase project to get accounts and shared decks.</p>
           )}
           {view === 'review' && <Review data={data} queue={queue} waitingNew={waitingNew} now={now} />}
+          {view === 'review' && !openGame(true) && <GameDoor mayStart />}
           {view === 'play' && <Play data={data} />}
           {view === 'add' && <Add data={data} />}
+          {tab === 'decks' && (
+            <nav aria-label="Decks">
+              <a href="#decks" aria-current={view === 'decks' ? 'page' : undefined}>Your decks</a>
+              <a href="#packs" aria-current={view === 'packs' ? 'page' : undefined}>Packs</a>
+            </nav>
+          )}
           {view === 'decks' && <Decks data={data} now={now} />}
+          {view === 'packs' && <Packs data={data} />}
           {view === 'community' && <Community data={data} />}
           {view === 'you' && <You data={data} now={now} />}
         </>
       )}
-      <footer className="foot"><a href="#credits">Question and image credits</a> · <a href="#privacy">Privacy</a></footer>
+      <footer className="foot"><a href="#tv-setup">TV setup</a> · <a href="#credits">Question and image credits</a> · <a href="#privacy">Privacy</a> · <a href="/quizzes">Quizzes</a></footer>
     </div>
   );
 }
