@@ -75,7 +75,7 @@ function OwnSongs({ songs, onChange }: { songs: OwnSong[]; onChange: (songs: Own
  * Everything the host chooses before a game. `again` is set for another round with the same players,
  * who keep the code they joined with, and `onHome` then asks before leaving them. `used` holds the questions already asked on this device.
  */
-export default function GameSetup({ again, editing = false, used, onReady, onBack, onHome, report }: { again: boolean; /** With `again`, before the first question: the same game dealt afresh. */ editing?: boolean; onBack?: () => void; onHome?: () => void; used: ReadonlySet<string>; onReady: (code: string, settings: GameSettings, questions: Question[]) => Promise<void>; report: (e: unknown) => void }) {
+export default function GameSetup({ again, editing = false, used, onReady, onBack, onHome, onHistory, report }: { again: boolean; onHistory?: () => void; /** With `again`, before the first question: the same game dealt afresh. */ editing?: boolean; onBack?: () => void; onHome?: () => void; used: ReadonlySet<string>; onReady: (code: string, settings: GameSettings, questions: Question[]) => Promise<void>; report: (e: unknown) => void }) {
   const [settings, setSettings] = useState<GameSettings>(() => savedSettings() ?? DEFAULT_SETTINGS);
   const [sources, setSources] = useState<QuestionSource[] | null>(null);
   const [loaded, setLoaded] = useState<Record<string, Question[]>>({});
@@ -295,6 +295,7 @@ export default function GameSetup({ again, editing = false, used, onReady, onBac
             <p>{settings.judging ? 'On each question, another player decides who is right.' : 'This phone decides who is right, all game.'}</p>
           </div>
           {problem && <p className="msg err" role="alert">{problem}</p>}
+          {onHistory && <button type="button" className="link" onClick={onHistory}>Last game’s history</button>}
         </div>
         <div className="dock">
           <button className="btn primary" type="submit" disabled={busy || !total || loading || sources === null}>{editing ? 'Save changes' : again ? 'Deal the next round' : 'Open the game'}</button>
