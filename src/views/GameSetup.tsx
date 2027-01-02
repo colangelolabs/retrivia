@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { Question } from '../lib/game';
-import { allowed, cardQuestion, CLOSEST, deal, DEFAULT_SETTINGS, EMOJIS, EMOJIS_TITLE, GENERAL_TITLE, MAX_SOURCES, REGULAR, splitClosest, type GameSettings } from '../lib/gameSetup';
+import { allowed, cardQuestion, CLOSEST, deal, DEFAULT_SETTINGS, EMOJIS, EMOJIS_TITLE, GENERAL_TITLE, MAX_SOURCES, quickMix, REGULAR, splitClosest, type GameSettings } from '../lib/gameSetup';
 import { cleanCode, games, keepCode, ownCode, type QuestionSource } from '../lib/gameServer';
 import { resolveImage } from '../lib/images';
 import { EMOJI_PUZZLE, SCRAMBLE } from '../lib/match';
@@ -152,9 +152,14 @@ export default function GameSetup({ again, used, onReady, onBack, onHome, report
   const rows = [...new Set([...offered, ...chosen, ...touched])];
   const more = (sources ?? []).filter((s) => !rows.includes(s.id));
 
+  const quick = quickMix(sources ?? [], TUNES);
+  const isQuick = settings.general && chosen.length === Object.keys(quick).length && chosen.every((id) => settings.mix[id] === quick[id]);
+  /** A chosen source that is still on its way would be dealt as empty. */
+  const loading = chosen.some((id) => sources?.some((s) => s.id === id) && !(id in loaded));
+
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (busy || !total) return;
+    if (busy || !total || loading) return;
     setBusy(true); setProblem('');
     keepSettings(settings);
     try {
@@ -273,13 +278,21 @@ export default function GameSetup({ again, used, onReady, onBack, onHome, report
               <label htmlFor="host-name">Your name <input type="text" id="host-name" maxLength={16} autoComplete="off" placeholder="Empty if not playing" value={settings.hostName} onChange={(e) => set({ hostName: e.target.value })} /></label>
             </div>
           )}
+          <button type="button" className="choice" aria-pressed={isQuick} disabled={sources === null} onClick={() => set({ mix: quick, general: true, pictures: true })}><span><b>Quick mix{isQuick ? ' ✓' : ''}</b><small>{sources === null ? 'Loading the packs…' : <>No choosing: {Object.keys(quick).map((id) => (id === REGULAR ? GENERAL_TITLE : titleOf(id))).join(', ')}</>}</small></span></button>
           <button type="button" className="choice" onClick={() => { setTouched([]); setPage('questions'); }}><span><b>Questions</b><small>{sources === null ? 'Loading the packs…' : names(chosen.filter(take).map((id) => `${take(id)} ${titleOf(id)}`), 'None yet')}</small></span></button>
           <button type="button" className="choice" onClick={() => setPage('rules')}><span><b>Rules</b><small>{rules}</small></span></button>
-          <label className="check"><input type="checkbox" checked={settings.judging} onChange={(e) => set({ judging: e.target.checked })} />Players take turns as judge</label>
+          <div className="master">
+            <b id="master-label">Game master</b>
+            <div className="picks" role="group" aria-labelledby="master-label">
+              <button type="button" className="pick" aria-pressed={!settings.judging} onClick={() => set({ judging: false })}>One all game</button>
+              <button type="button" className="pick" aria-pressed={settings.judging} onClick={() => set({ judging: true })}>Take turns</button>
+            </div>
+            <p>{settings.judging ? 'On each question, another player decides who is right.' : 'This phone decides who is right, all game.'}</p>
+          </div>
           {problem && <p className="msg err" role="alert">{problem}</p>}
         </div>
         <div className="dock">
-          <button className="btn primary" type="submit" disabled={busy || !total || sources === null}>{again ? 'Deal the next round' : 'Open the game'}</button>
+          <button className="btn primary" type="submit" disabled={busy || !total || loading || sources === null}>{again ? 'Deal the next round' : 'Open the game'}</button>
           <p role="status">{count}</p>
         </div>
       </form>

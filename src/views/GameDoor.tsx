@@ -18,6 +18,7 @@ export default function GameDoor({ mayStart }: { mayStart: boolean }) {
         {open !== 'host' && mayStart && <a className="btn quiet" href="#game">Start a game</a>}
         <a className="btn quiet" href="/tv">Open the TV screen</a>
       </div>
+      <p><a href="#tv-setup">How to set up a game on your TV</a></p>
     </section>
   );
 }

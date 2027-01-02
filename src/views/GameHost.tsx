@@ -10,6 +10,8 @@ import { playerAddress } from '../lib/tunes';
 import { Bar, HomeCheck } from './GameFrame';
 import GamePanel, { inColor, MyScore, PlayerList, Scores, useScreenOn } from './GamePanel';
 import GameSetup from './GameSetup';
+import { MathText } from '../components/MathText';
+import { plainMath } from '../lib/math';
 
 // Test copy only: each frame has a game of its own.
 const HOST_KEY = `retrivia.game.hosting${window.location.search}`;
@@ -328,8 +330,8 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   const secret = peeking?.sure && question ? (
     <div className="secret">
       <small>Only on this phone</small>
-      <p>{question.closest ? question.closest.number.toLocaleString('en-US') : question.answer}{question.artist ? ` by ${question.artist}` : ''}</p>
-      {question.also.length > 0 && <small>Also right: {question.also.join(', ')}</small>}
+      <p>{question.closest ? question.closest.number.toLocaleString('en-US') : <MathText text={question.answer} />}{question.artist ? ` by ${question.artist}` : ''}</p>
+      {question.also.length > 0 && <small>Also right: {question.also.map(plainMath).join(', ')}</small>}
     </div>
   ) : null;
   function look() {
@@ -442,7 +444,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
               <p>On your phone, go to <b>{host}</b> and tap <b>Join a game</b>. The code is</p>
               <p className="gamecode">{seat.current.code}</p>
               <Copies code={seat.current.code} />
-              <p>{state.tvs ? 'The TV is connected.' : 'For a TV or laptop, go to the same address there and choose Open the TV screen.'}</p>
+              <p>{state.tvs ? 'The TV is connected.' : `On the TV or a laptop, go to ${host}/tv and type the code.`}</p>
             </section>
             {view.judging && <p>Players take turns as judge. Tap a name to leave someone out.</p>}
             <div className="fill">{view.players.length ? <PlayerList view={view} me={me} onName={showPlayers} /> : <p>Nobody has joined yet.</p>}</div>

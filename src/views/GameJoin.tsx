@@ -46,7 +46,7 @@ export default function GameJoin({ code: given }: { code: string }) {
           <label htmlFor="join-code">Code<input type="text" id="join-code" required autoComplete="off" autoCapitalize="characters" maxLength={16} value={code} onChange={(e) => setCode(e.target.value)} /></label>
           <label htmlFor="join-name">Your name<input type="text" id="join-name" required autoComplete="nickname" maxLength={16} value={name} onChange={(e) => setName(e.target.value)} /></label>
           {problem && <p className="msg err" role="alert">{problem}</p>}
-          <p className="aside">On a TV or laptop that everyone can see, open <a href="/tv">the TV screen</a> instead.</p>
+          <p className="aside">On a TV or laptop that everyone can see, open <a href="/tv">the TV screen</a> instead. <a href="#tv-setup">How to set up the TV</a></p>
         </div>
         <div className="dock"><button className="btn primary" type="submit" disabled={busy || !cleanCode(code) || !name.trim()}>Join</button></div>
       </form>

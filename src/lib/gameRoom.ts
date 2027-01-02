@@ -246,7 +246,7 @@ export function guestRoom(open: OpenLink, channel: string, me: { id: string; nam
   let up = false;
   let heardAt = now();
   let newest = 0;
-  let mine: { turn: number; at: number } | null = null;
+  let mine: { turn: number; at: number; practice?: boolean } | null = null;
   let wantedPick: { row: string; level: number; asked: number } | null = null;
   let samples: { rtt: number; offset: number }[] = [];
   /** The host's clock is at least this far ahead: a view cannot arrive before it was sent. */
@@ -288,7 +288,11 @@ export function guestRoom(open: OpenLink, channel: string, me: { id: string; nam
       if (mine) {
         // A press is kept until the host shows that it has it, even once someone else is up.
         if (view.heard.includes(me.id) || view.beaten.includes(me.id) || view.up === me.id || view.marks[me.id]) mine = null;
-        else if (mine.turn !== view.turn || view.phase !== 'ask') { mine = null; lost++; }
+        else if (mine.turn !== view.turn || (view.phase !== 'ask' && view.phase !== 'lobby')) {
+          // A practice press that the start of the game overtook is not one to report.
+          if (!mine.practice) lost++;
+          mine = null;
+        }
       }
       if (said && (view.turn !== said.turn || view.up !== said.up || view.phase !== said.phase)) said = null;
       if (wantedPick && (view.phase !== 'pick' || view.asked !== wantedPick.asked)) wantedPick = null;
@@ -311,6 +315,8 @@ export function guestRoom(open: OpenLink, channel: string, me: { id: string; nam
       link.close();
       channel = to;
       heardAt = now();
+      // The host's clock may have stepped back, and its views still count.
+      newest = 0;
       link = connect(to);
     } catch { /* offline: the next beat tries again */ } finally { checking = false; }
   }
@@ -318,7 +324,7 @@ export function guestRoom(open: OpenLink, channel: string, me: { id: string; nam
 
   const resend = setInterval(() => {
     if (!up) return;
-    if (mine) link.send({ t: 'tap', id: me.id, ...mine });
+    if (mine) link.send({ t: 'tap', id: me.id, turn: mine.turn, at: mine.at });
     const { view, guess: sent } = state;
     if (sent && view?.phase === 'ask' && view.turn === sent.turn && view.guessed[me.id] !== sent.n) link.send({ t: 'guess', id: me.id, ...sent });
     if (wantedPick) link.send({ t: 'pick', id: me.id, row: wantedPick.row, level: wantedPick.level });
@@ -346,10 +352,10 @@ export function guestRoom(open: OpenLink, channel: string, me: { id: string; nam
     undo() { say((view) => ({ t: 'undo', id: me.id, turn: view.turn })); },
     tap(at) {
       const { view } = state;
-      if (!view || view.phase !== 'ask' || state.tapped === view.turn) return;
-      mine = { turn: view.turn, at: at + state.offset };
+      if (!view || (view.phase !== 'ask' && view.phase !== 'lobby') || state.tapped === view.turn) return;
+      mine = { turn: view.turn, at: at + state.offset, practice: view.phase === 'lobby' };
       set({ tapped: view.turn });
-      if (up) link.send({ t: 'tap', id: me.id, ...mine });
+      if (up) link.send({ t: 'tap', id: me.id, turn: mine.turn, at: mine.at });
     },
     guess(value) {
       const { view } = state;

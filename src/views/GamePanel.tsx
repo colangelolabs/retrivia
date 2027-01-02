@@ -5,6 +5,8 @@ import type { Brief } from '../lib/gameRoom';
 import { games, type Seat } from '../lib/gameServer';
 import { useRoom } from './GameFrame';
 import { Guesses, GuessEntry, type Sent } from './GameGuess';
+import { MathText } from '../components/MathText';
+import { plainMath } from '../lib/math';
 
 const EARLY_MS = 250;
 /** In the order people join. public/tv.css has the same ones as k0 to k11. */
@@ -164,8 +166,8 @@ function JudgeCard({ view, judging, nameOf, seconds }: { view: View; judging: Ju
       <p className="line" role="status">{asks}{view.up && seconds ? <span className="left">{seconds}</span> : null}{!view.up && <small>Don’t say it out loud!</small>}</p>
       <div className="secret">
         <small>Only you can see this</small>
-        {answer ? <p>{answer.answer}{artist ? ` by ${artist}` : ''}</p> : <p>Getting the answer…</p>}
-        {answer && answer.also.length > 0 && <small>Also right: {answer.also.join(', ')}</small>}
+        {answer ? <p><MathText text={answer.answer} />{artist ? ` by ${artist}` : ''}</p> : <p>Getting the answer…</p>}
+        {answer && answer.also.length > 0 && <small>Also right: {answer.also.map(plainMath).join(', ')}</small>}
       </div>
       {view.up && (
         <div className={`verdicts${q?.both && !view.found ? ' four' : ''}`}>
@@ -200,8 +202,8 @@ function Outcome({ view, me, nameOf }: { view: View; me: string | null; nameOf: 
       <p className="who">{line}{got.length > 0 && '!'}</p>
       {got.length > 0 && <p className="points">+{points}{got.length > 1 && <small> each</small>}</p>}
       {got.length === 1 && only && <p className="total">{mine ? 'You have' : 'Now on'} {only.score}</p>}
-      {view.answer && <p className="a">{view.answer.answer}</p>}
-      {view.answer?.note && <p className="hook">{view.answer.note}</p>}
+      {view.answer && <p className="a"><MathText text={view.answer.answer} /></p>}
+      {view.answer?.note && <p className="hook"><MathText text={view.answer.note} /></p>}
     </div>
   );
 }
@@ -250,6 +252,21 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, host,
 
   useEffect(() => { if (ending && mine) navigator.vibrate?.([40, 70, 140]); }, [ending, mine]);
 
+  /** Before the game, a press that only shows the buzzer gets through. */
+  const practice = () => {
+    const works = view.heard.includes(me!);
+    const done = works || tapped;
+    return (
+      <div className="buzzer">
+        <p className="line" role="status">{works ? 'Your buzzer works' : tapped ? (weak ? 'Reconnecting…' : 'Sending it…') : 'Try your buzzer'}<small>{works ? 'You are ready to play.' : done ? '' : 'Press it once before the game starts.'}</small></p>
+        <button type="button" className={`push ${done ? 'in' : 'open'}`} aria-label="Buzz" aria-disabled={done}
+          onPointerDown={() => { handled.current = true; if (!done) press(); }} onClick={() => { if (!handled.current && !done) press(); handled.current = false; }}>
+          <i className="halo" /><i className="rim" /><i className="led" /><i className="well" /><i className="side" /><i className="cap" /><i className="flash" /><span className="say">{works ? 'Works' : tapped ? 'Buzzed' : 'Buzz'}</span>
+        </button>
+      </div>
+    );
+  };
+
   const buzzer = () => {
     if (!me) {
       const says = view.up ? `${nameOf(view.up)} buzzed first${seconds !== null ? (seconds ? `: ${seconds}` : '. Time’s up') : ''}` : stealLine;
@@ -289,6 +306,7 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, host,
     <section className={`game in-${view.phase}${ending ? ' ending' : ''}${(view.phase === 'ask' && me && view.up === me) || (ending && mine) ? ' mine' : ''}`} style={inColor(view, me)} aria-live="polite">
       <i className="spill" />
       {view.phase === 'lobby' && <p className="question">{me ? `You are in, ${view.players.find((p) => p.id === me)?.name}. The game starts soon.` : 'Waiting for everyone to join.'}</p>}
+      {view.phase === 'lobby' && me && !host && practice()}
 
       {ending && <Outcome key={view.boardAt} view={view} me={me} nameOf={nameOf} />}
       {!ending && q && (view.phase === 'ask' || view.phase === 'judge') && (
@@ -305,9 +323,9 @@ export default function GamePanel({ view, me, seat, offset, tapped, guess, host,
       {!ending && view.answer && view.phase !== 'over' && (
         <div className="answer">
           {view.phase === 'pick' && Object.keys(view.marks).length > 0 && <p className="result" role="status">{!got.length ? 'Nobody got it' : q?.unit ? `Closest: ${gotNames}, ${pointsFor(q.level)} points${got.length > 1 ? ' each' : ''}` : `${gotNames} got ${view.marks[got[0].id] === 'half' ? 'half' : 'it'}: ${earned(view.marks[got[0].id], q?.level ?? 0)} points${got.length > 1 ? ' each' : ''}`}</p>}
-          <p className="a">{view.answer.answer}</p>
-          {view.answer.also.length > 0 && <p className="hook">Also right: {view.answer.also.join(', ')}</p>}
-          {view.answer.note && <p className="hook">{view.answer.note}</p>}
+          <p className="a"><MathText text={view.answer.answer} /></p>
+          {view.answer.also.length > 0 && <p className="hook">Also right: {view.answer.also.map(plainMath).join(', ')}</p>}
+          {view.answer.note && <p className="hook"><MathText text={view.answer.note} /></p>}
           {view.answer.credit && <p className="credit">{view.answer.credit}</p>}
           {view.phase === 'judge' && <Guesses view={view} nameOf={nameOf} />}
         </div>

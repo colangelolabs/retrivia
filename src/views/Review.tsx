@@ -5,6 +5,7 @@ import { checkAnswer } from '../lib/match';
 import { DAY, GRADE_NAMES, STAGES, dayKey, formatInterval, newProgress, schedule, stageOf, startOfDay, type Grade } from '../lib/srs';
 import { store } from '../lib/store';
 import type { Card } from '../lib/types';
+import { MathText } from '../components/MathText';
 
 interface Props { data: AppData; queue: Card[]; waitingNew: number; now: number }
 
@@ -105,8 +106,8 @@ export default function Review({ data, queue, waitingNew, now }: Props) {
 
   const answerBlock = (
     <div className="answer">
-      <p className="a">{card.answer}</p>
-      {card.note && <p className="hook">{card.note}</p>}
+      <p className="a"><MathText text={card.answer} /></p>
+      {card.note && <p className="hook"><MathText text={card.note} /></p>}
       <div className="ladder" role="img" aria-label={`Review spacing: ${STAGES[stage]}`}>
         {STAGES.map((s, i) => <i key={s} className={i < stage ? 'on' : i === stage ? 'now' : ''} />)}
       </div>
@@ -147,7 +148,7 @@ export default function Review({ data, queue, waitingNew, now }: Props) {
       {phase.step === 'right' && (
         <>
           <p className="verdict ok">Correct</p>
-          {phase.note && <p className="typed">{phase.note}</p>}
+          {phase.note && <p className="typed"><MathText text={phase.note} /></p>}
           {answerBlock}
           <div className="grades three">
             {([1, 2, 3] as Grade[]).map((g) => (

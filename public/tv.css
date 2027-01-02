@@ -210,3 +210,11 @@ td.none { opacity: 0.13; }
 .k9 .cap, .k9 .side, .flood.k9 { background-color: #6fe6ea; } .k9 .wave { border-color: #6fe6ea; }
 .k10 .cap, .k10 .side, .flood.k10 { background-color: #f2f0ea; } .k10 .wave { border-color: #f2f0ea; }
 .k11 .cap, .k11 .side, .flood.k11 { background-color: #e0b58a; } .k11 .wave { border-color: #e0b58a; }
+
+/* Math in a question or an answer. */
+.math { font-family: "Cambria Math", "STIX Two Math", Georgia, serif; white-space: nowrap; letter-spacing: 0; }
+.math sup, .math sub { line-height: 0; }
+.math .frac { display: inline-block; vertical-align: middle; text-align: center; font-size: 0.8em; line-height: 1.15; margin: 0 0.1em; }
+.math .frac > span { display: block; padding: 0 0.15em; }
+.math .frac > span + span { border-top: 0.08em solid; }
+.math .root > span { border-top: 0.07em solid; padding: 0 0.1em; }

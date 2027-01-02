@@ -198,7 +198,7 @@ every phone say so and offer the next one.
   A song that does not play can be skipped, which costs nobody anything.
 - **When the time to answer runs out** the screens say so and nothing else happens: only the host
   decides whether an answer was right.
-- **Taking turns as judge** (off unless the host ticks it) means nobody has to rule all night. For each
+- **Taking turns as judge** (chosen at setup as "Take turns"; "One all game" is the default) means nobody has to rule all night. For each
   question but a closest guess, one player is picked, whoever has waited longest and preferably not the
   one choosing. Their phone alone is shown the answer, with buttons to mark whoever buzzed, and they sit
   that question out. The answer travels locked to a key that phone made (`src/lib/seal.ts`). The host can

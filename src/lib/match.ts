@@ -1,4 +1,5 @@
 import GROUPS from './aliases';
+import { plainMath } from './math';
 
 /** What the app decided about a typed answer. */
 export type Verdict =
@@ -108,14 +109,14 @@ export function checkAnswer(typed: string, answer: string, alternatives: string[
   const t = normalize(typed);
   if (!t) return { kind: 'wrong' };
   const originals = [answer, ...alternatives].filter((s) => s.trim());
-  const accepted = originals.map(normalize);
+  const accepted = originals.map((s) => normalize(plainMath(s)));
 
   const exact = accepted.findIndex((c) => same(c, t));
   if (exact !== -1) return { kind: 'correct', via: exact === 0 ? 'exact' : 'alternative', matched: originals[exact] };
 
   // A built-in shorthand counts unless the question already contains it, as in
   // "What does NASA stand for?", where typing "NASA" should not be accepted.
-  const q = ` ${normalize(question)} `;
+  const q = ` ${normalize(plainMath(question))} `;
   const givenAway = q.includes(` ${t} `);
   if (!givenAway) {
     for (let i = 0; i < accepted.length; i++) {
