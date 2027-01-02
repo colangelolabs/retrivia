@@ -14,7 +14,8 @@ import GameSetup from './GameSetup';
 import { MathText } from '../components/MathText';
 import { plainMath } from '../lib/math';
 
-const HOST_KEY = 'retrivia.game.hosting';
+// Test copy only: each frame has a game of its own.
+const HOST_KEY = `retrivia.game.hosting${window.location.search}`;
 const USED_KEY = 'retrivia.game.used';
 /** The history of the last game, for a look back once it has ended. */
 const HISTORY_KEY = 'retrivia.game.history';
@@ -341,7 +342,7 @@ function Running({ first, used, onAsked, onEnd, report }: { first: Saved; used: 
   }
 
   if (setup) {
-    return <GameSetup again editing={view.phase === 'lobby'} used={used} report={report} onHome={goHome} onBack={() => setSetup(false)} onReady={async (_, settings, questions) => { act((g) => { const next = keepHistory(g, hush(newGame(GAME_NAME, questions, { ...rulesOf(settings), noJudge: g.noJudge }, g.players, g.turn + 1), g.quiet)); return g.phase === 'lobby' ? { ...next, players: g.players } : next; }); setChoosingFor(null); setPeek(null); setSetup(false); }} />;
+    return <GameSetup again editing={view.phase === 'lobby'} used={used} report={report} onHome={goHome} onBack={() => setSetup(false)} onReady={async (_, settings, questions) => { act((g) => keepHistory(g, hush(newGame(GAME_NAME, questions, { ...rulesOf(settings), noJudge: g.noJudge }, g.players, g.turn + 1), g.quiet))); setChoosingFor(null); setPeek(null); setSetup(false); }} />;
   }
 
   const guessing = !!view.question?.unit;

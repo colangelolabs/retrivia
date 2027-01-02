@@ -6,7 +6,8 @@ import { Bar, FrontBar, HomeCheck } from './GameFrame';
 import { OLD_MS } from './GameHost';
 import GamePanel, { MyScore, PlayerList, Scores, useScreenOn } from './GamePanel';
 
-const SEAT_KEY = 'retrivia.game.seat';
+// Test copy only: each player on the wall has a seat of its own.
+const SEAT_KEY = `retrivia.game.seat${window.location.search}`;
 /** `at` is when this phone joined, `over` is set once the host has ended the game, and `left` once the player has left it. */
 interface Saved { seat: Seat; name: string; at?: number; over?: boolean; left?: boolean }
 const read = (): Saved | null => { try { return JSON.parse(localStorage.getItem(SEAT_KEY) ?? 'null'); } catch { return null; } };
